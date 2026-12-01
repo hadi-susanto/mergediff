@@ -8,6 +8,7 @@ import {
   editable,
   errorCode,
   errorMessage,
+  hasLoad,
   hasSave,
   Modified,
   saveEnabled,
@@ -17,17 +18,17 @@ import {
 
 describe("pane buttons per window kind", () => {
   it("files: editable, Save while modified, asks on close", () => {
-    assert.ok(editable("files") && hasSave("files") && asksOnClose("files"));
+    assert.ok(editable("files") && hasLoad("files") && hasSave("files") && asksOnClose("files"));
     assert.equal(saveEnabled("files", false), false);
     assert.equal(saveEnabled("files", true), true);
   });
   it("scratch: editable, Save always enabled (refused by the backend), never asks", () => {
-    assert.ok(editable("scratch") && hasSave("scratch"));
+    assert.ok(editable("scratch") && hasLoad("scratch") && hasSave("scratch"));
     assert.equal(saveEnabled("scratch", false), true);
     assert.equal(asksOnClose("scratch"), false);
   });
   it("Show changes: read-only, no Save", () => {
-    assert.ok(!editable("readonly") && !hasSave("readonly") && !asksOnClose("readonly"));
+    assert.ok(!editable("readonly") && !hasLoad("readonly") && !hasSave("readonly") && !asksOnClose("readonly"));
   });
 });
 

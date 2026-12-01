@@ -79,14 +79,28 @@ function chunksOf(text: Texts): MergeChunk[] {
  * Shows the language in the status bar as a picker (left of the line
  * endings), applies it to the panes and keeps both in step when changed.
  */
-function installLanguage(rendered: Rendered, text: Texts, version: string): void {
+/**
+ * Puts the language picker in the status bar and applies the detected
+ * language. Returns what a loaded file calls with its detected language:
+ * the picker follows it unless the user picked one by hand.
+ */
+function installLanguage(rendered: Rendered, text: Texts, version: string): (id: string) => void {
+  let byHand = false;
   const apply = (id: string) =>
     setLanguage(rendered.views, id).catch((err) => console.error("loading the language failed", err));
-  const picker = languageMenu(text.language, apply);
+  const picker = languageMenu(text.language, (id) => {
+    byHand = true;
+    apply(id);
+  });
   const right = document.getElementById("status-right")!;
   eolText.textContent = text.eol;
   right.replaceChildren(picker.root, " · ", eolText, ` · UTF-8 · mergediff ${version}`);
   apply(text.language);
+  return (id) => {
+    if (byHand) return;
+    picker.set(id);
+    apply(id);
+  };
 }
 
 /** The line endings in the status bar; a diff shows the focused pane's. */
@@ -167,6 +181,7 @@ async function main(): Promise<void> {
     return;
   }
   let rendered: Rendered;
+  let languageLoaded: (id: string) => void = () => {};
   if (session.mode === Mode.Diff || session.mode === Mode.Scratch) {
     const scratch = session.mode === Mode.Scratch;
     const kind = scratch ? "scratch" : text.editable ? "files" : "readonly";
@@ -181,6 +196,9 @@ async function main(): Promise<void> {
       compare: text.editable ? (l, r) => Backend.Compare(l, r).then((c) => (c ?? []) as unknown as MergeChunk[]) : undefined,
       charDiff,
       saveSide: (side, content, force) => Backend.SaveSide(side, content, force),
+      openFile: (side) => Backend.OpenFile(side),
+      languageLoaded: (id) => languageLoaded(id),
+      setTitle: (title) => (document.title = `mergediff — ${title}`),
       close: () => quit(EXIT_OK),
       guardClose,
       setDirty: reportDirty,
@@ -216,7 +234,7 @@ async function main(): Promise<void> {
     );
   }
   document.getElementById("status-left")!.textContent = rendered.status;
-  installLanguage(rendered, text, version);
+  languageLoaded = installLanguage(rendered, text, version);
 }
 
 void main();

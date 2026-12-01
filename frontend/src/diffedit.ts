@@ -25,6 +25,11 @@ export function editable(kind: DiffKind): boolean {
   return kind !== "readonly";
 }
 
+/** The panes of kind have a Load button. */
+export function hasLoad(kind: DiffKind): boolean {
+  return kind !== "readonly";
+}
+
 /** The panes of kind have a Save button. */
 export function hasSave(kind: DiffKind): boolean {
   return kind !== "readonly";

@@ -1,8 +1,9 @@
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { defaultKeymap, historyKeymap } from "@codemirror/commands";
 import { closeSearchPanel, findNext, findPrevious, gotoLine, openSearchPanel, search } from "@codemirror/search";
 import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, type Command, type KeyBinding } from "@codemirror/view";
 import { loadLanguage, syntaxColours } from "./languages.ts";
+import { editableHistory } from "./docload.ts";
 
 /** A titled editor pane. */
 export interface Pane {
@@ -186,7 +187,7 @@ export function createEditablePane(title: string, tooltip: string, text: string,
     parent: host,
     state: EditorState.create({
       doc: text,
-      extensions: [...common(), history(), singleUndo(), keymap.of(defaultKeymap), crlfPaste, ...extensions],
+      extensions: [...common(), editableHistory(), singleUndo(), keymap.of(defaultKeymap), crlfPaste, ...extensions],
     }),
   });
   return { root, view, title: titleEl, actions };

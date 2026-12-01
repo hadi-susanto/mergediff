@@ -3,7 +3,8 @@
 // (read-only). Files and scratch are editable and compared again as the
 // user types (recompare.ts); files are saved per pane.
 
-import type { Text } from "@codemirror/state";
+import { Text } from "@codemirror/state";
+import type { PaneFile } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { EditorView, placeholder } from "@codemirror/view";
 import { diffSegments, lineIndexCount } from "./alignment.ts";
 import { choiceDialog, confirmDialog, showError } from "./dialogs.ts";
@@ -13,6 +14,7 @@ import {
   editable,
   errorCode,
   errorMessage,
+  hasLoad,
   hasSave,
   Modified,
   paneLabel,
@@ -38,6 +40,7 @@ import { installShortcuts } from "./keys.ts";
 import type { Rendered } from "./merge.ts";
 import { sliceLines, splitLines, type CharSpan, type MergeChunk } from "./model.ts";
 import { step, type Direction } from "./nav.ts";
+import { loadSpecs } from "./docload.ts";
 import { createEditablePane, createReadOnlyPane, searchActions, targetView, type Pane } from "./panes.ts";
 import { browserClock, Recompare } from "./recompare.ts";
 import { ScrollSync } from "./scrollsync.ts";
@@ -63,6 +66,15 @@ export interface DiffViewOptions {
   charDiff(left: string, right: string): Promise<CharSpan[]>;
   /** Writes a pane (backend SaveSide); rejects with an error code when refused. */
   saveSide?(side: DiffSide, text: string, force: boolean): Promise<void>;
+  /**
+   * Shows the file dialog and loads the chosen file into side (backend
+   * OpenFile); path "" when cancelled. Rejects when the file is refused.
+   */
+  openFile?(side: DiffSide): Promise<PaneFile>;
+  /** A file was loaded into a pane: its detected language ("" = plain text). */
+  languageLoaded?(id: string): void;
+  /** Sets the window title, "left ↔ right" after a file diff loads a file. */
+  setTitle?(title: string): void;
   close(): void;
   /**
    * Routes the window's close button to handler (files only), so closing
@@ -198,6 +210,58 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     }
   };
   if (asksOnClose(o.kind)) o.guardClose?.(() => void close());
+  // Load, per pane: scratch takes the file's text (one undo step); a file
+  // pane asks about unsaved edits, then switches to the file with a fresh
+  // undo history.
+  const load = async (i: number): Promise<void> => {
+    if (!o.openFile || document.querySelector("dialog[open]")) return;
+    const pane = i === 0 ? left : right;
+    const spec = i === 0 ? o.left : o.right;
+    if (asksOnClose(o.kind) && modified[i].modified) {
+      const choice = await choiceDialog(`Save changes to ${pane.title.textContent}?`, ["Cancel", "Discard", "Save"]);
+      if (choice === "Cancel" || choice === null) return;
+      if (choice === "Save" && !(await save(i, "click"))) return;
+    }
+    let file: PaneFile;
+    try {
+      file = await o.openFile(SIDES[i]);
+    } catch (err) {
+      const message = `${paneLabel(SIDES[i])}: could not load: ${errorMessage(err)}`;
+      o.status(message);
+      showError(message);
+      return;
+    }
+    if (!file.path) return; // cancelled
+    const view = pane.view;
+    if (scratch) {
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: file.text }, userEvent: "input.load" });
+    } else {
+      modified[i].markSaved(Text.of(file.text.split("\n")));
+      for (const tr of loadSpecs(view.state.doc, file.text)) view.dispatch(tr);
+      refreshHeader(i);
+      spec.eol = file.eol;
+      if (view.hasFocus) o.setEol?.(file.eol);
+      const b = saveButtons[i];
+      if (b) b.title = `Save ${file.name} (Ctrl+S in this pane)`;
+    }
+    pane.title.textContent = file.name;
+    pane.title.title = file.path;
+    if (!scratch) o.setTitle?.(`${left.title.textContent} ↔ ${right.title.textContent}`);
+    o.languageLoaded?.(file.language);
+    o.status(`Loaded ${file.name}`);
+    view.focus();
+    void recompare.now();
+  };
+  if (hasLoad(o.kind) && o.openFile) {
+    [left, right].forEach((pane, i) => {
+      const b = document.createElement("button");
+      b.className = "pane-btn";
+      b.textContent = "Load";
+      b.title = `Load a file into the ${SIDES[i]} pane`;
+      b.addEventListener("click", () => void load(i));
+      pane.actions.appendChild(b);
+    });
+  }
   if (hasSave(o.kind) && o.saveSide) {
     [left, right].forEach((pane, i) => {
       const b = document.createElement("button");
