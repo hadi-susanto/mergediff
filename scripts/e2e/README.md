@@ -63,6 +63,9 @@ XWayland is unverified. The app itself is not X11-specific.
   replace field in a read-only pane, Ctrl+H / Ctrl+R, replace all reaching
   the saved file, F3 / Shift+F3, Ctrl+G scrolling all panes, Esc closing a
   panel before it would cancel or close the window
+- `language.sh` — language detection from a shebang and the status bar's
+  language menu in diff, scratch and merge windows (Esc closes the menu
+  only)
 - `scratch.sh` — `mergediff` without arguments: typing into both panes,
   Refresh by F5, Ctrl+Enter and the button, the out-of-date state after an
   edit, Esc not closing, Close exiting 0
