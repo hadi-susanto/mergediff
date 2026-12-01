@@ -11,8 +11,8 @@ import (
 )
 
 // MaxOpenSize is the largest file the list counts lines for and opens in
-// a diff window.
-const MaxOpenSize = 5 * 1024 * 1024
+// a diff window: the limit every window uses (textio.MaxOpenSize).
+const MaxOpenSize = textio.MaxOpenSize
 
 // Labels shown instead of line counts.
 const (
