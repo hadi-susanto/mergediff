@@ -30,8 +30,21 @@ type Texts struct {
 	// Chunks: a merge's chunks; in a diff they compare LEFT with RIGHT and
 	// are Unchanged or RemoteOnly, with Base ranges equal to Local ranges.
 	Chunks   []merge.Chunk `json:"chunks"`
-	Language string        `json:"language"` // from the file extension; "" if unknown
+	Language string        `json:"language"` // detected (DetectLanguage); "" if unknown
 	EOL      string        `json:"eol"`      // "LF" or "CRLF"; a merge writes MERGED in it
+	// Editable: a diff of files or the scratch window, whose panes can be
+	// edited (and saved per side, SaveSide). False for a merge (only its
+	// result is editable) and for Show changes.
+	Editable bool `json:"editable"`
+	// LeftEOL and RightEOL are each file's own style in a diff ("LF" or
+	// "CRLF"), the one SaveSide writes.
+	LeftEOL  string `json:"leftEol"`
+	RightEOL string `json:"rightEol"`
+	// LeftSaveable and RightSaveable: the side is a file Save can write.
+	// False in the scratch window and for a side missing in a directory
+	// comparison; Save there is refused with a reason (ErrNotSaveable).
+	LeftSaveable  bool `json:"leftSaveable"`
+	RightSaveable bool `json:"rightSaveable"`
 }
 
 // MergeView is what only a merge window has.

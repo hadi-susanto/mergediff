@@ -55,6 +55,24 @@ func StampBytes(path string, data []byte) (Stamp, error) {
 	return Stamp{Size: int64(len(data)), ModTime: info.ModTime(), Sum: sha256.Sum256(data)}, nil
 }
 
+// ReadFileStamp is ReadFile that also returns the stamp of the bytes read,
+// taken from the same read so a change in between cannot be missed.
+func ReadFileStamp(path string) (File, Stamp, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return File{}, Stamp{}, err
+	}
+	f, err := Decode(data)
+	if err != nil {
+		return File{}, Stamp{}, fmt.Errorf("%s: %w", path, err)
+	}
+	st, err := StampBytes(path, data)
+	if err != nil {
+		return File{}, Stamp{}, err
+	}
+	return f, st, nil
+}
+
 // Unchanged reports whether path still has the content s was taken from.
 // An equal size and modification time count as unchanged without reading
 // the file; otherwise the checksum decides, so touching a file does not

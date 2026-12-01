@@ -22,7 +22,22 @@ func NewScratch() *ScratchSession {
 			Mode:  Scratch,
 			Paths: []string{},
 			Title: "scratch",
-			Text:  &Texts{Chunks: []merge.Chunk{}, EOL: textio.LF.Name()},
+			Text: &Texts{
+				Chunks:   []merge.Chunk{},
+				EOL:      textio.LF.Name(),
+				Editable: true,
+				LeftEOL:  textio.LF.Name(),
+				RightEOL: textio.LF.Name(),
+			},
 		},
 	}
+}
+
+// SaveSide is refused: scratch text is not a file. (A future Save As
+// changes only this method; the frontend already shows the refusal.)
+func (s *ScratchSession) SaveSide(side, text string, force bool) error {
+	if _, err := sideIndex(side); err != nil {
+		return err
+	}
+	return notSaveable{"saving scratch text is not supported yet"}
 }

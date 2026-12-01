@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -91,5 +92,102 @@ func TestLoadPairMissingSides(t *testing.T) {
 		if len(s.view.Text.Chunks) == 0 {
 			t.Errorf("LoadPair(%q, %q): no chunks", tc.left, tc.right)
 		}
+	}
+}
+
+func readBytes(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestSaveSideKeepsEachFilesStyle(t *testing.T) {
+	dir := t.TempDir()
+	left := write(t, dir, "a.txt", "one\r\ntwo") // CRLF, no trailing newline
+	right := write(t, dir, "b.txt", "one\n2\n")
+	s, err := LoadDiff(left, right)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := s.View().Text; !v.Editable || v.LeftEOL != "CRLF" || v.RightEOL != "LF" || !v.LeftSaveable || !v.RightSaveable {
+		t.Fatalf("view sides = %+v", v)
+	}
+	if err := s.SaveSide(SideLeft, "one\nTWO", false); err != nil {
+		t.Fatal(err)
+	}
+	if got := readBytes(t, left); got != "one\r\nTWO" {
+		t.Errorf("left = %q, want CRLF kept and no trailing newline", got)
+	}
+	if err := s.SaveSide(SideRight, "one\n2\nthree\n", false); err != nil {
+		t.Fatal(err)
+	}
+	if got := readBytes(t, right); got != "one\n2\nthree\n" {
+		t.Errorf("right = %q", got)
+	}
+	// Saving again is not a change on disk: the stamp follows our writes.
+	if err := s.SaveSide(SideLeft, "one\n", false); err != nil {
+		t.Errorf("second save: %v", err)
+	}
+}
+
+func TestSaveSideChangedOnDisk(t *testing.T) {
+	dir := t.TempDir()
+	left := write(t, dir, "a.txt", "one\n")
+	right := write(t, dir, "b.txt", "two\n")
+	s, err := LoadDiff(left, right)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, "b.txt", "edited elsewhere\n")
+	err = s.SaveSide(SideRight, "mine\n", false)
+	if !errors.Is(err, ErrChangedOnDisk) || !strings.Contains(err.Error(), right) {
+		t.Fatalf("err = %v, want ErrChangedOnDisk naming the file", err)
+	}
+	if got := readBytes(t, right); got != "edited elsewhere\n" {
+		t.Errorf("file overwritten without force: %q", got)
+	}
+	if err := s.SaveSide(SideRight, "mine\n", true); err != nil {
+		t.Fatalf("force: %v", err)
+	}
+	if got := readBytes(t, right); got != "mine\n" {
+		t.Errorf("after force = %q", got)
+	}
+}
+
+func TestSaveSideRefused(t *testing.T) {
+	dir := t.TempDir()
+	f := write(t, dir, "a.go", "x\n")
+	pair, err := LoadPair("", f, "a.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := pair.View().Text; v.LeftSaveable || !v.RightSaveable {
+		t.Errorf("saveable = %v %v, want false true", v.LeftSaveable, v.RightSaveable)
+	}
+	err = pair.SaveSide(SideLeft, "new\n", false)
+	if !errors.Is(err, ErrNotSaveable) || err.Error() != "this file does not exist on this side" {
+		t.Errorf("missing side: err = %v", err)
+	}
+	if err := pair.SaveSide(SideRight, "y\n", false); err != nil {
+		t.Errorf("existing side: %v", err)
+	}
+
+	scratch := NewScratch()
+	err = scratch.SaveSide(SideLeft, "text", false)
+	if !errors.Is(err, ErrNotSaveable) || err.Error() != "saving scratch text is not supported yet" {
+		t.Errorf("scratch: err = %v", err)
+	}
+	if v := scratch.View().Text; !v.Editable || v.LeftSaveable || v.RightSaveable {
+		t.Errorf("scratch view = %+v", v)
+	}
+
+	if err := pair.SaveSide("middle", "x", false); err == nil || errors.Is(err, ErrNotSaveable) {
+		t.Errorf("unknown side: err = %v", err)
+	}
+	if err := (&DiffSession{view: View{Text: &Texts{}}}).SaveSide(SideRight, "x", false); !errors.Is(err, ErrNotSaveable) {
+		t.Errorf("a diff without files (Show changes): err = %v", err)
 	}
 }
