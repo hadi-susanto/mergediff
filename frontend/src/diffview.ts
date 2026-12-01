@@ -1,6 +1,7 @@
-// Two-pane diff: files compared read-only (mergediff LEFT RIGHT), or the
-// editable scratch view (mergediff without arguments) where the user pastes
-// text into both panes and presses Refresh.
+// Two-pane diff: two files (mergediff LEFT RIGHT, a directory comparison's
+// file), the scratch view (mergediff without arguments) or Show changes
+// (read-only). Files and scratch are editable and compared again as the
+// user types (recompare.ts); files are saved per pane.
 
 import type { Text } from "@codemirror/state";
 import { EditorView, placeholder } from "@codemirror/view";
@@ -10,6 +11,7 @@ import {
   CODE_CHANGED_ON_DISK,
   editable,
   errorCode,
+  errorMessage,
   hasSave,
   Modified,
   paneLabel,
@@ -21,7 +23,6 @@ import {
 import {
   charMarks,
   charMarkSet,
-  clearCharMarksOnEdit,
   diffClass,
   diffLineMarks,
   diffSummary,
@@ -37,6 +38,7 @@ import type { Rendered } from "./merge.ts";
 import { sliceLines, splitLines, type CharSpan, type MergeChunk } from "./model.ts";
 import { step, type Direction } from "./nav.ts";
 import { createEditablePane, createReadOnlyPane, searchActions, targetView, type Pane } from "./panes.ts";
+import { browserClock, Recompare } from "./recompare.ts";
 import { ScrollSync } from "./scrollsync.ts";
 import { changeNavButtons } from "./toolbar.ts";
 
@@ -68,8 +70,8 @@ export interface DiffViewOptions {
 }
 
 const SIDES: readonly DiffSide[] = ["left", "right"];
-const SCRATCH_HINT = "Paste or type text into both panes, then Refresh (F5)";
-const STALE_HINT = "Edited — Refresh (F5) to compare again";
+const SCRATCH_HINT = "Paste or type text into both panes; they are compared as you type";
+const MANUAL_HINT = "Large diff: press F5 to compare";
 
 /** Builds the two panes, toolbar and shortcuts of a diff or scratch view. */
 export function renderDiffView(o: DiffViewOptions): Rendered {
@@ -83,14 +85,15 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   const panesEl = document.getElementById("panes")!;
   panesEl.classList.add("panes-2");
 
+  // An edit keeps the highlights (they map through it) until the texts are
+  // compared again; meanwhile the panes scroll proportionally.
   const onEdit = EditorView.updateListener.of((u) => {
-    if (!u.docChanged || !compared) return;
+    if (!u.docChanged) return;
     compared = false;
     generation++;
-    chunks = [];
-    setStarts([]);
     sync.invalidate();
-    o.status(STALE_HINT);
+    recompare.edited();
+    if (recompare.manual) o.status(MANUAL_HINT);
   });
   // Modified state per pane: its text against the one loaded or saved.
   const modified: Modified[] = [];
@@ -117,7 +120,6 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     const pane = canEdit
       ? createEditablePane(spec.title, spec.tooltip, spec.text, [
           ...shared,
-          clearCharMarksOnEdit,
           scratch ? placeholder(`Paste or type the ${side} text here`) : [],
           onEdit,
           trackModified(i),
@@ -209,20 +211,24 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     for (const b of nav.querySelectorAll("button")) b.disabled = starts.length === 0;
   };
 
-  const refresh = async () => {
+  const compareNow = async () => {
     if (!o.compare) return;
     const docs = views.map((v) => v.state.doc);
     let next: MergeChunk[];
     try {
       next = await o.compare(docs[0].toString(), docs[1].toString());
     } catch (err) {
-      showError(`Could not compare the texts: ${err}`);
+      o.status(`Could not compare the texts: ${errorMessage(err)}`);
       return;
     }
-    // Typed into while comparing: these chunks describe older text.
+    // Typed into while comparing: these chunks describe older text, and
+    // the edit has asked for another comparison.
     if (views.some((v, i) => v.state.doc !== docs[i])) return;
     show(next);
+    if (recompare.manual) o.status(`${diffSummary(chunks)} · ${MANUAL_HINT}`);
   };
+  const recompare = new Recompare(compareNow, browserClock, () => o.status(MANUAL_HINT));
+  const refresh = () => recompare.now();
   if (canEdit) {
     const button = document.createElement("button");
     button.className = "btn";

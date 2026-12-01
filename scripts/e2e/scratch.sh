@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Scratch mode: mergediff without arguments, text typed into both panes,
-# Refresh (button, F5, Ctrl+Enter) and the out-of-date state.
+# Scratch mode: mergediff without arguments, text typed into both panes and
+# compared as it is typed, Refresh (button, F5, Ctrl+Enter), and Save
+# refused (a dialog on a click, the status bar only for Ctrl+S).
 set -u
 source "$(dirname "$0")/lib.sh"
 TITLE="mergediff — scratch"
@@ -12,23 +13,35 @@ focus "$TITLE"
 read -r X Y W H <<<"$(geometry "$TITLE")"
 check "Refresh button" has "⟳ Refresh"
 check "next change disabled before comparing" test "$(state 'Next change (F7)')" = disabled
-check "hint in the status bar" ui find "then Refresh (F5)"
+check "hint in the status bar" ui find "compared as you type"
 
 ui clickat $((X + W / 4)) $((Y + H / 2)) type "alpha" key Return type "beta" key Return
 ui clickat $((X + W * 3 / 4)) $((Y + H / 2)) type "alpha" key Return type "BETA" key Return
-ui key F5
-check "F5 compares" ui find "1 change · 1 modified"
+check "typing compares (no Refresh needed)" ui find "1 change · 1 modified"
 check "next change enabled" test "$(state 'Next change (F7)')" = enabled
 
-ui type "gamma"
-check "editing marks the result out of date" ui find "Edited — Refresh (F5)"
-check "next change disabled while out of date" test "$(state 'Next change (F7)')" = disabled
+ui key F5
+check "F5 still compares" ui find "1 change · 1 modified"
 ui key ctrl+Return
-check "Ctrl+Enter compares again" ui find "1 change · 1 modified"
+check "Ctrl+Enter still compares" ui find "1 change · 1 modified"
 
-ui clickat $((X + W / 4)) $((Y + H / 2)) key ctrl+a type "alpha" key Return type "BETA" key Return type "gamma"
+ui clickat $((X + W / 4)) $((Y + H / 2)) key ctrl+a type "alpha" key Return type "BETA" key Return
+check "typing the same text: no differences" ui find "No differences"
 ui click "⟳ Refresh"
 check "Refresh button: identical texts" ui find "No differences"
+
+# The dialog's Close button would share its name with the toolbar's, so
+# count them: 2 while the dialog is open.
+closes() { $UI dump 2>/dev/null | grep -cF "'Close'"; }
+ui click "Save#0"
+check "scratch Save is refused, in a dialog" test "$(closes)" -eq 2
+check "saying why" ui find "saving scratch text is not supported yet"
+ui key Escape
+check "Esc closes the dialog" test "$(closes)" -eq 1
+check "and the status bar keeps the reason" ui find "Left pane: saving scratch text is not supported yet"
+ui clickat $((X + W * 3 / 4)) $((Y + H / 2)) key ctrl+s
+check "Ctrl+S: status bar, naming the pane" ui find "Right pane: saving scratch text is not supported yet"
+check "and no dialog" test "$(closes)" -eq 1
 
 ui key Escape
 check "Esc does not close the scratch window" kill -0 "$APP_PID"
