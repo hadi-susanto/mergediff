@@ -248,9 +248,9 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     pane.title.title = file.path;
     if (!scratch) o.setTitle?.(`${left.title.textContent} ↔ ${right.title.textContent}`);
     o.languageLoaded?.(file.language);
-    o.status(`Loaded ${file.name}`);
     view.focus();
-    void recompare.now();
+    await recompare.now();
+    o.status(compared ? `Loaded ${file.name} · ${diffSummary(chunks)}` : `Loaded ${file.name}`);
   };
   if (hasLoad(o.kind) && o.openFile) {
     [left, right].forEach((pane, i) => {

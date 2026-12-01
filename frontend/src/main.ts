@@ -198,7 +198,11 @@ async function main(): Promise<void> {
       saveSide: (side, content, force) => Backend.SaveSide(side, content, force),
       openFile: (side) => Backend.OpenFile(side),
       languageLoaded: (id) => languageLoaded(id),
-      setTitle: (title) => (document.title = `mergediff — ${title}`),
+      setTitle: (title) => {
+        // The native title bar follows the window, not document.title.
+        document.title = `mergediff — ${title}`;
+        Window.SetTitle(document.title).catch((err) => console.error("setting the title failed", err));
+      },
       close: () => quit(EXIT_OK),
       guardClose,
       setDirty: reportDirty,
