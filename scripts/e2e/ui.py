@@ -44,6 +44,7 @@ KEYSYMS = {
     "F7": 0xFFC4,
     "Return": 0xFF0D,
     "End": 0xFF57,
+    "Home": 0xFF50,
     **{str(n): 0x30 + n for n in range(10)},
 }
 

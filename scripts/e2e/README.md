@@ -66,9 +66,15 @@ XWayland is unverified. The app itself is not X11-specific.
 - `language.sh` — language detection from a shebang and the status bar's
   language menu in diff, scratch and merge windows (Esc closes the menu
   only)
-- `scratch.sh` — `mergediff` without arguments: typing into both panes,
-  Refresh by F5, Ctrl+Enter and the button, the out-of-date state after an
-  edit, Esc not closing, Close exiting 0
+- `diffedit.sh` — editing and saving in a diff of files: a Save per pane
+  and Ctrl+S, each file's own line endings, undo back to the saved text,
+  Save / Discard / Cancel on close, a file changed on disk, and saving a
+  file opened from `git difftool -d` into the working tree (its row
+  follows)
+- `scratch.sh` — `mergediff` without arguments: typing into both panes
+  compares them, Refresh by F5, Ctrl+Enter and the button, Save refused (a
+  dialog on a click, the status bar for Ctrl+S), Esc not closing, Close
+  exiting 0
 - `dirdiff.sh` — the directory diff on `testdata/dev/dirdiff`: double-click
   and End + Enter open files in their own windows, a file that cannot be
   opened says why, Esc closes the list and its windows (exit 0); then
