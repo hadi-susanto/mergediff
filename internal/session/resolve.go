@@ -11,9 +11,6 @@ import (
 	"github.com/hadi-susanto/mergediff/internal/textio"
 )
 
-// Resolve lists a Git working tree's merge conflicts (mergediff resolve).
-const Resolve Mode = "resolve"
-
 var (
 	// ErrNoConflicts is returned by StartResolve when nothing is unmerged.
 	ErrNoConflicts = errors.New("no conflicts to resolve")

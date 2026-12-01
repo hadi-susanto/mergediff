@@ -100,6 +100,8 @@ export enum Mode {
 
     /**
      * Resolve lists a Git working tree's merge conflicts (mergediff resolve).
+     * It stays in this block: the bindings generator orders constants from
+     * different files differently from run to run.
      */
     Resolve = "resolve",
 };

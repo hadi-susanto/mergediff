@@ -27,6 +27,10 @@ const (
 	Scratch Mode = "scratch"
 	// DirDiff lists the files that differ between two directories.
 	DirDiff Mode = "dirdiff"
+	// Resolve lists a Git working tree's merge conflicts (mergediff resolve).
+	// It stays in this block: the bindings generator orders constants from
+	// different files differently from run to run.
+	Resolve Mode = "resolve"
 )
 
 // Session is what a window shows.
