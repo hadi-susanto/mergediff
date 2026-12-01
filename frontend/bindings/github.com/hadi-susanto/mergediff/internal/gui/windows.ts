@@ -86,6 +86,14 @@ export function DirProgress(): $CancellablePromise<dirdiff$0.Snapshot> {
 }
 
 /**
+ * DirRecheck compares again the calling directory window's entries saved
+ * from their diff windows since the last call, and returns them.
+ */
+export function DirRecheck(): $CancellablePromise<session$0.EntryUpdate[] | null> {
+    return $Call.ByID(2079094117);
+}
+
+/**
  * DirStats returns the line counts of the calling window's directory
  * comparison computed since the previous call.
  */
@@ -160,6 +168,9 @@ export function Save(result: string): $CancellablePromise<void> {
  * A refusal (session.ErrNotSaveable) and a file changed on disk
  * (session.ErrChangedOnDisk) reach the frontend with an error code
  * (marshalError), so it can tell them apart without reading the message.
+ * 
+ * A window opened from a directory comparison tells its list, which
+ * compares that entry again (DirRecheck).
  */
 export function SaveSide(side: string, text: string, force: boolean): $CancellablePromise<void> {
     return $Call.ByID(1969838297, side, text, force);

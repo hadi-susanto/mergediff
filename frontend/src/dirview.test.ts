@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Entry, Stat } from "../bindings/github.com/hadi-susanto/mergediff/internal/dirdiff/models";
+import type { EntryUpdate } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import {
+  applyUpdates,
   blockedReason,
   countsText,
   dirItems,
@@ -149,5 +151,30 @@ describe("groupTags", () => {
       { status: "added", text: "2 added" },
       { status: "error", text: "1 error" },
     ]);
+  });
+});
+
+describe("applyUpdates", () => {
+  const stat = (added: number, deleted: number) => ({ added, deleted, label: "", reason: "" }) as Stat;
+  it("replaces the saved rows' entries and line counts", () => {
+    const rows = [
+      { path: "a.txt", entry: entry("modified", { path: "a.txt" }), stat: stat(1, 1) },
+      { path: "b.txt", entry: entry("modified", { path: "b.txt" }), stat: stat(2, 0) },
+    ];
+    const updates = [{ entry: entry("modified", { path: "a.txt", rightSize: 9 }), stat: stat(3, 0) }] as EntryUpdate[];
+    assert.equal(applyUpdates(rows, updates), true);
+    assert.equal(rows[0].entry.rightSize, 9);
+    assert.deepEqual(rows[0].stat, stat(3, 0));
+    assert.deepEqual(rows[1].stat, stat(2, 0), "other rows untouched");
+  });
+  it("an entry saved to equal the other side loses its line counts", () => {
+    const rows = [{ path: "a.txt", entry: entry("modified", { path: "a.txt" }), stat: stat(1, 1) }];
+    applyUpdates(rows, [{ entry: entry("unchanged", { path: "a.txt" }), stat: stat(0, 0) }] as EntryUpdate[]);
+    assert.equal(rows[0].entry.status, "unchanged");
+    assert.equal(rows[0].stat, undefined);
+  });
+  it("reports nothing for unknown paths", () => {
+    const rows = [{ path: "a.txt", entry: entry("modified", { path: "a.txt" }) }];
+    assert.equal(applyUpdates(rows, [{ entry: entry("modified", { path: "zz" }), stat: stat(0, 0) }] as EntryUpdate[]), false);
   });
 });

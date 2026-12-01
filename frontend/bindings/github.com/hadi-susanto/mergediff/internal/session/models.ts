@@ -3,6 +3,9 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as dirdiff$0 from "../dirdiff/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as gitconflict$0 from "../gitconflict/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -45,6 +48,15 @@ export interface ConflictRow {
      * what they were while the file was conflicted.
      */
     "resolved": boolean;
+}
+
+/**
+ * EntryUpdate is an entry compared again after it was saved, with its
+ * line counts (zero for an entry that is not dirdiff.Counted).
+ */
+export interface EntryUpdate {
+    "entry": dirdiff$0.Entry;
+    "stat": dirdiff$0.Stat;
 }
 
 /**

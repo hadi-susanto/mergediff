@@ -8,6 +8,7 @@ export {
 export type {
     ConflictList,
     ConflictRow,
+    EntryUpdate,
     MergeCounts,
     MergeView,
     Texts,

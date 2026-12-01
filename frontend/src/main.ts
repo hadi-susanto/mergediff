@@ -18,6 +18,9 @@ import "./styles.css";
  * used; the window's name follows (closeRequestedEvent, internal/gui/events.go).
  */
 const CLOSE_REQUESTED = "mergediff:close-requested:";
+/** Prefix of the event telling a directory window a file was saved (internal/gui/events.go). */
+const ENTRY_SAVED = "mergediff:entry-saved:";
+
 /** Prefix of the event telling a Conflicts window to refresh (internal/gui/events.go). */
 const CONFLICTS_CHANGED = "mergediff:conflicts-changed:";
 
@@ -120,6 +123,10 @@ async function main(): Promise<void> {
         stats: () => Backend.DirStats(),
         open: (path) => Backend.OpenEntry(path),
         quit,
+        recheck: () => Backend.DirRecheck().then((u) => u ?? []),
+        onEntrySaved: (handler) => {
+          onWindowEvent(ENTRY_SAVED, handler).catch((err) => console.error("listening for saved files failed", err));
+        },
       },
     });
     return;

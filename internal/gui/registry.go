@@ -147,7 +147,7 @@ func (w *Windows) focusChild(parent, key string) bool {
 // openEntry opens the directory comparison entry at path, from window
 // parent, in a child window, or focuses the one already showing it.
 func (w *Windows) openEntry(parent string, win *window, path string) error {
-	key := "entry:" + path
+	key := entryKeyPrefix + path
 	if w.focusChild(parent, key) {
 		return nil
 	}
@@ -160,6 +160,31 @@ func (w *Windows) openEntry(parent string, win *window, path string) error {
 		return err
 	}
 	return w.openChild(parent, key, sess)
+}
+
+// entryKeyPrefix starts the child-window key of a directory comparison's
+// entry: "entry:" + its path.
+const entryKeyPrefix = "entry:"
+
+// entrySaved: window name saved a file. If it shows a directory
+// comparison's entry, its list is told to compare the entry again.
+func (w *Windows) entrySaved(name string) {
+	w.mu.Lock()
+	e := w.wins[name]
+	var parent *winEntry
+	if e != nil && e.parent != "" {
+		parent = w.wins[e.parent]
+	}
+	w.mu.Unlock()
+	if e == nil || parent == nil || !strings.HasPrefix(e.key, entryKeyPrefix) {
+		return
+	}
+	dir, ok := parent.win.sess.(*session.DirDiffSession)
+	if !ok {
+		return
+	}
+	dir.MarkSaved(strings.TrimPrefix(e.key, entryKeyPrefix))
+	w.emit(entrySavedEvent(e.parent))
 }
 
 // mergeKey is the child-window key of a conflicted file's merge window.

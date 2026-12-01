@@ -8,6 +8,7 @@ import type {
   Stat,
   StatsBatch,
 } from "../bindings/github.com/hadi-susanto/mergediff/internal/dirdiff/models";
+import type { EntryUpdate } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { showError } from "./dialogs.ts";
 import {
   chipCounts,
@@ -30,6 +31,10 @@ export interface DirBackend {
   stats(): Promise<StatsBatch>;
   open(path: string): Promise<void>;
   quit(code: number): void;
+  /** Entries saved from their diff windows since the last call, compared again. */
+  recheck(): Promise<EntryUpdate[]>;
+  /** Calls handler when a diff window opened from the list saved its file. */
+  onEntrySaved(handler: () => void): void;
 }
 
 export interface DirViewOptions {
@@ -322,7 +327,36 @@ export function renderDirView(o: DirViewOptions): void {
     rows = loaded;
     show();
     list.focus();
+    // A file saved from its diff window: its row (status, line counts),
+    // the filter counts and the status bar follow.
+    o.backend.onEntrySaved(() => {
+      o.backend
+        .recheck()
+        .then((updates) => {
+          if (!rows || !applyUpdates(rows, updates)) return;
+          show();
+          statusRight.textContent = `${countsText(rows.map((r) => r.entry))} · mergediff ${o.version}`;
+        })
+        .catch((err) => console.error("refreshing saved files failed", err));
+    });
   });
+}
+
+/**
+ * Puts entries compared again into their rows; returns whether any row
+ * changed. A file that is no longer counted loses its line counts.
+ */
+export function applyUpdates(rows: DirRow[], updates: readonly EntryUpdate[]): boolean {
+  const byPath = new Map(rows.map((r) => [r.path, r]));
+  let changed = false;
+  for (const u of updates) {
+    const row = byPath.get(u.entry.path);
+    if (!row) continue;
+    row.entry = u.entry;
+    row.stat = u.entry.status === "unchanged" ? undefined : u.stat;
+    changed = true;
+  }
+  return changed;
 }
 
 /** Waits for the comparison, showing progress if it takes a while, then hands over the rows and loads the line counts. */

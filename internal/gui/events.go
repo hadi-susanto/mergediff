@@ -16,6 +16,13 @@ func conflictsChangedEvent(parent string) string {
 	return "mergediff:conflicts-changed:" + parent
 }
 
+// entrySavedEvent names the event that tells a directory window (window
+// parent) one of its entries was saved from a diff window: it calls
+// DirRecheck to refresh the rows.
+func entrySavedEvent(parent string) string {
+	return "mergediff:entry-saved:" + parent
+}
+
 // Error codes the frontend gets with a failed bound call, in the rejected
 // promise's error.cause.code (see marshalError).
 const (

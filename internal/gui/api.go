@@ -218,8 +218,11 @@ type sideSaver interface {
 // A refusal (session.ErrNotSaveable) and a file changed on disk
 // (session.ErrChangedOnDisk) reach the frontend with an error code
 // (marshalError), so it can tell them apart without reading the message.
+//
+// A window opened from a directory comparison tells its list, which
+// compares that entry again (DirRecheck).
 func (w *Windows) SaveSide(ctx context.Context, side, text string, force bool) error {
-	win, err := w.caller(ctx)
+	name, win, err := w.callerName(ctx)
 	if err != nil {
 		return err
 	}
@@ -227,7 +230,25 @@ func (w *Windows) SaveSide(ctx context.Context, side, text string, force bool) e
 	if err != nil {
 		return err
 	}
-	return s.SaveSide(side, text, force)
+	if err := s.SaveSide(side, text, force); err != nil {
+		return err
+	}
+	w.entrySaved(name)
+	return nil
+}
+
+// DirRecheck compares again the calling directory window's entries saved
+// from their diff windows since the last call, and returns them.
+func (w *Windows) DirRecheck(ctx context.Context) ([]session.EntryUpdate, error) {
+	win, err := w.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	dir, err := as[*session.DirDiffSession](win, "DirRecheck")
+	if err != nil {
+		return nil, err
+	}
+	return dir.Rechecks()
 }
 
 // Quit closes the calling window. For the main window the process then

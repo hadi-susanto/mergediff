@@ -84,3 +84,39 @@ func TestSameFilesSizesDiffer(t *testing.T) {
 		t.Errorf("sameFiles(abc, abcd) = %v, %v; want false, nil", same, err)
 	}
 }
+
+func TestRecheck(t *testing.T) {
+	dir := t.TempDir()
+	left, right := filepath.Join(dir, "l"), filepath.Join(dir, "r")
+	mkTree(t, left, map[string]string{"a.txt": "one\n", "b.txt": "same\n", "gone.txt": "x\n"})
+	mkTree(t, right, map[string]string{"a.txt": "two\n", "b.txt": "same\n", "gone.txt": "y\n"})
+	entries, err := Compare(left, right, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byPath := map[string]Entry{}
+	for _, e := range entries {
+		byPath[e.Path] = e
+	}
+
+	// Saved to match the other side: Modified becomes Unchanged.
+	os.WriteFile(filepath.Join(right, "a.txt"), []byte("one\n"), 0o644)
+	if e := Recheck(byPath["a.txt"]); e.Status != Unchanged || e.RightSize != 4 {
+		t.Errorf("a.txt after saving equal bytes: %+v", e)
+	}
+	// Saved with new content of another size: Unchanged becomes Modified.
+	os.WriteFile(filepath.Join(right, "b.txt"), []byte("different now\n"), 0o644)
+	if e := Recheck(byPath["b.txt"]); e.Status != Modified || e.RightSize != 14 {
+		t.Errorf("b.txt after an edit: %+v", e)
+	}
+	// Same size, different bytes: still Modified (the content decides).
+	os.WriteFile(filepath.Join(right, "b.txt"), []byte("SAME\n"), 0o644)
+	if e := Recheck(byPath["b.txt"]); e.Status != Modified {
+		t.Errorf("b.txt same size, new bytes: %+v", e)
+	}
+	// Deleted on one side meanwhile.
+	os.Remove(filepath.Join(right, "gone.txt"))
+	if e := Recheck(byPath["gone.txt"]); e.Status != Deleted || e.Right != "" {
+		t.Errorf("gone.txt removed on the right: %+v", e)
+	}
+}

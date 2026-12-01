@@ -3,7 +3,9 @@ package session
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/hadi-susanto/mergediff/internal/dirdiff"
@@ -33,6 +35,18 @@ type dirCompare struct {
 	mu        sync.Mutex
 	stats     []dirdiff.PathStat // computed, not yet taken by DirStats
 	statsDone bool
+	// counted is closed when the line counts are done (or skipped after an
+	// error); entries change only after it (Rechecks).
+	counted chan struct{}
+	// saved are entries saved from a diff window since the last Rechecks.
+	saved map[string]bool
+}
+
+// EntryUpdate is an entry compared again after it was saved, with its
+// line counts (zero for an entry that is not dirdiff.Counted).
+type EntryUpdate struct {
+	Entry dirdiff.Entry `json:"entry"`
+	Stat  dirdiff.Stat  `json:"stat"`
 }
 
 // StartDirDiff checks that LEFT and RIGHT are directories and starts
@@ -54,7 +68,7 @@ func StartDirDiff(left, right string) (*DirDiffSession, error) {
 	if err := dirdiff.CheckRoot(right); err != nil {
 		return nil, fmt.Errorf("read RIGHT: %w", err)
 	}
-	c := &dirCompare{done: make(chan struct{})}
+	c := &dirCompare{done: make(chan struct{}), counted: make(chan struct{}), saved: map[string]bool{}}
 	go func() {
 		c.entries, c.err = dirdiff.Compare(left, right, &c.progress)
 		close(c.done)
@@ -68,6 +82,7 @@ func StartDirDiff(left, right string) (*DirDiffSession, error) {
 		c.mu.Lock()
 		c.statsDone = true
 		c.mu.Unlock()
+		close(c.counted)
 	}()
 	return &DirDiffSession{
 		view: View{Mode: DirDiff, Paths: []string{left, right}, Title: "Compare directories"},
@@ -78,8 +93,52 @@ func StartDirDiff(left, right string) (*DirDiffSession, error) {
 // DirEntries waits for the directory comparison and returns the files of
 // both trees, sorted by path, unchanged files included.
 func (s *DirDiffSession) DirEntries() ([]dirdiff.Entry, error) {
-	<-s.dir.done
-	return s.dir.entries, s.dir.err
+	c := s.dir
+	<-c.done
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.entries), c.err
+}
+
+// MarkSaved records that the entry at path was saved from its diff
+// window; the next Rechecks compares it again.
+func (s *DirDiffSession) MarkSaved(path string) {
+	c := s.dir
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.saved[path] = true
+}
+
+// Rechecks compares again every entry saved since the previous call
+// (MarkSaved), updates them in the list and returns them with fresh line
+// counts. It waits for the comparison and line counting to finish first,
+// so they never see an entry change under them.
+func (s *DirDiffSession) Rechecks() ([]EntryUpdate, error) {
+	c := s.dir
+	<-c.done
+	if c.err != nil {
+		return nil, c.err
+	}
+	<-c.counted
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	updates := []EntryUpdate{}
+	for path := range c.saved {
+		i, ok := slices.BinarySearchFunc(c.entries, path, func(e dirdiff.Entry, p string) int { return strings.Compare(e.Path, p) })
+		if !ok {
+			continue
+		}
+		e := dirdiff.Recheck(c.entries[i])
+		c.entries[i] = e
+		u := EntryUpdate{Entry: e}
+		if dirdiff.Counted(e) {
+			u.Stat = dirdiff.Stats(e)
+		}
+		updates = append(updates, u)
+	}
+	clear(c.saved)
+	slices.SortFunc(updates, func(a, b EntryUpdate) int { return strings.Compare(a.Entry.Path, b.Entry.Path) })
+	return updates, nil
 }
 
 // Entry loads the two sides of the directory comparison's entry at path

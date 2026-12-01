@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -46,5 +48,48 @@ func TestMarshalError(t *testing.T) {
 		if got := code(err); got != want {
 			t.Errorf("code(%v) = %q, want %q", err, got, want)
 		}
+	}
+}
+
+// TestEntrySaved: saving a file opened from a directory comparison tells
+// the list (an event to it) and marks the entry for DirRecheck; other
+// windows emit nothing.
+func TestEntrySaved(t *testing.T) {
+	dir := t.TempDir()
+	left, right := filepath.Join(dir, "l"), filepath.Join(dir, "r")
+	os.Mkdir(left, 0o755)
+	os.Mkdir(right, 0o755)
+	writeFile(t, left, "m.txt", "a\n")
+	writeFile(t, right, "m.txt", "b\n")
+	sess, err := session.StartDirDiff(left, right)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, _, _ := fakeWindows()
+	var events []string
+	w.emit = func(e string) { events = append(events, e) }
+	mainWin := newWindowState(sess)
+	w.openMain(mainWin)
+	if err := w.openEntry(mainWindowName, mainWin, "m.txt"); err != nil {
+		t.Fatal(err)
+	}
+	child, _ := w.byName("child-1")
+	if err := child.sess.(*session.DiffSession).SaveSide(session.SideRight, "a\n", false); err != nil {
+		t.Fatal(err)
+	}
+	w.entrySaved("child-1")
+	if len(events) != 1 || events[0] != entrySavedEvent(mainWindowName) {
+		t.Fatalf("events = %v", events)
+	}
+	updates, err := sess.Rechecks()
+	if err != nil || len(updates) != 1 || updates[0].Entry.Path != "m.txt" || updates[0].Entry.Status != "unchanged" {
+		t.Errorf("rechecks = %+v, %v", updates, err)
+	}
+
+	events = nil
+	w.entrySaved(mainWindowName) // not a child
+	w.entrySaved("child-9")      // unknown
+	if len(events) != 0 {
+		t.Errorf("events for other windows: %v", events)
 	}
 }

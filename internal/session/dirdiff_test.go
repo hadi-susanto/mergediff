@@ -125,3 +125,59 @@ func TestStartDirDiffErrors(t *testing.T) {
 		t.Errorf("LEFT missing: %v, want ErrNotExist", err)
 	}
 }
+
+// TestRechecks: an entry saved from its diff window is compared again,
+// with fresh line counts, once; others are left alone.
+func TestRechecks(t *testing.T) {
+	dir := t.TempDir()
+	left, right := filepath.Join(dir, "l"), filepath.Join(dir, "r")
+	os.Mkdir(left, 0o755)
+	os.Mkdir(right, 0o755)
+	write(t, left, "a.txt", "one\ntwo\n")
+	write(t, right, "a.txt", "one\n2\n")
+	write(t, left, "b.txt", "b\n")
+	write(t, right, "b.txt", "B\n")
+	s, err := StartDirDiff(left, right)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pair, err := s.Entry("a.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := pair.SaveSide(SideRight, "one\ntwo\nthree\n", false); err != nil {
+		t.Fatal(err)
+	}
+	s.MarkSaved("a.txt")
+	s.MarkSaved("not-there.txt") // ignored
+	updates, err := s.Rechecks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(updates) != 1 {
+		t.Fatalf("updates = %+v, want only a.txt", updates)
+	}
+	u := updates[0]
+	if u.Entry.Path != "a.txt" || u.Entry.Status != dirdiff.Modified || u.Stat.Added != 1 || u.Stat.Deleted != 0 {
+		t.Errorf("a.txt update = %+v", u)
+	}
+	entries, _ := s.DirEntries()
+	for _, e := range entries {
+		if e.Path == "a.txt" && e.RightSize != int64(len("one\ntwo\nthree\n")) {
+			t.Errorf("the list keeps the old size: %+v", e)
+		}
+	}
+	if again, _ := s.Rechecks(); len(again) != 0 {
+		t.Errorf("rechecked twice: %+v", again)
+	}
+
+	// Saving it back to the left side's text makes it Unchanged.
+	if err := pair.SaveSide(SideRight, "one\ntwo\n", false); err != nil {
+		t.Fatal(err)
+	}
+	s.MarkSaved("a.txt")
+	updates, _ = s.Rechecks()
+	if len(updates) != 1 || updates[0].Entry.Status != dirdiff.Unchanged {
+		t.Errorf("after saving equal text: %+v", updates)
+	}
+}
