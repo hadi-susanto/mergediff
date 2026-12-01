@@ -32,7 +32,7 @@ func LoadDiff(left, right string) (*DiffSession, error) {
 			Mode:  Diff,
 			Paths: []string{left, right},
 			Title: diffTitle(left, right),
-			Text:  diffTexts(l.Text, r.Text, Language(right), eol),
+			Text:  diffTexts(l.Text, r.Text, detect(right, r.Text, l.Text), eol),
 		},
 	}, nil
 }
@@ -55,7 +55,7 @@ func LoadPair(left, right, title string) (*DiffSession, error) {
 			Mode:  Diff,
 			Paths: []string{left, right},
 			Title: title,
-			Text:  diffTexts(l.Text, r.Text, Language(title), eol),
+			Text:  diffTexts(l.Text, r.Text, detect(title, r.Text, l.Text), eol),
 		},
 	}, nil
 }

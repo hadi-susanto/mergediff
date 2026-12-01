@@ -115,20 +115,93 @@ var languages = map[string]string{
 	".md": "markdown", ".markdown": "markdown",
 	".xml": "xml", ".svg": "xml", ".xsd": "xml", ".plist": "xml", ".csproj": "xml",
 	".yml": "yaml", ".yaml": "yaml",
-	".toml":      "toml",
-	".sql":       "sql",
-	".swift":     "swift",
-	"dockerfile": "dockerfile",
-	"makefile":   "makefile", ".mk": "makefile",
+	".toml":   "toml",
+	".sql":    "sql",
+	".swift":  "swift",
+	".groovy": "groovy", ".gradle": "groovy",
+	// Names without an extension.
+	"dockerfile": "dockerfile", "containerfile": "dockerfile",
+	"jenkinsfile": "groovy",
+	"gemfile":     "ruby", "rakefile": "ruby", "vagrantfile": "ruby", "podfile": "ruby",
+	".bashrc": "shell", ".bash_profile": "shell", ".zshrc": "shell", ".zprofile": "shell",
+	".profile": "shell", ".envrc": "shell",
 }
 
-// Language returns the language identifier for path, or "" if unknown.
-// Git's temporary mergetool files (main_LOCAL_123.go) keep the extension,
-// so this works on them too.
+// Language returns the language identifier for path from its name, or ""
+// if the name says nothing. Git's temporary mergetool files
+// (main_LOCAL_123.go) keep the extension, so this works on them too.
 func Language(path string) string {
 	name := strings.ToLower(filepath.Base(path))
 	if lang, ok := languages[name]; ok {
 		return lang
 	}
 	return languages[filepath.Ext(name)]
+}
+
+// interpreters maps a shebang's program to a language identifier.
+var interpreters = map[string]string{
+	"sh": "shell", "bash": "shell", "zsh": "shell", "dash": "shell", "ksh": "shell",
+	"python": "python", "python2": "python", "python3": "python",
+	"node": "javascript", "deno": "typescript",
+	"ruby": "ruby", "php": "php", "groovy": "groovy",
+}
+
+// DetectLanguage returns the language identifier for a file: from its name
+// (Language), else from its first line (a shebang, an XML declaration,
+// <?php, an HTML doctype), else "".
+func DetectLanguage(path, text string) string {
+	if lang := Language(path); lang != "" {
+		return lang
+	}
+	first, _, _ := strings.Cut(text, "\n")
+	first = strings.TrimSpace(strings.TrimPrefix(first, "\uFEFF"))
+	lower := strings.ToLower(first)
+	switch {
+	case strings.HasPrefix(first, "#!"):
+		return interpreters[shebangProgram(first[2:])]
+	case strings.HasPrefix(lower, "<?xml"):
+		return "xml"
+	case strings.HasPrefix(lower, "<?php"):
+		return "php"
+	case strings.HasPrefix(lower, "<!doctype html"), strings.HasPrefix(lower, "<html"):
+		return "html"
+	}
+	return ""
+}
+
+// detect is DetectLanguage on path with the first text that tells.
+func detect(path string, texts ...string) string {
+	if lang := Language(path); lang != "" {
+		return lang
+	}
+	for _, t := range texts {
+		if lang := DetectLanguage(path, t); lang != "" {
+			return lang
+		}
+	}
+	return ""
+}
+
+// shebangProgram is the program a shebang runs: "/usr/bin/env -S python3 -u"
+// and "/usr/bin/python3.12" both give "python3".
+func shebangProgram(line string) string {
+	fields := strings.Fields(line)
+	if len(fields) == 0 {
+		return ""
+	}
+	prog := filepath.Base(fields[0])
+	if prog == "env" {
+		prog = ""
+		for _, f := range fields[1:] {
+			if !strings.HasPrefix(f, "-") && !strings.Contains(f, "=") {
+				prog = filepath.Base(f)
+				break
+			}
+		}
+	}
+	// python3.12 → python3
+	if i := strings.IndexByte(prog, '.'); i > 0 {
+		prog = prog[:i]
+	}
+	return prog
 }

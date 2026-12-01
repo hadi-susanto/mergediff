@@ -34,7 +34,12 @@ func TestLanguage(t *testing.T) {
 		"/tmp/main_LOCAL_12.go": "go",
 		"App.TSX":               "typescript",
 		"Dockerfile":            "dockerfile",
-		"Makefile":              "makefile",
+		"Containerfile":         "dockerfile",
+		"Jenkinsfile":           "groovy",
+		"Gemfile":               "ruby",
+		".bashrc":               "shell",
+		"/home/u/.zshrc":        "shell",
+		"Makefile":              "", // no highlighter for it
 		"notes.txt":             "",
 		"noext":                 "",
 	}
@@ -42,6 +47,46 @@ func TestLanguage(t *testing.T) {
 		if got := Language(path); got != want {
 			t.Errorf("Language(%q) = %q, want %q", path, got, want)
 		}
+	}
+}
+
+func TestDetectLanguage(t *testing.T) {
+	tests := []struct{ path, text, want string }{
+		{"main.go", "#!/bin/sh\n", "go"}, // the name wins
+		{"deploy", "#!/bin/sh\necho hi\n", "shell"},
+		{"deploy", "#!/usr/bin/env bash\n", "shell"},
+		{"deploy", "#! /bin/bash -e\n", "shell"},
+		{"tool", "#!/usr/bin/env python3\nprint()\n", "python"},
+		{"tool", "#!/usr/bin/python3.12 -u\n", "python"},
+		{"tool", "#!/usr/bin/env -S python3 -u\n", "python"},
+		{"tool", "#!/usr/bin/env FOO=1 node\n", "javascript"},
+		{"tool", "#!/usr/bin/env deno run\n", "typescript"},
+		{"tool", "#!/usr/bin/env ruby", "ruby"},
+		{"tool", "#!/usr/bin/env perl\n", ""}, // no highlighter
+		{"feed", "<?xml version=\"1.0\"?>\n<rss/>\n", "xml"},
+		{"page", "\uFEFF<!DOCTYPE html>\n", "html"},
+		{"page", "  <HTML lang=en>\n", "html"},
+		{"index", "<?php echo 1;\n", "php"},
+		{"notes", "hello\n#!/bin/sh\n", ""}, // only the first line counts
+		{"empty", "", ""},
+	}
+	for _, tc := range tests {
+		if got := DetectLanguage(tc.path, tc.text); got != tc.want {
+			t.Errorf("DetectLanguage(%q, %q) = %q, want %q", tc.path, tc.text, got, tc.want)
+		}
+	}
+}
+
+func TestLoadDiffDetectsLanguageFromText(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "old", "#!/bin/sh\necho a\n")
+	write(t, dir, "new", "echo b\n")
+	s, err := LoadDiff(filepath.Join(dir, "old"), filepath.Join(dir, "new"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.View().Text.Language; got != "shell" {
+		t.Errorf("language = %q, want shell (from LEFT's shebang)", got)
 	}
 }
 

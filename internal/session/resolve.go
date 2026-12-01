@@ -306,7 +306,7 @@ func (s *ResolveSession) Changes(path string) (*DiffSession, error) {
 	}
 	abs := rs.repo.Abs(path)
 	eol := textio.DetectEOL(kept, base)
-	text := diffTexts(base.Text, kept.Text, Language(path), eol)
+	text := diffTexts(base.Text, kept.Text, detect(path, kept.Text, base.Text), eol)
 	text.LeftLabel, text.RightLabel = "Base", name
 	return &DiffSession{
 		view: View{Mode: Diff, Paths: []string{abs, abs}, Title: path + " · changes", Text: text},

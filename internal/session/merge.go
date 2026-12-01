@@ -69,7 +69,7 @@ func newMerge(b, l, r textio.File, paths []string, title, output string, autoApp
 				Left:     l.Text,
 				Right:    r.Text,
 				Chunks:   nonNil(chunks),
-				Language: Language(output),
+				Language: detect(output, l.Text, r.Text, b.Text),
 				EOL:      eol.Name(),
 			},
 			Merge: &MergeView{Base: b.Text, InitialResult: initial, AutoApplied: autoApply},
