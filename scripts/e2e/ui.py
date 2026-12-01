@@ -113,11 +113,15 @@ def active_title(d):
     return w.get_wm_name() or ""
 
 
+# The file dialogs of a diff pane's Load button (internal/gui/api.go).
+FILE_DIALOGS = ("Open left file", "Open right file")
+
+
 def require_focus(d):
     """Refuses to send input unless a mergediff window is active, so keys
     and clicks can never land in another application (e.g. a terminal)."""
     title = active_title(d)
-    if not title.startswith("mergediff —"):
+    if not title.startswith("mergediff —") and title not in FILE_DIALOGS:
         sys.exit(f"refusing to send input: the active window is {title!r}, not mergediff")
 
 

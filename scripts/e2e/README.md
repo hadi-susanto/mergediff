@@ -70,7 +70,11 @@ XWayland is unverified. The app itself is not X11-specific.
   and Ctrl+S, each file's own line endings, undo back to the saved text,
   Save / Discard / Cancel on close, a file changed on disk, and saving a
   file opened from `git difftool -d` into the working tree (its row
-  follows)
+  follows; closing the list first asks while it has unsaved edits)
+- `load.sh` — Load per pane through the GTK file dialog: a file pane
+  switches to the file (title, compare, Save in its line endings, no undo
+  back), a binary file is refused, unsaved edits are asked about first,
+  scratch takes the text in one undo step and the language follows
 - `scratch.sh` — `mergediff` without arguments: typing into both panes
   compares them, Refresh by F5, Ctrl+Enter and the button, Save refused (a
   dialog on a click, the status bar for Ctrl+S), Esc not closing, Close
