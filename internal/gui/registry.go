@@ -58,6 +58,9 @@ type Windows struct {
 	emit func(event string)
 	// version is the build version, for the status bar.
 	version string
+	// pickFile shows the system file dialog over window name, starting in
+	// dir, and returns the chosen file ("" when cancelled). Set by Run.
+	pickFile func(name, title, dir string) (string, error)
 }
 
 func newWindows() *Windows {
@@ -66,6 +69,7 @@ func newWindows() *Windows {
 		newWindow: func(name string, _ session.Session, _ *window) windowHandle { return nopWindow(name) },
 		quitApp:   func() {},
 		emit:      func(string) {},
+		pickFile:  func(string, string, string) (string, error) { return "", nil },
 	}
 }
 
@@ -177,6 +181,10 @@ func (w *Windows) entrySaved(name string) {
 	}
 	w.mu.Unlock()
 	if e == nil || parent == nil || !strings.HasPrefix(e.key, entryKeyPrefix) {
+		return
+	}
+	// A pane switched to another file with Load: no longer the entry.
+	if u, ok := e.win.sess.(interface{ Untied() bool }); ok && u.Untied() {
 		return
 	}
 	dir, ok := parent.win.sess.(*session.DirDiffSession)

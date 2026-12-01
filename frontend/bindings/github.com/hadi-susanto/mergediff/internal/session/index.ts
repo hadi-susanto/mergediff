@@ -11,6 +11,7 @@ export type {
     EntryUpdate,
     MergeCounts,
     MergeView,
+    PaneFile,
     Texts,
     View
 } from "./models.js";

@@ -119,6 +119,40 @@ export enum Mode {
 };
 
 /**
+ * PaneFile is a file loaded into one pane of a diff (OpenSide): what the
+ * pane shows and how it is saved. An empty Path means nothing was loaded
+ * (the file dialog was cancelled).
+ */
+export interface PaneFile {
+    "path": string;
+
+    /**
+     * the file name, for the pane header
+     */
+    "name": string;
+
+    /**
+     * LF line endings
+     */
+    "text": string;
+
+    /**
+     * detected from the name and text; "" = plain text
+     */
+    "language": string;
+
+    /**
+     * "LF" | "CRLF", the style Save writes
+     */
+    "eol": string;
+
+    /**
+     * Save writes the file (false in scratch)
+     */
+    "saveable": boolean;
+}
+
+/**
  * Texts are the two side panes: LEFT and RIGHT in a diff, LOCAL (yours)
  * and REMOTE (theirs) in a merge.
  */

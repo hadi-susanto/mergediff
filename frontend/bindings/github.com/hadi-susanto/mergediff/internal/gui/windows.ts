@@ -141,6 +141,17 @@ export function OpenEntry(path: string): $CancellablePromise<void> {
 }
 
 /**
+ * OpenFile shows the system file dialog over the calling window, starting
+ * in the directory of the file behind side ("left" or "right"), and loads
+ * the chosen file into that side (OpenSide). Cancelling returns an empty
+ * PaneFile (Path ""). Too large, binary and non-UTF-8 files are refused
+ * with their errors, and the side is unchanged.
+ */
+export function OpenFile(side: string): $CancellablePromise<session$0.PaneFile> {
+    return $Call.ByID(3184410061, side);
+}
+
+/**
  * OpenMerge opens a text conflict of the calling Conflicts window in a
  * merge window of its own, or focuses the one already showing it.
  */

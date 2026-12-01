@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 
 	"github.com/hadi-susanto/mergediff/internal/diff"
 	"github.com/hadi-susanto/mergediff/internal/dirdiff"
@@ -222,6 +223,50 @@ func (w *Windows) Save(ctx context.Context, result string) error {
 type sideSaver interface {
 	session.Session
 	SaveSide(side, text string, force bool) error
+}
+
+// sideOpener is a session whose panes Load fills per side: a diff (the
+// pane switches to the file) or the scratch window (text only).
+type sideOpener interface {
+	session.Session
+	OpenSide(side, path string) (session.PaneFile, error)
+	SidePath(side string) string
+}
+
+// OpenFile shows the system file dialog over the calling window, starting
+// in the directory of the file behind side ("left" or "right"), and loads
+// the chosen file into that side (OpenSide). Cancelling returns an empty
+// PaneFile (Path ""). Too large, binary and non-UTF-8 files are refused
+// with their errors, and the side is unchanged.
+func (w *Windows) OpenFile(ctx context.Context, side string) (session.PaneFile, error) {
+	name, win, err := w.callerName(ctx)
+	if err != nil {
+		return session.PaneFile{}, err
+	}
+	return w.openFile(name, win, side)
+}
+
+// openFile is OpenFile for window name.
+func (w *Windows) openFile(name string, win *window, side string) (session.PaneFile, error) {
+	s, err := as[sideOpener](win, "OpenFile")
+	if err != nil {
+		return session.PaneFile{}, err
+	}
+	if side != session.SideLeft && side != session.SideRight {
+		return session.PaneFile{}, fmt.Errorf("unknown side %q", side)
+	}
+	dir := ""
+	if p := s.SidePath(side); p != "" {
+		dir = filepath.Dir(p)
+	}
+	path, err := w.pickFile(name, "Open "+side+" file", dir)
+	if err != nil {
+		return session.PaneFile{}, fmt.Errorf("file dialog: %w", err)
+	}
+	if path == "" {
+		return session.PaneFile{}, nil
+	}
+	return s.OpenSide(side, path)
 }
 
 // SaveSide writes the calling diff window's pane side ("left" or "right").

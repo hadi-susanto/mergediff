@@ -72,6 +72,16 @@ func Run(sess session.Session, cfg config.Config, opts Options) int {
 	wins.settings = win.settings
 	wins.version = opts.Version
 	wins.emit = func(event string) { wails.Event.Emit(event) }
+	wins.pickFile = func(name, title, dir string) (string, error) {
+		d := wails.Dialog.OpenFile().SetTitle(title)
+		if wv, ok := wails.Window.GetByName(name); ok {
+			d = d.AttachToWindow(wv)
+		}
+		if dir != "" {
+			d = d.SetDirectory(dir)
+		}
+		return d.PromptForSingleSelection()
+	}
 	wins.newWindow = func(name string, sess session.Session, win *window) windowHandle {
 		wopts := windowOptions(sess, cfg)
 		wopts.Name = name

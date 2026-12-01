@@ -103,3 +103,92 @@ func TestEntrySaved(t *testing.T) {
 		t.Errorf("events for other windows: %v", events)
 	}
 }
+
+// TestOpenFile: the dialog starts in the side's directory; a chosen file is
+// loaded, a cancelled dialog loads nothing, and only diff and scratch
+// windows serve the call.
+func TestOpenFile(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "sub")
+	os.Mkdir(sub, 0o755)
+	writeFile(t, dir, "a.txt", "a\n")
+	writeFile(t, sub, "b.txt", "b\n")
+	writeFile(t, dir, "c.go", "package c\n")
+	sess, err := session.LoadDiff(filepath.Join(dir, "a.txt"), filepath.Join(sub, "b.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, _, _ := fakeWindows()
+	win := newWindowState(sess)
+	w.openMain(win)
+	var asked []string
+	pick := ""
+	w.pickFile = func(name, title, start string) (string, error) {
+		asked = append(asked, name+"|"+title+"|"+start)
+		return pick, nil
+	}
+
+	pf, err := w.openFile(mainWindowName, win, session.SideRight)
+	if err != nil || pf.Path != "" {
+		t.Fatalf("cancelled: %+v, %v", pf, err)
+	}
+	if want := mainWindowName + "|Open right file|" + sub; len(asked) != 1 || asked[0] != want {
+		t.Errorf("dialog = %v, want %s", asked, want)
+	}
+	pick = filepath.Join(dir, "c.go")
+	pf, err = w.openFile(mainWindowName, win, session.SideRight)
+	if err != nil || pf.Text != "package c\n" || pf.Language != "go" || !pf.Saveable {
+		t.Errorf("loaded: %+v, %v", pf, err)
+	}
+	if sess.SidePath(session.SideRight) != pick {
+		t.Errorf("right side = %q", sess.SidePath(session.SideRight))
+	}
+	if _, err := w.openFile(mainWindowName, win, "middle"); err == nil {
+		t.Error("unknown side accepted")
+	}
+	pickErr := errors.New("no display")
+	w.pickFile = func(string, string, string) (string, error) { return "", pickErr }
+	if _, err := w.openFile(mainWindowName, win, session.SideLeft); !errors.Is(err, pickErr) {
+		t.Errorf("dialog error = %v", err)
+	}
+
+	other := newWindowState(diffSession())
+	if _, err := w.openFile(mainWindowName, other, session.SideLeft); !errors.Is(err, errWrongMode) || !strings.HasPrefix(err.Error(), "OpenFile: ") {
+		t.Errorf("a window without OpenFile = %v, want errWrongMode naming it", err)
+	}
+	if _, err := as[sideOpener](newWindowState(session.NewScratch()), "OpenFile"); err != nil {
+		t.Errorf("scratch: %v", err)
+	}
+}
+
+// TestEntrySavedUntied: after Load switched a pane to another file, saving
+// no longer refreshes the list's entry.
+func TestEntrySavedUntied(t *testing.T) {
+	dir := t.TempDir()
+	left, right := filepath.Join(dir, "l"), filepath.Join(dir, "r")
+	os.Mkdir(left, 0o755)
+	os.Mkdir(right, 0o755)
+	writeFile(t, left, "m.txt", "a\n")
+	writeFile(t, right, "m.txt", "b\n")
+	writeFile(t, dir, "other.txt", "o\n")
+	sess, err := session.StartDirDiff(left, right)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, _, _ := fakeWindows()
+	var events []string
+	w.emit = func(e string) { events = append(events, e) }
+	mainWin := newWindowState(sess)
+	w.openMain(mainWin)
+	if err := w.openEntry(mainWindowName, mainWin, "m.txt"); err != nil {
+		t.Fatal(err)
+	}
+	child, _ := w.byName("child-1")
+	if _, err := child.sess.(*session.DiffSession).OpenSide(session.SideRight, filepath.Join(dir, "other.txt")); err != nil {
+		t.Fatal(err)
+	}
+	w.entrySaved("child-1")
+	if len(events) != 0 {
+		t.Errorf("events after saving an untied window = %v", events)
+	}
+}
