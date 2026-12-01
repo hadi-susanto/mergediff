@@ -177,8 +177,8 @@ export function SaveSide(side: string, text: string, force: boolean): $Cancellab
 }
 
 /**
- * SetDirty records whether the calling merge window's result has unsaved
- * edits.
+ * SetDirty records whether the calling merge window's result, or a diff
+ * window's panes, have unsaved edits.
  */
 export function SetDirty(dirty: boolean): $CancellablePromise<void> {
     return $Call.ByID(1846754059, dirty);
@@ -196,6 +196,14 @@ export function Settings(): $CancellablePromise<{ [_ in string]?: string } | nul
  */
 export function ShowChanges(path: string): $CancellablePromise<void> {
     return $Call.ByID(3741482463, path);
+}
+
+/**
+ * UnsavedEntries returns the files the calling directory window has open
+ * in diff windows with unsaved edits, so it can ask before closing them.
+ */
+export function UnsavedEntries(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(2909658425);
 }
 
 /**

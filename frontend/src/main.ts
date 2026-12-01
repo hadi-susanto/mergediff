@@ -52,6 +52,11 @@ function onWindowEvent(event: string, handler: () => void): Promise<void> {
 }
 
 /** Routes this window's close button to handler (the backend's close guard). */
+/** Tells the backend whether this window has unsaved edits. */
+function reportDirty(dirty: boolean): void {
+  Backend.SetDirty(dirty).catch((err) => console.error("reporting edits failed", err));
+}
+
 function guardClose(handler: () => void): void {
   onWindowEvent(CLOSE_REQUESTED, () => {
     Backend.CloseRequestSeen().catch((err) => console.error("acknowledging close failed", err));
@@ -124,6 +129,8 @@ async function main(): Promise<void> {
         open: (path) => Backend.OpenEntry(path),
         quit,
         recheck: () => Backend.DirRecheck().then((u) => u ?? []),
+        unsavedEntries: () => Backend.UnsavedEntries().then((p) => p ?? []),
+        guardClose,
         onEntrySaved: (handler) => {
           onWindowEvent(ENTRY_SAVED, handler).catch((err) => console.error("listening for saved files failed", err));
         },
@@ -176,6 +183,7 @@ async function main(): Promise<void> {
       saveSide: (side, content, force) => Backend.SaveSide(side, content, force),
       close: () => quit(EXIT_OK),
       guardClose,
+      setDirty: reportDirty,
       status: (text) => (document.getElementById("status-left")!.textContent = text),
       setEol: (eol) => (eolText.textContent = eol),
     });
@@ -203,9 +211,7 @@ async function main(): Promise<void> {
         quit,
         charDiff,
         guardClose,
-        setDirty: (dirty) => {
-          Backend.SetDirty(dirty).catch((err) => console.error("reporting edits failed", err));
-        },
+        setDirty: reportDirty,
       },
     );
   }

@@ -4,7 +4,8 @@
 # endings; undoing back to the saved text needs no Save; closing with
 # unsaved edits asks Save / Discard / Cancel; a file changed on disk asks
 # to overwrite; and a file opened from git difftool -d saves into the
-# working tree and refreshes its row.
+# working tree and refreshes its row; closing the list asks first while
+# such a window has unsaved edits.
 set -u
 source "$(dirname "$0")/lib.sh"
 
@@ -111,7 +112,14 @@ ui key Home key Return
 check "a.txt opens" window_appears "mergediff — a.txt"
 focus "mergediff — a.txt"
 read -r CX CY CW CH <<<"$(geometry "mergediff — a.txt")"
-ui clickat $((CX + CW * 3 / 4)) $((CY + CH / 2)) key ctrl+a type "only" key Return key ctrl+s
+ui clickat $((CX + CW * 3 / 4)) $((CY + CH / 2)) key ctrl+a type "only" key Return
+focus "$LIST"
+ui key Escape
+check "closing the list asks about the unsaved file" eventually has "Keep open"
+ui click "Keep open"
+check "Keep open keeps the file's window" kill -0 "$APP_PID"
+focus "mergediff — a.txt"
+ui clickat $((CX + CW * 3 / 4)) $((CY + CH / 2)) key ctrl+s
 check "saved" ui find "Saved a.txt"
 check "into the working tree" test "$(bytes "$REPO/a.txt")" = 'only\n'
 check "the list's row follows (+1 −3)" ui find "−3"

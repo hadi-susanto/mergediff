@@ -26,7 +26,7 @@ type window struct {
 	// that the frontend has not acknowledged yet (zero if none).
 	guarded    bool
 	closeAsked time.Time
-	// dirty: the merge result has unsaved edits (SetDirty).
+	// dirty: the merge result or a diff pane has unsaved edits (SetDirty).
 	dirty bool
 }
 
@@ -63,7 +63,7 @@ func (win *window) Quit(code int) {
 	quit()
 }
 
-// SetDirty records whether the merge result has unsaved edits.
+// SetDirty records whether the merge result or a diff pane has unsaved edits.
 func (win *window) SetDirty(dirty bool) {
 	win.mu.Lock()
 	defer win.mu.Unlock()

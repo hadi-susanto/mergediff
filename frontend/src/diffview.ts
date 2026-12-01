@@ -69,6 +69,11 @@ export interface DiffViewOptions {
    * with unsaved edits asks first, like Close and Esc.
    */
   guardClose?(handler: () => void): void;
+  /**
+   * Tells the backend whether a file pane has unsaved edits (files only),
+   * so the directory list that opened the window can ask before closing it.
+   */
+  setDirty?(dirty: boolean): void;
   /** Replaces the left part of the status bar. */
   status(text: string): void;
   /** Shows the focused pane's line endings in the status bar. */
@@ -104,11 +109,17 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   // Modified state per pane: its text against the one loaded or saved.
   const modified: Modified[] = [];
   const saveButtons: (HTMLButtonElement | null)[] = [null, null];
+  let reportedDirty = false;
   const refreshHeader = (i: number) => {
     const pane = i === 0 ? left : right;
     pane.title.classList.toggle("pane-modified", modified[i].modified);
     const b = saveButtons[i];
     if (b) b.disabled = !saveEnabled(o.kind, modified[i].modified);
+    const dirty = asksOnClose(o.kind) && modified.some((m) => m.modified);
+    if (dirty !== reportedDirty) {
+      reportedDirty = dirty;
+      o.setDirty?.(dirty);
+    }
   };
   const trackModified = (i: number) =>
     EditorView.updateListener.of((u) => {

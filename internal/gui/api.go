@@ -142,8 +142,18 @@ func (w *Windows) UnsavedMerges(ctx context.Context) ([]string, error) {
 	return w.openMerges(name, true), nil
 }
 
-// SetDirty records whether the calling merge window's result has unsaved
-// edits.
+// UnsavedEntries returns the files the calling directory window has open
+// in diff windows with unsaved edits, so it can ask before closing them.
+func (w *Windows) UnsavedEntries(ctx context.Context) ([]string, error) {
+	name, _, err := w.callerName(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return w.openChildren(name, entryKeyPrefix, true), nil
+}
+
+// SetDirty records whether the calling merge window's result, or a diff
+// window's panes, have unsaved edits.
 func (w *Windows) SetDirty(ctx context.Context, dirty bool) error {
 	win, err := w.caller(ctx)
 	if err != nil {

@@ -235,13 +235,20 @@ func (w *Windows) showChanges(parent string, win *window, path string) error {
 // openMerges returns the paths parent has open in merge windows, sorted;
 // with dirtyOnly, only those whose result has unsaved edits.
 func (w *Windows) openMerges(parent string, dirtyOnly bool) []string {
+	return w.openChildren(parent, mergeKeyPrefix, dirtyOnly)
+}
+
+// openChildren returns the paths of parent's child windows whose key
+// starts with prefix (mergeKeyPrefix, entryKeyPrefix), sorted; with
+// dirtyOnly, only those with unsaved edits.
+func (w *Windows) openChildren(parent, prefix string, dirtyOnly bool) []string {
 	w.mu.Lock()
 	var apps []*window
 	var paths []string
 	for _, e := range w.wins {
-		if e.parent == parent && strings.HasPrefix(e.key, mergeKeyPrefix) {
+		if e.parent == parent && strings.HasPrefix(e.key, prefix) {
 			apps = append(apps, e.win)
-			paths = append(paths, strings.TrimPrefix(e.key, mergeKeyPrefix))
+			paths = append(paths, strings.TrimPrefix(e.key, prefix))
 		}
 	}
 	w.mu.Unlock()

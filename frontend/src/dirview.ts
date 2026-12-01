@@ -9,7 +9,8 @@ import type {
   StatsBatch,
 } from "../bindings/github.com/hadi-susanto/mergediff/internal/dirdiff/models";
 import type { EntryUpdate } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
-import { showError } from "./dialogs.ts";
+import { confirmDialog, showError } from "./dialogs.ts";
+import { unsavedEntriesText } from "./diffedit.ts";
 import {
   chipCounts,
   filterRows,
@@ -35,6 +36,10 @@ export interface DirBackend {
   recheck(): Promise<EntryUpdate[]>;
   /** Calls handler when a diff window opened from the list saved its file. */
   onEntrySaved(handler: () => void): void;
+  /** Files open in diff windows from the list with unsaved edits. */
+  unsavedEntries(): Promise<string[]>;
+  /** Routes the window's close button to handler. */
+  guardClose(handler: () => void): void;
 }
 
 export interface DirViewOptions {
@@ -303,6 +308,25 @@ export function renderDirView(o: DirViewOptions): void {
     const i = list.find(dir, (row) => blockedReason(row.entry, row.stat) === null);
     if (i >= 0 && list.select(i)) list.openCurrent();
   };
+  // Closing the list closes the diff windows opened from it: ask first
+  // when one has unsaved edits (Esc, and the window's close button).
+  let closing = false;
+  const close = async () => {
+    if (closing || document.querySelector("dialog[open]")) return;
+    closing = true;
+    try {
+      const unsaved = await o.backend.unsavedEntries().catch(() => [] as string[]);
+      if (unsaved.length > 0 && !(await confirmDialog(unsavedEntriesText(unsaved), "Close", "Keep open"))) {
+        list.focus();
+        return;
+      }
+      o.backend.quit(EXIT_OK);
+    } finally {
+      closing = false;
+    }
+  };
+  o.backend.guardClose(() => void close());
+
   installShortcuts({
     next: () => step(1),
     prev: () => step(-1),
@@ -318,7 +342,7 @@ export function renderDirView(o: DirViewOptions): void {
         show();
         list.focus();
       } else {
-        o.backend.quit(EXIT_OK);
+        void close();
       }
     },
   });
