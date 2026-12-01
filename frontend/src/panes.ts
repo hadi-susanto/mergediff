@@ -85,13 +85,18 @@ export function searchActions(views: readonly EditorView[], fallback: EditorView
 }
 
 /**
- * Loads the language for id and applies it to every view. Unknown ids and
- * load failures leave the panes as plain text.
+ * Loads the language for id and applies it to every view. "", unknown ids
+ * and load failures make the panes plain text (also switching back from a
+ * language set before).
  */
 export async function setLanguage(views: readonly EditorView[], id: string): Promise<void> {
-  const ext = await loadLanguage(id);
-  if (!ext) return;
-  for (const view of views) view.dispatch({ effects: languageSlot.reconfigure(ext) });
+  let ext: Extension | null = null;
+  try {
+    ext = await loadLanguage(id);
+  } catch (err) {
+    console.error(`loading language ${id} failed`, err);
+  }
+  for (const view of views) view.dispatch({ effects: languageSlot.reconfigure(ext ?? []) });
 }
 
 // Only "\n" separates lines. CodeMirror would otherwise also split on a lone
