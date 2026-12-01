@@ -94,8 +94,11 @@ export function keyLabel(action: "find" | "replace" | "findNext" | "goToLine", p
   }
 }
 
-/** An open search panel (`.cm-search`) or go-to-line dialog (`.cm-dialog`). */
-export const OPEN_EDITOR_PANEL = ".cm-panel.cm-search, .cm-panel.cm-dialog";
+/**
+ * Open popups that close on Esc themselves: a search panel (`.cm-search`),
+ * a go-to-line dialog (`.cm-dialog`) or the status bar's language menu.
+ */
+export const OPEN_POPUP = ".cm-panel.cm-search, .cm-panel.cm-dialog, .lang-menu:not([hidden])";
 
 /** The running platform, detected once. */
 export const platform: Platform = typeof navigator === "undefined" ? "other" : detectPlatform(navigator);
@@ -104,8 +107,8 @@ export const platform: Platform = typeof navigator === "undefined" ? "other" : d
  * Installs the shortcuts on the window, in the capture phase so they work
  * whichever pane has focus and win over editor and webview defaults (e.g.
  * F7 caret browsing, Ctrl+R reload). While a dialog is open its own keys
- * apply instead. Esc leaves an open search panel or go-to-line dialog to
- * the editor, which closes it.
+ * apply instead. Esc leaves an open search panel, go-to-line dialog or
+ * language menu to close itself.
  */
 export function installShortcuts(s: Shortcuts, p: Platform = platform): void {
   window.addEventListener(
@@ -114,7 +117,7 @@ export function installShortcuts(s: Shortcuts, p: Platform = platform): void {
       if (document.querySelector("dialog[open]")) return;
       const name = keyAction(e, p);
       if (!name) return;
-      if (name === "cancel" && document.querySelector(OPEN_EDITOR_PANEL)) return;
+      if (name === "cancel" && document.querySelector(OPEN_POPUP)) return;
       const action = s[name];
       if (!action) return;
       e.preventDefault();

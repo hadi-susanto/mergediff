@@ -8,6 +8,7 @@ import { renderDirView } from "./dirview.ts";
 import { renderMerge, type Rendered } from "./merge.ts";
 import { renderResolveView } from "./resolveview.ts";
 import type { CharSpan, MergeChunk } from "./model.ts";
+import { languageMenu } from "./langmenu.ts";
 import { setLanguage } from "./panes.ts";
 import { installTheme, themeFromURL } from "./theme.ts";
 import "./styles.css";
@@ -23,13 +24,6 @@ const CONFLICTS_CHANGED = "mergediff:conflicts-changed:";
 /** Process exit codes, mirroring internal/command/command.go. */
 const EXIT_OK = 0;
 const EXIT_ERROR = 2;
-
-const LANGUAGE_NAMES: Record<string, string> = {
-  go: "Go", javascript: "JavaScript", typescript: "TypeScript", python: "Python", rust: "Rust",
-  java: "Java", kotlin: "Kotlin", cpp: "C/C++", csharp: "C#", php: "PHP", ruby: "Ruby",
-  shell: "Shell", html: "HTML", css: "CSS", json: "JSON", markdown: "Markdown", xml: "XML",
-  yaml: "YAML", toml: "TOML", sql: "SQL", swift: "Swift", dockerfile: "Dockerfile", makefile: "Makefile",
-};
 
 function baseName(path: string): string {
   return path.split(/[\\/]/).pop() || path;
@@ -73,10 +67,17 @@ function chunksOf(text: Texts): MergeChunk[] {
   return (text.chunks ?? []) as unknown as MergeChunk[];
 }
 
-function setStatus(text: Texts, version: string, left: string): void {
-  document.getElementById("status-left")!.textContent = left;
-  const language = LANGUAGE_NAMES[text.language] ?? "Plain text";
-  document.getElementById("status-right")!.textContent = `${language} · ${text.eol} · UTF-8 · mergediff ${version}`;
+/**
+ * Shows the language in the status bar as a picker (left of the line
+ * endings), applies it to the panes and keeps both in step when changed.
+ */
+function installLanguage(rendered: Rendered, text: Texts, version: string): void {
+  const apply = (id: string) =>
+    setLanguage(rendered.views, id).catch((err) => console.error("loading the language failed", err));
+  const picker = languageMenu(text.language, apply);
+  const right = document.getElementById("status-right")!;
+  right.replaceChildren(picker.root, ` · ${text.eol} · UTF-8 · mergediff ${version}`);
+  apply(text.language);
 }
 
 function charDiff(left: string, right: string): Promise<CharSpan[]> {
@@ -190,8 +191,8 @@ async function main(): Promise<void> {
       },
     );
   }
-  setStatus(text, version, rendered.status);
-  setLanguage(rendered.views, text.language).catch((err) => console.error("loading the language failed", err));
+  document.getElementById("status-left")!.textContent = rendered.status;
+  installLanguage(rendered, text, version);
 }
 
 void main();
