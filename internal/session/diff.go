@@ -18,6 +18,8 @@ type DiffSession struct {
 	// sides are the files behind the left and right panes; nil for a
 	// diff that is not of files (Show changes).
 	sides [2]*diffSide
+	// untied: a pane was switched to another file (OpenSide).
+	untied bool
 }
 
 // diffSide is the file behind one pane of a diff.
