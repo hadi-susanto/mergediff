@@ -36,6 +36,9 @@ no_save() { ! has Save; }
 ui click "Save#0"
 check "scratch Save is refused, in a dialog" eventually no_save
 check "saying why" ui find "saving scratch text is not supported yet"
+# The click went through AT-SPI, which does not raise the window: raise it
+# so Esc reaches the dialog.
+focus "$TITLE"
 ui key Escape
 check "Esc closes the dialog" eventually has Save
 check "and the status bar keeps the reason" ui find "Left pane: saving scratch text is not supported yet"
