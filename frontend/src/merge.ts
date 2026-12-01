@@ -27,7 +27,7 @@ import {
 import { installShortcuts } from "./keys.ts";
 import { sliceLines, splitLines, type CharSpan, type MergeChunk, type Side, type Source } from "./model.ts";
 import { step, targets, type Direction } from "./nav.ts";
-import { createEditablePane, createReadOnlyPane, type Pane } from "./panes.ts";
+import { createEditablePane, createReadOnlyPane, searchActions, type Pane } from "./panes.ts";
 import { ScrollSync } from "./scrollsync.ts";
 import { createMergeToolbar, type MergeToolbarActions } from "./toolbar.ts";
 
@@ -263,6 +263,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   });
 
   installShortcuts({
+    ...searchActions([localPane.view, result.view, remotePane.view], result.view),
     save: () => void actions.save(),
     next: () => actions.change(1),
     prev: () => actions.change(-1),

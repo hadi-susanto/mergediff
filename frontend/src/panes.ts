@@ -1,4 +1,5 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { findNext, findPrevious, gotoLine, openSearchPanel, search } from "@codemirror/search";
 import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, type Command, type KeyBinding } from "@codemirror/view";
 import { loadLanguage, syntaxColours } from "./languages.ts";
@@ -14,7 +15,59 @@ const languageSlot = new Compartment();
 
 /** Extensions every pane shares. */
 function common(): Extension[] {
-  return [lineNumbers(), lfOnly, syntaxColours, languageSlot.of([])];
+  return [lineNumbers(), lfOnly, syntaxColours, languageSlot.of([]), search({ top: false }), trackFocus];
+}
+
+/** The pane whose editor last had focus, the target of the search shortcuts. */
+let lastFocused: EditorView | null = null;
+
+const trackFocus = EditorView.updateListener.of((u) => {
+  if (u.focusChanged && u.view.hasFocus) lastFocused = u.view;
+});
+
+/**
+ * The pane the search shortcuts act on: the one holding focus (its editor
+ * or its search panel), else the last focused one, else fallback.
+ */
+function targetView(views: readonly EditorView[], fallback: EditorView): EditorView {
+  const active = document.activeElement;
+  const focused = views.find((v) => v.dom.contains(active));
+  if (focused) return focused;
+  return views.find((v) => v === lastFocused) ?? fallback;
+}
+
+/** The search shortcuts' actions for a window's panes. */
+export interface SearchActions {
+  find(): void;
+  replace(): void;
+  findNext(): void;
+  findPrevious(): void;
+  goToLine(): void;
+}
+
+/**
+ * Search actions acting on the focused pane of views (the last focused one
+ * when focus is elsewhere, e.g. on the toolbar), or on fallback before any
+ * pane had focus. Replace focuses the replace field; read-only panes have
+ * none (the search panel leaves it out), so there it is find.
+ */
+export function searchActions(views: readonly EditorView[], fallback: EditorView): SearchActions {
+  const target = () => targetView(views, fallback);
+  return {
+    find: () => void openSearchPanel(target()),
+    replace: () => {
+      const view = target();
+      openSearchPanel(view);
+      const field = view.dom.querySelector<HTMLInputElement>(".cm-search input[name=replace]");
+      if (field) {
+        field.focus();
+        field.select();
+      }
+    },
+    findNext: () => void findNext(target()),
+    findPrevious: () => void findPrevious(target()),
+    goToLine: () => void gotoLine(target()),
+  };
 }
 
 /**

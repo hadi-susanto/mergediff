@@ -24,7 +24,7 @@ import { installShortcuts } from "./keys.ts";
 import type { Rendered } from "./merge.ts";
 import { sliceLines, splitLines, type CharSpan, type MergeChunk } from "./model.ts";
 import { step, type Direction } from "./nav.ts";
-import { createEditablePane, createReadOnlyPane, type Pane } from "./panes.ts";
+import { createEditablePane, createReadOnlyPane, searchActions, type Pane } from "./panes.ts";
 import { ScrollSync } from "./scrollsync.ts";
 import { changeNavButtons } from "./toolbar.ts";
 
@@ -160,6 +160,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   close.addEventListener("click", o.close);
   document.getElementById("toolbar-right")!.appendChild(close);
   installShortcuts({
+    ...searchActions(views, right.view),
     next: () => go(1),
     prev: () => go(-1),
     cancel: scratch ? undefined : o.close,

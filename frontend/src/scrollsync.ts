@@ -19,6 +19,23 @@ export class ScrollSync {
     views.forEach((view, i) => {
       view.scrollDOM.addEventListener("scroll", () => this.onScroll(i), { passive: true });
     });
+    // A search panel or go-to-line dialog opening or closing changes one
+    // pane's height: re-align the others to it. A window resize changes
+    // every pane at once and is handled by the views themselves.
+    if (typeof ResizeObserver !== "undefined") {
+      const heights = new Map<Element, number>();
+      const observer = new ResizeObserver((entries) => {
+        const changed = entries.filter((e) => {
+          const before = heights.get(e.target);
+          heights.set(e.target, e.contentRect.height);
+          return before !== undefined && Math.abs(before - e.contentRect.height) >= 1;
+        });
+        if (changed.length !== 1 || entries.length !== 1) return;
+        const i = views.findIndex((v) => v.scrollDOM === changed[0].target);
+        if (i >= 0) requestAnimationFrame(() => this.sync(i));
+      });
+      for (const view of views) observer.observe(view.scrollDOM);
+    }
   }
 
   /** Call when the documents or chunk positions change. */
