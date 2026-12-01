@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** and **2-way diff** GUI tool, inspired by the JetBrains merge tool. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2).
+Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** and **2-way diff** GUI tool, inspired by the JetBrains merge tool. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3).
 
 ## Working rules
 
@@ -32,7 +32,7 @@ Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** 
   Default cgo backend on macOS and Linux. The `purego` tag (CGO-free builds) is
   experimental in v3.1.0 and not used; revisit when Wails marks it stable.
 - **Frontend:** Vite + TypeScript 5.x, **no UI framework** (vanilla TS)
-- **Editor:** CodeMirror 6 (`@codemirror/state`, `@codemirror/view`, `@codemirror/language`, `@codemirror/commands`, plus language packages for syntax highlighting). `@codemirror/merge` may be used for the 2-way view or as reference, but the 3-pane merge view is custom.
+- **Editor:** CodeMirror 6 (`@codemirror/state`, `@codemirror/view`, `@codemirror/language`, `@codemirror/commands`, `@codemirror/search` for find / replace and go to line, plus language packages for syntax highlighting). `@codemirror/merge` may be used for the 2-way view or as reference, but the 3-pane merge view is custom.
 - **Frontend tests:** Node's built-in runner (`node --test`, Node 24 type stripping), no test framework dependency. Logic worth testing (chunk tracking, apply/undo) lives in DOM-free modules that import each other with explicit `.ts` extensions and use no TypeScript enums (Node only strips types); they may import types, not values, from `frontend/bindings/`. `@types/node` (pinned to Node 24's major) lets `tsc` type-check the test files.
 - **End-to-end tests:** `scripts/e2e/` drives the real window (Linux/X11 only) through AT-SPI (`python3-pyatspi`), XTest (`python3-xlib`) and `wmctrl`: Git mergetool runs, exit codes, file bytes, shortcuts and dialogs. Run with `make e2e`; not part of `make check` or CI (no display). See `scripts/e2e/README.md`.
 - **Line and character diff:** `github.com/sergi/go-diff` (diffmatchpatch). Line diff uses its line mode (`DiffLinesToRunes` + `DiffMainRunes`) with `DiffTimeout = 0` so results are exact (a timeout also enables a non-optimal "half-match" shortcut). `github.com/aymanbagabas/go-udiff` was evaluated and rejected: its LCS search is capped at ~50 edits, after which the rest of the file collapses into one huge hunk.
@@ -86,7 +86,11 @@ mergediff/
       main.ts             # Bootstraps the session, builds layout
       model.ts            # DOM-free types mirroring the Go JSON (string unions, no enums)
       merge.ts            # 3-way merge window: panes, chunk actions, Save / Cancel
-      diffview.ts         # 2-way diff window: files (read-only) or scratch (editable, Refresh)
+      diffview.ts         # 2-way diff window: files or scratch (editable, Load / Save per pane,
+                          #   compared as you type), or Show changes (read-only)
+      diffedit.ts         # DOM-free diff editing rules: buttons per kind, modified state, save errors
+      recompare.ts        # DOM-free compare-while-typing scheduler (debounce, slow-diff fallback)
+      docload.ts          # DOM-free: replace a pane's text and start its undo history afresh
       panes.ts            # Creates the CodeMirror editors
       chunks.ts           # Chunk state, tracking ranges through edits
       highlight.ts        # Line + character decorations
@@ -99,6 +103,8 @@ mergediff/
       keys.ts             # Window-wide keyboard shortcuts
       dialogs.ts          # Modal dialogs on <dialog>
       languages.ts        # Syntax highlighting by language id, parsers loaded on demand
+      langnames.ts        # DOM-free language id → display name (the picker's list)
+      langmenu.ts         # Status-bar language picker (text button, menu opening upward)
       theme.ts            # Light / dark theme from the setting and the system (data-theme)
       filelist-core.ts    # DOM-free file list logic: paths, filter, chips, grouping, selection,
                           #   virtual scrolling window (shared with Feature 2's conflicts list)
@@ -126,6 +132,7 @@ mergediff/
     02-resolve-conflicts.md   # Feature 2 (done)
     03-refactor.md            # Refactor 1: command line (done)
     04-refactor-gui.md        # Refactor 2: internal/gui and typed sessions (done)
+    05-editing-and-search.md  # Feature 3: editing, Load / Save, search, language (done)
   .gitignore              # Must cover all build/dev output (see "Makefile")
   Makefile                # Dev, build, test and release automation
   LICENSE                 # MIT
@@ -359,6 +366,14 @@ Required targets (each with a one-line `## description` shown by `make help`):
 - Treat input as UTF-8. If a file contains a NUL byte in its first 8 KB, treat it as binary: show an error and exit `2`. Invalid UTF-8 is also an error (exit `2`), because it cannot round-trip through the UI without being corrupted.
 - Detect line endings (LF vs CRLF) from LOCAL (fall back to BASE). Normalize to LF internally; write MERGED using the detected style.
 - Preserve whether the file ends with a trailing newline.
+- A 2-way diff saves each pane in **that file's own** line endings
+  (`SaveSide`), via `textio.WriteFileAtomic`: a temporary file in the same
+  directory, synced, given the old mode and renamed over the target; a
+  symlink is resolved first, so the link stays and its target changes. A
+  file changed on disk since it was read or saved (size, mtime, then
+  SHA-256: `textio.Stamp`) is not overwritten without `force`.
+- Files opened in a window (diff panes, Load) are limited to
+  `textio.MaxOpenSize` (5 MB).
 - A missing BASE (Git passes an empty/nonexistent file for add/add conflicts) is treated as empty.
 - `mergediff resolve` lists binary and invalid-UTF-8 files (and symlinks, submodules) instead of failing: they can only be accepted whole. Stage texts are read with `git cat-file --filters`, so they carry the checkout's line endings; a merge window writes the working-tree file in that style.
 
@@ -540,7 +555,10 @@ type Texts struct { // LEFT / RIGHT in a diff, LOCAL (yours) / REMOTE (theirs) i
 	Left, Right           string  // json "left", "right"
 	LeftLabel, RightLabel string  // pane headers when not file names (branches, "Base")
 	Chunks                []Chunk // diff: unchanged / remote
-	Language, EOL         string  // from the file extension; "LF" | "CRLF"
+	Language, EOL         string  // DetectLanguage (file name, then a shebang / first line); "LF" | "CRLF"
+	Editable              bool    // diff of files, scratch: panes can be edited
+	LeftEOL, RightEOL     string  // each file's own line endings (saved in that style)
+	LeftSaveable, RightSaveable bool // false for a side missing in a directory comparison
 }
 type MergeView struct {
 	Base, InitialResult string
@@ -564,7 +582,7 @@ Version() string                          // build version for the status bar
 GuardClose(ctx, on bool) error            // merge mode: route the window's close button to the frontend
 CloseRequestSeen(ctx) error               // frontend acknowledges a close request
 Settings(ctx) (map[string]string, error)  // effective settings by key, e.g. "theme": "dark"
-Compare(left, right string) ([]Chunk, error) // scratch mode: diff two texts
+Compare(left, right string) ([]Chunk, error) // diff, scratch: diff the two (edited) texts
 DirEntries(ctx) ([]dirdiff.Entry, error)  // dirdiff: waits for the comparison
 DirProgress(ctx) (dirdiff.Snapshot, error) // dirdiff: files found / compared so far, done
 DirStats(ctx) (dirdiff.StatsBatch, error) // dirdiff: line counts computed since the last call
@@ -576,8 +594,23 @@ Edited(ctx, paths) ([]string, error)      // resolve: those edited since Git sto
 OpenMerge(ctx, path) error                // resolve: merge window (child key "merge:"+path), or focus it
 ShowChanges(ctx, path) error              // resolve: modify/delete diff window ("changes:"+path)
 UnsavedMerges(ctx) ([]string, error)      // resolve: merge windows with unsaved edits
-SetDirty(ctx, dirty bool) error           // merge window: result edited since load
+SetDirty(ctx, dirty bool) error           // merge or diff window: unsaved edits
+SaveSide(ctx, side, text string, force bool) error // diff: write one pane's file; scratch: refused
+OpenFile(ctx, side string) (session.PaneFile, error) // diff, scratch: file dialog + OpenSide; Path "" = cancelled
+DirRecheck(ctx) ([]session.EntryUpdate, error) // dirdiff: entries saved from their windows, compared again
+UnsavedEntries(ctx) ([]string, error)     // dirdiff: diff windows with unsaved edits
 ```
+
+**Saving and loading in a diff** (`internal/session/diff.go`, `open.go`): a
+`DiffSession` keeps per side `{path, eol, stamp, refused}`. `SaveSide` fails
+with `ErrNotSaveable` (scratch text, a side missing in a directory
+comparison, Show changes; the message is the reason) or `ErrChangedOnDisk`;
+`marshalError` (`run.go`) sends them to the frontend as `error.cause.code`
+`notSaveable` / `changedOnDisk`. `OpenSide` switches a side to another file
+(and unties a directory-diff child from its entry); scratch's `OpenSide`
+reads text only. After a save from a child keyed `entry:<path>` (not
+untied), `Windows` emits `mergediff:entry-saved:<parent>` and the list calls
+`DirRecheck`.
 
 **Resolve sessions** (`session.StartResolve`, `internal/session/resolve.go`):
 a `ResolveSession` holds the `gitconflict.Repo`, the `PATH` limits and the
@@ -600,10 +633,13 @@ place that knows the rebase swap. `Repo.Edited` re-merges the stages with
 with the file, marker labels and CRs ignored; a file equal to a stage is
 not edited.
 
-**Close guard:** in merge mode the frontend calls `GuardClose(true)` once it
+**Close guard:** in merge mode, diffs of files, directory diffs and the
+Conflicts window the frontend calls `GuardClose(true)` once it
 listens for its `mergediff:close-requested:<name>` event. The window's close button
-then cancels the close and emits that event, and the frontend runs the
-Cancel flow (confirms if the result was edited). If a request is not
+then cancels the close and emits that event, and the frontend runs its
+close flow (merge: Cancel; diff: Save / Discard / Cancel per modified pane;
+directory diff and Conflicts window: confirm when a child has unsaved
+edits). If a request is not
 acknowledged within 2 s, the next close goes through, so the window can never
 get stuck behind a broken frontend.
 
@@ -636,18 +672,29 @@ other files are opened once so unreadable ones show as Error. `Stats`:
 message. Budget: 20,000 files with 500 changed in under 1 s with a warm cache
 (`TestCompareLargeTreeIsFast`; ~220 ms today).
 
+**Editable diffs** (diff of files, directory-diff child, scratch): both
+panes are editable; each pane header has `● name` (modified: the text differs
+from the one loaded or saved, compared with `Text.eq`, so undoing back clears
+it), **Load** and **Save** (`Ctrl/Cmd+S`: the focused pane). The texts are
+compared again 300 ms after the last edit, one comparison at a time; one
+over 250 ms doubles the delay and one over 1 s stops automatic comparing
+("Large diff: press F5 to compare"). Load in a file pane asks about unsaved
+edits, then switches the pane to the file with a fresh undo history (title,
+EOL and, unless picked by hand, language follow); in scratch it is one undo
+step.
+
 **Scratch mode** (no arguments): two editable panes, "Left" and "Right",
-empty. **⟳ Refresh** (also `F5`, `Ctrl/Cmd+Enter`) sends both texts to
-`Compare` and shows the diff like diff mode. Any edit clears the highlights
-and the status bar says the result is out of date until the next refresh.
-Pasted CRLF becomes LF. `Esc` does not close (it would lose pasted text);
-closing exits `0` without asking.
+empty, compared as you type (**⟳ Refresh**, `F5`, `Ctrl/Cmd+Enter` compare
+at once). Save is enabled but refused by the backend ("saving scratch text is
+not supported yet": status bar, plus a dialog on a click). Pasted CRLF
+becomes LF. `Esc` does not close (it would lose pasted text); closing exits
+`0` without asking.
 
 ## UI specification
 
 ### Design reference
 
-`docs/mockups/mergediff-mockup-light.png` and `docs/mockups/mergediff-mockup-dark.png` are a **visual reference** for the 3-way merge window, not a pixel-exact implementation target: follow their overall layout and colour scheme, but the text in this file is authoritative wherever they differ. The mockups show:
+`docs/mockups/mergediff-mockup-light.png` and `docs/mockups/mergediff-mockup-dark.png` are a **visual reference** for the first version of the 3-way merge window (newer parts, such as the status-bar language picker, the search bar and the diff panes' header buttons, are not in them), not a pixel-exact implementation target: follow their overall layout and colour scheme, but the text in this file is authoritative wherever they differ. The mockups show:
 
 - **Title bar:** `mergediff — <file name>`.
 - **Toolbar**, left to right: "✦ Apply non-conflicting changes" with a `▾` dropdown in the same control, `↑` / `↓` previous / next change, previous / next conflict buttons (**required**, though not drawn in the mockup), a red "N conflict(s) left" pill; on the far right, `Cancel` (outlined) and `Save` (filled, primary).
@@ -659,7 +706,7 @@ closing exits `0` without asking.
 
 ### Layout and behaviour
 
-Layout (merge mode): **Local (read-only) | Result (editable) | Remote (read-only)**, with titles showing file names. Diff mode: two read-only panes. Scratch mode: two editable panes (see "Bound API").
+Layout (merge mode): **Local (read-only) | Result (editable) | Remote (read-only)**, with titles showing file names. Diff mode and scratch mode: two editable panes (see "Editable diffs"); Show changes: two read-only panes.
 
 Colors (light and dark variants, follow the system theme or the `theme` setting):
 
@@ -690,11 +737,12 @@ Toolbar:
 
 Keyboard shortcuts:
 
-- `Ctrl/Cmd+S` save
+- `Ctrl/Cmd+S` save (diff: the focused pane)
 - `F7` / `Shift+F7` next / previous change
 - `Ctrl/Cmd+Shift+A` apply all non-conflicting changes
-- `Esc` cancel (with confirmation if there are unsaved edits); not in scratch mode
-- `F5` / `Ctrl/Cmd+Enter` refresh (scratch mode)
+- `Esc` cancel (with confirmation if there are unsaved edits); not in scratch mode; yields to an open search bar, go-to-line dialog or language menu
+- `F5` / `Ctrl/Cmd+Enter` compare again (diff, scratch)
+- Search, by OS (`keys.ts` `keyAction`, the platform injected): find `Ctrl+F` / `Cmd+F`; replace `Ctrl+H`, `Ctrl+R` / `Cmd+R`, `Cmd+Option+F`; next / previous `F3` / `Shift+F3` / `Cmd+G` / `Cmd+Shift+G`; go to line `Ctrl+G` / `Cmd+L`. They act on the focused pane, or the last one clicked. In dirview / resolveview `Ctrl/Cmd+F` focuses the filter.
 
 Behavior:
 
@@ -702,7 +750,7 @@ Behavior:
 - **Scroll sync:** chunk-aligned. Inside an unchanged region scroll 1:1; inside a changed region scroll proportionally to each side's chunk height, so matching chunks stay aligned.
 - **Connectors:** an SVG overlay between panes draws a filled curve from each chunk on the side to its position in the Result. Redraw on scroll, resize and edit, throttled with `requestAnimationFrame`.
 - Saving with unresolved conflicts asks for confirmation. Closing with unsaved changes asks for confirmation.
-- Syntax highlighting chosen by file extension; plain text if unknown.
+- Syntax highlighting chosen by `session.DetectLanguage` (file name, names without extension such as `Dockerfile`, then the first line: shebang, `<?xml`, `<?php`, `<!DOCTYPE html`); plain text if unknown. The status bar's language picker overrides it for the window.
 - Must stay responsive for files up to ~10,000 lines.
 
 ### Directory diff window (`dirview.ts`)
@@ -734,7 +782,10 @@ the existing theme tokens (deleted is gray, as everywhere), not the mockups.
   `Comparing… N files found, N compared`, polled every 200 ms.
 - Opening: double-click (two presses on the same row within 500 ms; the
   browser's dblclick is lost when a redraw replaces the clicked cell) or
-  `Enter`; a file that cannot be opened says why in the status bar.
+  `Enter`; a file that cannot be opened says why in the status bar. The
+  file's diff window can be edited and saved; a save refreshes its row.
+  Closing the list asks first while one of its diff windows has unsaved
+  edits.
 - Keys: `↑`/`↓`, `Home`/`End`, `Enter`, `←`/`→` (fold / unfold; `←` on a file
   goes to its header), `F7` / `Shift+F7` (next / previous file that can be
   opened, and open it), `Ctrl/Cmd+F` (filter), `Esc` (clear the filter, or
@@ -860,6 +911,21 @@ Note: the Makefile's `build`, `test`, `check` and `version` targets are useful e
 3. This file. (Also: `settings.sh`'s startup-flash checks match the exact
    toolbar colours, so they no longer depend on the GTK theme.)
 
+### Feature 3 — Editing and search (docs/specs/05-editing-and-search.md, done)
+
+1. Find / replace and go to line (`@codemirror/search`, per-OS keys in
+   `keys.ts`), `search.sh`.
+2. `session.DetectLanguage`, the status-bar language picker
+   (`langnames.ts`, `langmenu.ts`), `language.sh`.
+3. Editable diff panes: `textio.WriteFileAtomic` / `Stamp`, `SaveSide`
+   with error codes, per-pane Save and `●`, compare while typing
+   (`recompare.ts`), Save / Discard / Cancel on close, the directory list
+   row refreshed after a save (`DirRecheck`) and its close guard
+   (`UnsavedEntries`), `diffedit.sh`.
+4. Load per pane (`OpenSide`, `OpenFile` with the system dialog,
+   `docload.ts`), `load.sh`.
+5. README, GIT.md, this file.
+
 ## Useful commands
 
 ```
@@ -875,4 +941,4 @@ make release             # tag vYYYY-MM-DD and push → triggers the release wor
 
 ## Out of scope (for now)
 
-Binary/image diff, ignore-whitespace options, encodings other than UTF-8, editing the side panes (except scratch mode), VCS features beyond mergetool/difftool (exception: `mergediff resolve` reads Git's conflicts and runs only `checkout --ours/--theirs`, `add` and `rm`; it never commits, continues, aborts or resolves submodules). In the directory diff: editing files, copying between sides, ignore patterns, a nested tree view, three-way directory merge.
+Binary/image diff, ignore-whitespace options, encodings other than UTF-8, editing a merge's Local and Remote panes, Save As for scratch text, VCS features beyond mergetool/difftool (exception: `mergediff resolve` reads Git's conflicts and runs only `checkout --ours/--theirs`, `add` and `rm`; it never commits, continues, aborts or resolves submodules). In the directory diff: copying between sides, ignore patterns, a nested tree view, three-way directory merge.
