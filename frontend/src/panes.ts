@@ -1,5 +1,5 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { findNext, findPrevious, gotoLine, openSearchPanel, search } from "@codemirror/search";
+import { closeSearchPanel, findNext, findPrevious, gotoLine, openSearchPanel, search } from "@codemirror/search";
 import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, type Command, type KeyBinding } from "@codemirror/view";
 import { loadLanguage, syntaxColours } from "./languages.ts";
@@ -15,25 +15,39 @@ const languageSlot = new Compartment();
 
 /** Extensions every pane shares. */
 function common(): Extension[] {
-  return [lineNumbers(), lfOnly, syntaxColours, languageSlot.of([]), search({ top: false }), trackFocus];
+  return [lineNumbers(), lfOnly, syntaxColours, languageSlot.of([]), search({ top: false }), closeSearchKey, trackFocus];
 }
 
 /** The pane whose editor last had focus, the target of the search shortcuts. */
 let lastFocused: EditorView | null = null;
 
-const trackFocus = EditorView.updateListener.of((u) => {
-  if (u.focusChanged && u.view.hasFocus) lastFocused = u.view;
-});
+// A read-only pane never takes focus (it is not editable), so a click
+// marks it as the target too.
+const trackFocus = [
+  EditorView.updateListener.of((u) => {
+    if (u.focusChanged && u.view.hasFocus) lastFocused = u.view;
+  }),
+  EditorView.domEventHandlers({
+    mousedown: (_e, view) => {
+      lastFocused = view;
+      return false;
+    },
+  }),
+];
+
+// Esc in the search panel closes it. Only this binding is taken from
+// searchKeymap: the other search keys are window-wide (keys.ts) and follow
+// each OS.
+const closeSearchKey = keymap.of([{ key: "Escape", run: closeSearchPanel, scope: "editor search-panel" }]);
 
 /**
- * The pane the search shortcuts act on: the one holding focus (its editor
- * or its search panel), else the last focused one, else fallback.
+ * The pane the search shortcuts act on: the last one focused or clicked,
+ * else the one holding focus (e.g. in its search panel), else fallback.
  */
 function targetView(views: readonly EditorView[], fallback: EditorView): EditorView {
+  if (lastFocused && views.includes(lastFocused)) return lastFocused;
   const active = document.activeElement;
-  const focused = views.find((v) => v.dom.contains(active));
-  if (focused) return focused;
-  return views.find((v) => v === lastFocused) ?? fallback;
+  return views.find((v) => v.dom.contains(active)) ?? fallback;
 }
 
 /** The search shortcuts' actions for a window's panes. */

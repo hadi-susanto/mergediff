@@ -10,8 +10,8 @@ python3 - "$WORK" <<'EOF'
 import sys
 d = sys.argv[1]
 base = [f"u{i:03d} unchanged line\n" for i in range(300)]
-local = base[:10] + ["LOCAL edit\n"] + base[11:]
-remote = base[:290] + ["REMOTE edit\n"] + base[291:]
+local = base[:10] + ["LOCAL edit\n"] + base[11:290] + ["CONFLICT local\n"] + base[291:]
+remote = base[:290] + ["CONFLICT remote\n"] + base[291:]
 for name, lines in (("base", base), ("local", local), ("remote", remote)):
     open(f"{d}/{name}.txt", "w").write("".join(lines))
 EOF
@@ -65,7 +65,8 @@ focus "mergediff — base.txt ↔ remote.txt"
 ui key ctrl+f
 check "Ctrl+F works in a diff window" has "next"
 ui key Escape
-check "Esc closes the panel, not the diff" kill -0 "$APP_PID"
+check "Esc closes the panel" bash -c "! $UI dump 2>/dev/null | grep -qF \"'next'\""
+check "and not the diff" kill -0 "$APP_PID"
 ui key Escape
 finish_app
 check "a second Esc closes the diff (exit 0)" test $RC -eq 0
