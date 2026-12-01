@@ -1,0 +1,112 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { detectPlatform, keyAction, type Action, type KeyLike, type Platform } from "./keys.ts";
+
+/** A key event from a spec like "Ctrl+Shift+a", "Cmd+Alt+f", "F3". */
+function ev(spec: string): KeyLike {
+  const parts = spec.split("+");
+  const key = parts.pop()!;
+  const has = (m: string) => parts.includes(m);
+  return {
+    key: key.length === 1 && has("Alt") ? "ƒ" : key, // macOS Option turns letters into symbols
+    code: key.length === 1 ? `Key${key.toUpperCase()}` : key,
+    ctrlKey: has("Ctrl"),
+    metaKey: has("Cmd"),
+    shiftKey: has("Shift"),
+    altKey: has("Alt"),
+  };
+}
+
+const table: Record<Platform, Record<string, Action>> = {
+  other: {
+    "Ctrl+s": "save",
+    "Ctrl+Shift+a": "applyAll",
+    "Ctrl+Shift+y": "acceptYours",
+    "Ctrl+Shift+t": "acceptTheirs",
+    F7: "next",
+    "Shift+F7": "prev",
+    Escape: "cancel",
+    F5: "refresh",
+    "Ctrl+Enter": "refresh",
+    "Ctrl+f": "find",
+    "Ctrl+h": "replace",
+    "Ctrl+r": "replace",
+    F3: "findNext",
+    "Shift+F3": "findPrevious",
+    "Ctrl+g": "goToLine",
+  },
+  mac: {
+    "Cmd+s": "save",
+    "Cmd+Shift+a": "applyAll",
+    "Cmd+Shift+y": "acceptYours",
+    "Cmd+Shift+t": "acceptTheirs",
+    F7: "next",
+    "Shift+F7": "prev",
+    Escape: "cancel",
+    F5: "refresh",
+    "Cmd+Enter": "refresh",
+    "Cmd+f": "find",
+    "Cmd+r": "replace",
+    "Cmd+Alt+f": "replace",
+    "Cmd+g": "findNext",
+    "Cmd+Shift+g": "findPrevious",
+    "Cmd+l": "goToLine",
+  },
+};
+
+describe("keyAction", () => {
+  for (const platform of ["other", "mac"] as const) {
+    it(`maps every ${platform} shortcut`, () => {
+      for (const [spec, action] of Object.entries(table[platform])) {
+        assert.equal(keyAction(ev(spec), platform), action, spec);
+      }
+    });
+
+    it(`gives each ${platform} key one action (no collisions)`, () => {
+      const seen = new Map<string, string>();
+      for (const spec of Object.keys(table[platform])) {
+        const e = ev(spec);
+        const id = `${e.ctrlKey}${e.metaKey}${e.shiftKey}${e.altKey}${e.code}`;
+        assert.ok(!seen.has(id), `${spec} collides with ${seen.get(id)}`);
+        seen.set(id, spec);
+      }
+    });
+  }
+
+  it("follows each OS for the search keys", () => {
+    assert.equal(keyAction(ev("Cmd+h"), "mac"), undefined, "Cmd+H is the system's Hide");
+    assert.equal(keyAction(ev("Cmd+l"), "other"), undefined);
+    assert.equal(keyAction(ev("Ctrl+g"), "mac"), undefined);
+    assert.equal(keyAction(ev("Ctrl+f"), "mac"), undefined);
+    assert.equal(keyAction(ev("Cmd+f"), "other"), undefined);
+    assert.equal(keyAction(ev("F3"), "mac"), undefined);
+  });
+
+  it("ignores extra modifiers", () => {
+    assert.equal(keyAction(ev("Ctrl+Alt+f"), "other"), undefined);
+    assert.equal(keyAction(ev("Ctrl+Shift+g"), "other"), undefined);
+    assert.equal(keyAction(ev("Ctrl+Shift+s"), "other"), undefined);
+    assert.equal(keyAction(ev("Ctrl+x"), "other"), undefined);
+  });
+
+  it("keeps the older shortcuts working with either modifier", () => {
+    assert.equal(keyAction(ev("Cmd+s"), "other"), "save");
+    assert.equal(keyAction(ev("Ctrl+s"), "mac"), "save");
+  });
+
+  it("reads upper-case letters (Caps Lock) as the letter", () => {
+    assert.equal(keyAction({ ...ev("Ctrl+f"), key: "F" }, "other"), "find");
+  });
+});
+
+describe("detectPlatform", () => {
+  it("recognises macOS", () => {
+    assert.equal(detectPlatform({ platform: "MacIntel" }), "mac");
+    assert.equal(detectPlatform({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)" }), "mac");
+  });
+  it("treats everything else as Windows / Linux", () => {
+    assert.equal(detectPlatform({ platform: "Linux x86_64" }), "other");
+    assert.equal(detectPlatform({ platform: "Win32" }), "other");
+    assert.equal(detectPlatform({}), "other");
+  });
+});
