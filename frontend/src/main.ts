@@ -168,6 +168,7 @@ async function main(): Promise<void> {
       charDiff,
       saveSide: (side, content, force) => Backend.SaveSide(side, content, force),
       close: () => quit(EXIT_OK),
+      guardClose,
       status: (text) => (document.getElementById("status-left")!.textContent = text),
       setEol: (eol) => (eolText.textContent = eol),
     });

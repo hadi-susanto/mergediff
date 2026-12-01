@@ -58,3 +58,31 @@ export function confirmDialog(message: string, confirmLabel: string, cancelLabel
     dialog.showModal();
   });
 }
+
+/**
+ * Asks a question with several answers, laid out left to right (the last
+ * is the primary button). Resolves the chosen label, or null for Escape.
+ */
+export function choiceDialog(message: string, labels: readonly string[]): Promise<string | null> {
+  return new Promise((resolve) => {
+    const dialog = makeDialog(message);
+    let result: string | null = null;
+    const row = document.createElement("div");
+    row.className = "md-dialog-buttons";
+    labels.forEach((label, i) =>
+      row.appendChild(
+        makeButton(label, i === labels.length - 1 ? "btn-primary" : "", () => {
+          result = label;
+          dialog.close();
+        }),
+      ),
+    );
+    dialog.appendChild(row);
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      resolve(result);
+    });
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  });
+}

@@ -6,8 +6,9 @@
 import type { Text } from "@codemirror/state";
 import { EditorView, placeholder } from "@codemirror/view";
 import { diffSegments, lineIndexCount } from "./alignment.ts";
-import { confirmDialog, showError } from "./dialogs.ts";
+import { choiceDialog, confirmDialog, showError } from "./dialogs.ts";
 import {
+  asksOnClose,
   CODE_CHANGED_ON_DISK,
   editable,
   errorCode,
@@ -63,6 +64,11 @@ export interface DiffViewOptions {
   /** Writes a pane (backend SaveSide); rejects with an error code when refused. */
   saveSide?(side: DiffSide, text: string, force: boolean): Promise<void>;
   close(): void;
+  /**
+   * Routes the window's close button to handler (files only), so closing
+   * with unsaved edits asks first, like Close and Esc.
+   */
+  guardClose?(handler: () => void): void;
   /** Replaces the left part of the status bar. */
   status(text: string): void;
   /** Shows the focused pane's line endings in the status bar. */
@@ -133,8 +139,8 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
 
   // Save, per pane: the backend writes the file, or refuses with a reason
   // (scratch text, a side missing in a directory comparison).
-  const save = async (i: number, trigger: SaveTrigger, force = false): Promise<void> => {
-    if (!o.saveSide) return;
+  const save = async (i: number, trigger: SaveTrigger, force = false): Promise<boolean> => {
+    if (!o.saveSide) return false;
     const side = SIDES[i];
     const pane = i === 0 ? left : right;
     const doc = pane.view.state.doc;
@@ -144,19 +150,43 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
       if (errorCode(err) === CODE_CHANGED_ON_DISK) {
         const name = pane.title.textContent;
         if (await confirmDialog(`${name} changed on disk since it was opened. Overwrite it?`, "Overwrite", "Cancel"))
-          await save(i, trigger, true);
-        return;
+          return save(i, trigger, true);
+        return false;
       }
       const shown = saveErrorDisplay(paneLabel(side), err, trigger);
       o.status(shown.status);
       if (shown.dialog) showError(shown.status);
-      return;
+      return false;
     }
     modified[i].markSaved(doc);
     modified[i].update(pane.view.state.doc); // typed into while saving
     refreshHeader(i);
     o.status(`Saved ${pane.title.textContent}`);
+    return true;
   };
+
+  // Closing (Close, Esc, the window's close button) asks about each file
+  // pane with unsaved edits, left first: Save, Discard or Cancel.
+  let closing = false;
+  const close = async (): Promise<void> => {
+    if (closing || document.querySelector("dialog[open]")) return;
+    closing = true;
+    try {
+      if (asksOnClose(o.kind)) {
+        for (const i of [0, 1]) {
+          if (!modified[i].modified) continue;
+          const name = (i === 0 ? left : right).title.textContent;
+          const choice = await choiceDialog(`Save changes to ${name}?`, ["Cancel", "Discard", "Save"]);
+          if (choice === "Save" && (await save(i, "click"))) continue;
+          if (choice !== "Discard") return; // Cancel, Esc, or the save failed
+        }
+      }
+      o.close();
+    } finally {
+      closing = false;
+    }
+  };
+  if (asksOnClose(o.kind)) o.guardClose?.(() => void close());
   if (hasSave(o.kind) && o.saveSide) {
     [left, right].forEach((pane, i) => {
       const b = document.createElement("button");
@@ -239,18 +269,18 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   }
   toolbarLeft.appendChild(nav);
 
-  const close = document.createElement("button");
-  close.className = "btn btn-primary";
-  close.textContent = "Close";
+  const closeButton = document.createElement("button");
+  closeButton.className = "btn btn-primary";
+  closeButton.textContent = "Close";
   // Esc would throw pasted text away, so it only closes a file diff.
-  close.title = scratch ? "Close" : "Close (Esc)";
-  close.addEventListener("click", o.close);
-  document.getElementById("toolbar-right")!.appendChild(close);
+  closeButton.title = scratch ? "Close" : "Close (Esc)";
+  closeButton.addEventListener("click", () => void close());
+  document.getElementById("toolbar-right")!.appendChild(closeButton);
   installShortcuts({
     ...searchActions(views, right.view),
     next: () => go(1),
     prev: () => go(-1),
-    cancel: scratch ? undefined : o.close,
+    cancel: scratch ? undefined : () => void close(),
     refresh: canEdit ? () => void refresh() : undefined,
     save: hasSave(o.kind) && o.saveSide ? () => void save(views.indexOf(targetView(views, right.view)), "key") : undefined,
   });
