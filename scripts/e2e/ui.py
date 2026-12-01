@@ -28,16 +28,23 @@ import pyatspi
 KEYSYMS = {
     "ctrl": 0xFFE3,
     "shift": 0xFFE1,
+    "alt": 0xFFE9,
     "z": 0x7A,
+    "f": 0x66,
+    "g": 0x67,
+    "h": 0x68,
+    "r": 0x72,
     "s": 0x73,
     "a": 0x61,
     "t": 0x74,
     "y": 0x79,
     "Escape": 0xFF1B,
+    "F3": 0xFFC0,
     "F5": 0xFFC2,
     "F7": 0xFFC4,
     "Return": 0xFF0D,
     "End": 0xFF57,
+    **{str(n): 0x30 + n for n in range(10)},
 }
 
 

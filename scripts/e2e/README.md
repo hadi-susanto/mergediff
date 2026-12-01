@@ -59,6 +59,10 @@ XWayland is unverified. The app itself is not X11-specific.
   wrong theme at startup (the other theme's exact toolbar colour, so the GTK
   theme's background before the first paint does not count), a broken
   config (exit 2)
+- `search.sh` — find / replace and go to line with the Linux keys: no
+  replace field in a read-only pane, Ctrl+H / Ctrl+R, replace all reaching
+  the saved file, F3 / Shift+F3, Ctrl+G scrolling all panes, Esc closing a
+  panel before it would cancel or close the window
 - `scratch.sh` — `mergediff` without arguments: typing into both panes,
   Refresh by F5, Ctrl+Enter and the button, the out-of-date state after an
   edit, Esc not closing, Close exiting 0
