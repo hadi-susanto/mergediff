@@ -135,8 +135,15 @@ git difftool main..feature    # between two commits or branches
 git difftool -- src/          # limited to some paths
 ```
 
-Each changed file opens in a read-only 2-way diff; close the window (or
-press `Esc`) to go to the next one. Closing exits `0`.
+Each changed file opens in a 2-way diff; close the window (or press `Esc`)
+to go to the next one. Closing exits `0`.
+
+Both panes can be edited and saved, but only the working-tree side is worth
+saving. When the working tree is compared (`git difftool`, `git difftool
+HEAD`), it is the right pane, and Git passes your real file: Save writes
+into your working tree. The other side (a commit or the index) is a
+temporary copy that Git deletes afterwards, so saving it changes nothing
+that lasts. The pane's tooltip shows the full path.
 
 ## Viewing all changes at once: `git difftool -d`
 
@@ -169,10 +176,16 @@ In the window:
   listed but cannot be opened; the status bar says why.
 - Filter by typing part of a path (`Ctrl+F`), pick a status with the chips,
   or tick **Group by directory**.
-- Closing the list closes the files opened from it. mergediff exits `0`;
-  Git then deletes the temporary directories.
+- Closing the list closes the files opened from it (asking first if one has
+  unsaved edits). mergediff exits `0`; Git then deletes the temporary
+  directories.
 
-The list is read-only: nothing you do in it changes your files.
+The list itself changes nothing, but a file opened from it can be edited
+and saved. On the working-tree side (the right pane for `git difftool -d`
+and `git difftool -d HEAD`) the file is a symlink to your real file, and
+Save writes through it into your working tree; the list's row then shows
+the new line counts. The other side is a temporary copy: saving it changes
+nothing that lasts.
 
 ## Comparing two directories without Git
 
