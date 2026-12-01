@@ -207,6 +207,29 @@ func (w *Windows) Save(ctx context.Context, result string) error {
 	return m.Save(result)
 }
 
+// sideSaver is a session whose panes Save writes per side: a diff (its
+// files) or the scratch window (refused for now).
+type sideSaver interface {
+	session.Session
+	SaveSide(side, text string, force bool) error
+}
+
+// SaveSide writes the calling diff window's pane side ("left" or "right").
+// A refusal (session.ErrNotSaveable) and a file changed on disk
+// (session.ErrChangedOnDisk) reach the frontend with an error code
+// (marshalError), so it can tell them apart without reading the message.
+func (w *Windows) SaveSide(ctx context.Context, side, text string, force bool) error {
+	win, err := w.caller(ctx)
+	if err != nil {
+		return err
+	}
+	s, err := as[sideSaver](win, "SaveSide")
+	if err != nil {
+		return err
+	}
+	return s.SaveSide(side, text, force)
+}
+
 // Quit closes the calling window. For the main window the process then
 // exits with code; a child window just closes.
 func (w *Windows) Quit(ctx context.Context, code int) error {

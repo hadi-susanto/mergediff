@@ -129,7 +129,7 @@ export interface Texts {
     "chunks": merge$0.Chunk[] | null;
 
     /**
-     * from the file extension; "" if unknown
+     * detected (DetectLanguage); "" if unknown
      */
     "language": string;
 
@@ -137,6 +137,28 @@ export interface Texts {
      * "LF" or "CRLF"; a merge writes MERGED in it
      */
     "eol": string;
+
+    /**
+     * Editable: a diff of files or the scratch window, whose panes can be
+     * edited (and saved per side, SaveSide). False for a merge (only its
+     * result is editable) and for Show changes.
+     */
+    "editable": boolean;
+
+    /**
+     * LeftEOL and RightEOL are each file's own style in a diff ("LF" or
+     * "CRLF"), the one SaveSide writes.
+     */
+    "leftEol": string;
+    "rightEol": string;
+
+    /**
+     * LeftSaveable and RightSaveable: the side is a file Save can write.
+     * False in the scratch window and for a side missing in a directory
+     * comparison; Save there is refused with a reason (ErrNotSaveable).
+     */
+    "leftSaveable": boolean;
+    "rightSaveable": boolean;
 }
 
 /**

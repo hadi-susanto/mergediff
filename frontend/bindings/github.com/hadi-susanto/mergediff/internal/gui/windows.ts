@@ -156,6 +156,16 @@ export function Save(result: string): $CancellablePromise<void> {
 }
 
 /**
+ * SaveSide writes the calling diff window's pane side ("left" or "right").
+ * A refusal (session.ErrNotSaveable) and a file changed on disk
+ * (session.ErrChangedOnDisk) reach the frontend with an error code
+ * (marshalError), so it can tell them apart without reading the message.
+ */
+export function SaveSide(side: string, text: string, force: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1969838297, side, text, force);
+}
+
+/**
  * SetDirty records whether the calling merge window's result has unsaved
  * edits.
  */

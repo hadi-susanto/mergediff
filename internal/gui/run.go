@@ -6,6 +6,7 @@
 package gui
 
 import (
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"time"
@@ -45,7 +46,9 @@ func Run(sess session.Session, cfg config.Config, opts Options) int {
 	wails := application.New(application.Options{
 		Name:        "mergediff",
 		Description: "3-way merge and 2-way diff tool",
-		Services:    []application.Service{application.NewService(wins)},
+		Services: []application.Service{
+			application.NewServiceWithOptions(wins, application.ServiceOptions{MarshalError: marshalError}),
+		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(opts.Assets),
 		},
@@ -94,4 +97,23 @@ func Run(sess session.Session, cfg config.Config, opts Options) int {
 		return command.ExitError
 	}
 	return win.code()
+}
+
+// marshalError gives the errors the frontend reacts to a code, sent as the
+// rejected promise's error.cause: {"code": "notSaveable"}. Other errors
+// return nil and keep Wails' default (the message only).
+func marshalError(err error) []byte {
+	var code string
+	switch {
+	case errors.Is(err, session.ErrNotSaveable):
+		code = codeNotSaveable
+	case errors.Is(err, session.ErrChangedOnDisk):
+		code = codeChangedOnDisk
+	default:
+		return nil
+	}
+	data, _ := json.Marshal(struct {
+		Code string `json:"code"`
+	}{code})
+	return data
 }

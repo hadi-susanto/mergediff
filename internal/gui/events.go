@@ -15,3 +15,10 @@ func closeRequestedEvent(window string) string {
 func conflictsChangedEvent(parent string) string {
 	return "mergediff:conflicts-changed:" + parent
 }
+
+// Error codes the frontend gets with a failed bound call, in the rejected
+// promise's error.cause.code (see marshalError).
+const (
+	codeNotSaveable   = "notSaveable"
+	codeChangedOnDisk = "changedOnDisk"
+)
