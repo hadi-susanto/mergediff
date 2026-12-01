@@ -255,12 +255,53 @@ body {
 }
 
 .pane-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 6px 12px;
   color: var(--chrome-muted);
   border-bottom: 1px solid var(--chrome-border);
   white-space: nowrap;
+}
+
+.pane-title {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.pane-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.pane-actions:empty {
+  display: none;
+}
+
+/* "●" before a modified pane's name */
+.pane-modified::before {
+  content: "● ";
+  color: var(--modified-fg);
+}
+
+/* Small buttons in a pane header, no taller than its text */
+.pane-btn {
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--btn-border);
+  background: var(--btn-bg);
+  color: var(--chrome-fg);
+  cursor: pointer;
+}
+
+.pane-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .pane-editor {

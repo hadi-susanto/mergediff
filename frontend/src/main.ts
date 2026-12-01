@@ -76,9 +76,13 @@ function installLanguage(rendered: Rendered, text: Texts, version: string): void
     setLanguage(rendered.views, id).catch((err) => console.error("loading the language failed", err));
   const picker = languageMenu(text.language, apply);
   const right = document.getElementById("status-right")!;
-  right.replaceChildren(picker.root, ` · ${text.eol} · UTF-8 · mergediff ${version}`);
+  eolText.textContent = text.eol;
+  right.replaceChildren(picker.root, " · ", eolText, ` · UTF-8 · mergediff ${version}`);
   apply(text.language);
 }
+
+/** The line endings in the status bar; a diff shows the focused pane's. */
+const eolText = document.createElement("span");
 
 function charDiff(left: string, right: string): Promise<CharSpan[]> {
   return Backend.CharDiff(left, right).then((spans) => (spans ?? []) as unknown as CharSpan[]);
@@ -151,15 +155,21 @@ async function main(): Promise<void> {
   let rendered: Rendered;
   if (session.mode === Mode.Diff || session.mode === Mode.Scratch) {
     const scratch = session.mode === Mode.Scratch;
+    const kind = scratch ? "scratch" : text.editable ? "files" : "readonly";
     const [leftPath = "", rightPath = ""] = session.paths ?? [];
+    const left = scratch ? { title: "Left", tooltip: "", text: "" } : paneSpec(leftPath, text.left, text.leftLabel);
+    const right = scratch ? { title: "Right", tooltip: "", text: "" } : paneSpec(rightPath, text.right, text.rightLabel);
     rendered = renderDiffView({
-      left: scratch ? { title: "Left", tooltip: "", text: "" } : paneSpec(leftPath, text.left, text.leftLabel),
-      right: scratch ? { title: "Right", tooltip: "", text: "" } : paneSpec(rightPath, text.right, text.rightLabel),
+      kind,
+      left: { ...left, eol: text.leftEol || text.eol },
+      right: { ...right, eol: text.rightEol || text.eol },
       chunks: chunksOf(text),
-      compare: scratch ? (l, r) => Backend.Compare(l, r).then((c) => (c ?? []) as unknown as MergeChunk[]) : undefined,
+      compare: text.editable ? (l, r) => Backend.Compare(l, r).then((c) => (c ?? []) as unknown as MergeChunk[]) : undefined,
       charDiff,
+      saveSide: (side, content, force) => Backend.SaveSide(side, content, force),
       close: () => quit(EXIT_OK),
       status: (text) => (document.getElementById("status-left")!.textContent = text),
+      setEol: (eol) => (eolText.textContent = eol),
     });
   } else {
     const merge = session.merge;

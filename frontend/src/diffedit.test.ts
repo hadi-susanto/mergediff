@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { history, undo } from "@codemirror/commands";
+import { EditorState } from "@codemirror/state";
+import {
+  asksOnClose,
+  CODE_NOT_SAVEABLE,
+  editable,
+  errorCode,
+  errorMessage,
+  hasSave,
+  Modified,
+  saveEnabled,
+  saveErrorDisplay,
+} from "./diffedit.ts";
+
+describe("pane buttons per window kind", () => {
+  it("files: editable, Save while modified, asks on close", () => {
+    assert.ok(editable("files") && hasSave("files") && asksOnClose("files"));
+    assert.equal(saveEnabled("files", false), false);
+    assert.equal(saveEnabled("files", true), true);
+  });
+  it("scratch: editable, Save always enabled (refused by the backend), never asks", () => {
+    assert.ok(editable("scratch") && hasSave("scratch"));
+    assert.equal(saveEnabled("scratch", false), true);
+    assert.equal(asksOnClose("scratch"), false);
+  });
+  it("Show changes: read-only, no Save", () => {
+    assert.ok(!editable("readonly") && !hasSave("readonly") && !asksOnClose("readonly"));
+  });
+});
+
+describe("Modified", () => {
+  const editor = (doc: string) => {
+    let state = EditorState.create({ doc, extensions: [history()] });
+    const m = new Modified(state.doc);
+    const type = (insert: string) => {
+      state = state.update({ changes: { from: state.doc.length, insert }, userEvent: "input.type" }).state;
+      return m.update(state.doc);
+    };
+    const undoOnce = () => {
+      undo({ state, dispatch: (tr) => (state = tr.state) });
+      return m.update(state.doc);
+    };
+    const retype = (text: string) => {
+      state = state.update({ changes: { from: 0, to: state.doc.length, insert: text } }).state;
+      return m.update(state.doc);
+    };
+    return { m, type, undoOnce, retype, doc: () => state.doc };
+  };
+
+  it("an edit makes the pane modified, undoing it clean again", () => {
+    const e = editor("one\n");
+    assert.equal(e.m.modified, false);
+    assert.equal(e.type("two"), true, "state changed");
+    assert.equal(e.m.modified, true);
+    assert.equal(e.type("three"), false, "still modified: no change to report");
+    e.undoOnce();
+    e.undoOnce();
+    assert.equal(e.m.modified, false);
+  });
+
+  it("retyping the saved text by hand is clean", () => {
+    const e = editor("same\n");
+    e.retype("other\n");
+    assert.equal(e.m.modified, true);
+    e.retype("same\n");
+    assert.equal(e.m.modified, false);
+  });
+
+  it("saving makes the current text the reference", () => {
+    const e = editor("a\n");
+    e.type("b");
+    e.m.markSaved(e.doc());
+    assert.equal(e.m.modified, false);
+    e.undoOnce();
+    assert.equal(e.m.modified, true, "undoing past a save is an edit again");
+  });
+});
+
+/** A rejected bound call as @wailsio/runtime builds it. */
+function callError(message: string, cause?: unknown): Error {
+  const err = new Error(message);
+  err.name = "RuntimeError";
+  if (cause !== undefined) (err as Error & { cause: unknown }).cause = cause;
+  return err;
+}
+
+describe("save errors", () => {
+  it("read the code and the bare message", () => {
+    const err = callError("saving scratch text is not supported yet", { code: CODE_NOT_SAVEABLE });
+    assert.equal(errorCode(err), CODE_NOT_SAVEABLE);
+    assert.equal(errorMessage(err), "saving scratch text is not supported yet");
+    assert.equal(errorCode(callError("boom", {})), undefined);
+    assert.equal(errorCode(callError("boom")), undefined);
+    assert.equal(errorCode("boom"), undefined);
+    assert.equal(errorCode(null), undefined);
+  });
+
+  it("a refusal goes to the status bar, and a dialog only on a click", () => {
+    const err = callError("saving scratch text is not supported yet", { code: CODE_NOT_SAVEABLE });
+    assert.deepEqual(saveErrorDisplay("Left pane", err, "click"), {
+      status: "Left pane: saving scratch text is not supported yet",
+      dialog: true,
+    });
+    assert.deepEqual(saveErrorDisplay("Left pane", err, "key"), {
+      status: "Left pane: saving scratch text is not supported yet",
+      dialog: false,
+    });
+  });
+
+  it("any other failure gets both, from a key too", () => {
+    const err = callError("write /x/a.txt: permission denied", {});
+    for (const trigger of ["click", "key"] as const) {
+      assert.deepEqual(saveErrorDisplay("Right pane", err, trigger), {
+        status: "Right pane: could not save: write /x/a.txt: permission denied",
+        dialog: true,
+      });
+    }
+  });
+});

@@ -5,7 +5,19 @@
 import type { Text } from "@codemirror/state";
 import { EditorView, placeholder } from "@codemirror/view";
 import { diffSegments, lineIndexCount } from "./alignment.ts";
-import { showError } from "./dialogs.ts";
+import { confirmDialog, showError } from "./dialogs.ts";
+import {
+  CODE_CHANGED_ON_DISK,
+  editable,
+  errorCode,
+  hasSave,
+  Modified,
+  paneLabel,
+  saveEnabled,
+  saveErrorDisplay,
+  type DiffKind,
+  type SaveTrigger,
+} from "./diffedit.ts";
 import {
   charMarks,
   charMarkSet,
@@ -24,7 +36,7 @@ import { installShortcuts } from "./keys.ts";
 import type { Rendered } from "./merge.ts";
 import { sliceLines, splitLines, type CharSpan, type MergeChunk } from "./model.ts";
 import { step, type Direction } from "./nav.ts";
-import { createEditablePane, createReadOnlyPane, searchActions, type Pane } from "./panes.ts";
+import { createEditablePane, createReadOnlyPane, searchActions, targetView, type Pane } from "./panes.ts";
 import { ScrollSync } from "./scrollsync.ts";
 import { changeNavButtons } from "./toolbar.ts";
 
@@ -32,19 +44,27 @@ export interface DiffPaneSpec {
   title: string;
   tooltip: string;
   text: string;
+  /** The file's line endings ("LF" / "CRLF"), shown while the pane has focus. */
+  eol?: string;
 }
 
 export interface DiffViewOptions {
+  /** Files (editable, saved per pane), scratch, or read-only (Show changes). */
+  kind: DiffKind;
   left: DiffPaneSpec;
   right: DiffPaneSpec;
   /** Chunks of the initial texts (empty for scratch). */
   chunks: MergeChunk[];
-  /** Scratch mode: both panes editable, with a Refresh action that calls this. */
+  /** Compares the two texts again (Refresh); editable kinds only. */
   compare?: (left: string, right: string) => Promise<MergeChunk[]>;
   charDiff(left: string, right: string): Promise<CharSpan[]>;
+  /** Writes a pane (backend SaveSide); rejects with an error code when refused. */
+  saveSide?(side: DiffSide, text: string, force: boolean): Promise<void>;
   close(): void;
   /** Replaces the left part of the status bar. */
   status(text: string): void;
+  /** Shows the focused pane's line endings in the status bar. */
+  setEol?(eol: string): void;
 }
 
 const SIDES: readonly DiffSide[] = ["left", "right"];
@@ -53,7 +73,8 @@ const STALE_HINT = "Edited — Refresh (F5) to compare again";
 
 /** Builds the two panes, toolbar and shortcuts of a diff or scratch view. */
 export function renderDiffView(o: DiffViewOptions): Rendered {
-  const scratch = o.compare !== undefined;
+  const scratch = o.kind === "scratch";
+  const canEdit = editable(o.kind) && o.compare !== undefined;
   let chunks: MergeChunk[] = [];
   let compared = false; // a comparison is shown (initial diff, or after Refresh)
   let starts: number[] = []; // right-pane first lines of the changes, for navigation
@@ -71,21 +92,81 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     sync.invalidate();
     o.status(STALE_HINT);
   });
-  const [left, right] = SIDES.map((side) => {
+  // Modified state per pane: its text against the one loaded or saved.
+  const modified: Modified[] = [];
+  const saveButtons: (HTMLButtonElement | null)[] = [null, null];
+  const refreshHeader = (i: number) => {
+    const pane = i === 0 ? left : right;
+    pane.title.classList.toggle("pane-modified", modified[i].modified);
+    const b = saveButtons[i];
+    if (b) b.disabled = !saveEnabled(o.kind, modified[i].modified);
+  };
+  const trackModified = (i: number) =>
+    EditorView.updateListener.of((u) => {
+      if (u.docChanged && modified[i].update(u.state.doc)) refreshHeader(i);
+    });
+  // The focused pane's line endings go to the status bar.
+  const trackEol = (spec: DiffPaneSpec) =>
+    EditorView.updateListener.of((u) => {
+      if (u.focusChanged && u.view.hasFocus && spec.eol) o.setEol?.(spec.eol);
+    });
+
+  const [left, right] = SIDES.map((side, i) => {
     const spec = side === "left" ? o.left : o.right;
-    const shared = [diffMarks, charMarks];
-    const pane = scratch
+    const shared = [diffMarks, charMarks, trackEol(spec)];
+    const pane = canEdit
       ? createEditablePane(spec.title, spec.tooltip, spec.text, [
           ...shared,
           clearCharMarksOnEdit,
-          placeholder(`Paste or type the ${side} text here`),
+          scratch ? placeholder(`Paste or type the ${side} text here`) : [],
           onEdit,
+          trackModified(i),
         ])
       : createReadOnlyPane(spec.title, spec.tooltip, spec.text, shared);
+    modified.push(new Modified(pane.view.state.doc));
     panesEl.appendChild(pane.root);
     return pane;
   }) as [Pane, Pane];
   const views = [left.view, right.view];
+
+  // Save, per pane: the backend writes the file, or refuses with a reason
+  // (scratch text, a side missing in a directory comparison).
+  const save = async (i: number, trigger: SaveTrigger, force = false): Promise<void> => {
+    if (!o.saveSide) return;
+    const side = SIDES[i];
+    const pane = i === 0 ? left : right;
+    const doc = pane.view.state.doc;
+    try {
+      await o.saveSide(side, doc.toString(), force);
+    } catch (err) {
+      if (errorCode(err) === CODE_CHANGED_ON_DISK) {
+        const name = pane.title.textContent;
+        if (await confirmDialog(`${name} changed on disk since it was opened. Overwrite it?`, "Overwrite", "Cancel"))
+          await save(i, trigger, true);
+        return;
+      }
+      const shown = saveErrorDisplay(paneLabel(side), err, trigger);
+      o.status(shown.status);
+      if (shown.dialog) showError(shown.status);
+      return;
+    }
+    modified[i].markSaved(doc);
+    modified[i].update(pane.view.state.doc); // typed into while saving
+    refreshHeader(i);
+    o.status(`Saved ${pane.title.textContent}`);
+  };
+  if (hasSave(o.kind) && o.saveSide) {
+    [left, right].forEach((pane, i) => {
+      const b = document.createElement("button");
+      b.className = "pane-btn";
+      b.textContent = "Save";
+      b.title = `Save ${pane.title.textContent} (Ctrl+S in this pane)`;
+      b.addEventListener("click", () => void save(i, "click"));
+      pane.actions.appendChild(b);
+      saveButtons[i] = b;
+      refreshHeader(i);
+    });
+  }
 
   // Without a current comparison the panes scroll proportionally as a whole.
   const sync = new ScrollSync(views, () =>
@@ -142,7 +223,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     if (views.some((v, i) => v.state.doc !== docs[i])) return;
     show(next);
   };
-  if (scratch) {
+  if (canEdit) {
     const button = document.createElement("button");
     button.className = "btn";
     button.textContent = "⟳ Refresh";
@@ -164,7 +245,8 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     next: () => go(1),
     prev: () => go(-1),
     cancel: scratch ? undefined : o.close,
-    refresh: scratch ? () => void refresh() : undefined,
+    refresh: canEdit ? () => void refresh() : undefined,
+    save: hasSave(o.kind) && o.saveSide ? () => void save(views.indexOf(targetView(views, right.view)), "key") : undefined,
   });
 
   function show(next: MergeChunk[]): string {

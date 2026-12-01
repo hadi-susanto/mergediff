@@ -8,6 +8,10 @@ import { loadLanguage, syntaxColours } from "./languages.ts";
 export interface Pane {
   root: HTMLElement;
   view: EditorView;
+  /** The header's title text (the file name or a label). */
+  title: HTMLElement;
+  /** The header's right end, for buttons (Save, Load in a diff). */
+  actions: HTMLElement;
 }
 
 /** Holds each editor's language; filled in once the parser has loaded. */
@@ -44,7 +48,7 @@ const closeSearchKey = keymap.of([{ key: "Escape", run: closeSearchPanel, scope:
  * The pane the search shortcuts act on: the last one focused or clicked,
  * else the one holding focus (e.g. in its search panel), else fallback.
  */
-function targetView(views: readonly EditorView[], fallback: EditorView): EditorView {
+export function targetView(views: readonly EditorView[], fallback: EditorView): EditorView {
   if (lastFocused && views.includes(lastFocused)) return lastFocused;
   const active = document.activeElement;
   return views.find((v) => v.dom.contains(active)) ?? fallback;
@@ -107,20 +111,25 @@ const lfOnly = EditorState.lineSeparator.of("\n");
 // lfOnly would otherwise keep each "\r" as a character.
 const crlfPaste = EditorView.clipboardInputFilter.of((text) => text.replace(/\r\n/g, "\n"));
 
-function paneShell(title: string, tooltip: string): { root: HTMLElement; host: HTMLElement } {
+function paneShell(title: string, tooltip: string) {
   const root = document.createElement("section");
   root.className = "pane";
 
   const header = document.createElement("div");
   header.className = "pane-header";
-  header.textContent = title;
-  header.title = tooltip;
+  const titleEl = document.createElement("span");
+  titleEl.className = "pane-title";
+  titleEl.textContent = title;
+  titleEl.title = tooltip;
+  const actions = document.createElement("span");
+  actions.className = "pane-actions";
+  header.append(titleEl, actions);
   root.appendChild(header);
 
   const host = document.createElement("div");
   host.className = "pane-editor";
   root.appendChild(host);
-  return { root, host };
+  return { root, host, title: titleEl, actions };
 }
 
 /**
@@ -128,7 +137,7 @@ function paneShell(title: string, tooltip: string): { root: HTMLElement; host: H
  * as-is; selection and copying still work.
  */
 export function createReadOnlyPane(title: string, tooltip: string, text: string, extensions: Extension[]): Pane {
-  const { root, host } = paneShell(title, tooltip);
+  const { root, host, title: titleEl, actions } = paneShell(title, tooltip);
   const view = new EditorView({
     parent: host,
     state: EditorState.create({
@@ -136,7 +145,7 @@ export function createReadOnlyPane(title: string, tooltip: string, text: string,
       extensions: [...common(), EditorState.readOnly.of(true), EditorView.editable.of(false), ...extensions],
     }),
   });
-  return { root, view };
+  return { root, view, title: titleEl, actions };
 }
 
 /**
@@ -169,9 +178,9 @@ function singleUndo(): Extension {
   return [keymap.of(bindings), Prec.highest(dropDuplicate)];
 }
 
-/** Creates the editable Result pane with undo history. */
+/** Creates an editable pane with undo history (merge Result, diff panes). */
 export function createEditablePane(title: string, tooltip: string, text: string, extensions: Extension[]): Pane {
-  const { root, host } = paneShell(title, tooltip);
+  const { root, host, title: titleEl, actions } = paneShell(title, tooltip);
   root.classList.add("pane-editable");
   const view = new EditorView({
     parent: host,
@@ -180,5 +189,5 @@ export function createEditablePane(title: string, tooltip: string, text: string,
       extensions: [...common(), history(), singleUndo(), keymap.of(defaultKeymap), crlfPaste, ...extensions],
     }),
   });
-  return { root, view };
+  return { root, view, title: titleEl, actions };
 }
