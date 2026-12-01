@@ -32,19 +32,19 @@ read -r X Y W H <<<"$(geometry "$TITLE")"
 check "a Save per pane" test "$(ui dump | grep -cF "'Save'")" -eq 2
 check "Save disabled before editing" test "$(nth_state Save 1)" = disabled
 ui clickat $((X + W * 3 / 4)) $((Y + H / 2)) key ctrl+a type "one" key Return type "TWO"
-check "editing enables the pane's Save" test "$(nth_state Save 1)" = enabled
+check "editing enables the pane's Save" eventually test "$(nth_state Save 1)" = enabled
 check "not the other pane's" test "$(nth_state Save 0)" = disabled
 check "typing compares again" ui find "1 change · 1 modified"
 ui key ctrl+s
 check "Ctrl+S saves the focused pane" ui find "Saved b.txt"
 check "in its own line endings, no trailing newline added" test "$(bytes "$WORK/b.txt")" = 'one\r\nTWO'
 check "the other file is untouched" test "$(bytes "$WORK/a.txt")" = 'one\ntwo\n'
-check "Save disabled again" test "$(nth_state Save 1)" = disabled
+check "Save disabled again" eventually test "$(nth_state Save 1)" = disabled
 
 ui type "!"
-check "an edit enables Save" test "$(nth_state Save 1)" = enabled
+check "an edit enables Save" eventually test "$(nth_state Save 1)" = enabled
 ui key ctrl+z
-check "undoing back to the saved text disables it" test "$(nth_state Save 1)" = disabled
+check "undoing back to the saved text disables it" eventually test "$(nth_state Save 1)" = disabled
 ui key Escape
 finish_app
 check "closing with nothing unsaved asks nothing (exit 0)" test $RC -eq 0
@@ -70,7 +70,7 @@ focus "$TITLE"
 ui clickat $((X + W / 4)) $((Y + H / 2)) key ctrl+a type "saved on close" key Return
 ui click Close
 check "the Close button asks too" has "Discard"
-ui click "Save#2" # the dialog's: the panes' Save buttons come first
+ui click Save # the dialog is modal: the panes' buttons are not exposed
 finish_app
 check "Save closes after saving (exit 0)" test $RC -eq 0
 check "the file has the edit" test "$(bytes "$WORK/a.txt")" = 'saved on close\n'

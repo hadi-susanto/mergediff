@@ -42,6 +42,16 @@ ui() { $UI "$@" 2>/dev/null; }
 # state NAME: "enabled" or "disabled" for the first button named NAME.
 state() { ui dump | grep -F "'$1'" | head -1 | sed 's/.*(\(.*\))/\1/'; }
 
+# eventually COMMAND...: COMMAND succeeds within 3 s (the UI updates
+# after the key or click that changed it).
+eventually() {
+  for _ in $(seq 1 15); do
+    "$@" && return 0
+    sleep 0.2
+  done
+  return 1
+}
+
 # has NAME: a button named NAME exists.
 has() { ui dump | grep -qF "'$1'"; }
 

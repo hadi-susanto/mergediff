@@ -30,18 +30,18 @@ check "typing the same text: no differences" ui find "No differences"
 ui click "⟳ Refresh"
 check "Refresh button: identical texts" ui find "No differences"
 
-# The dialog's Close button would share its name with the toolbar's, so
-# count them: 2 while the dialog is open.
-closes() { $UI dump 2>/dev/null | grep -cF "'Close'"; }
+# The dialog is modal: while it is open, AT-SPI exposes only its own
+# buttons, so the panes' Save buttons disappear.
+no_save() { ! has Save; }
 ui click "Save#0"
-check "scratch Save is refused, in a dialog" test "$(closes)" -eq 2
+check "scratch Save is refused, in a dialog" eventually no_save
 check "saying why" ui find "saving scratch text is not supported yet"
 ui key Escape
-check "Esc closes the dialog" test "$(closes)" -eq 1
+check "Esc closes the dialog" eventually has Save
 check "and the status bar keeps the reason" ui find "Left pane: saving scratch text is not supported yet"
 ui clickat $((X + W * 3 / 4)) $((Y + H / 2)) key ctrl+s
 check "Ctrl+S: status bar, naming the pane" ui find "Right pane: saving scratch text is not supported yet"
-check "and no dialog" test "$(closes)" -eq 1
+check "and no dialog" has Save
 
 ui key Escape
 check "Esc does not close the scratch window" kill -0 "$APP_PID"
