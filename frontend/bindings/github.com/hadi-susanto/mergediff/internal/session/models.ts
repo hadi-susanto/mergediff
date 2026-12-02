@@ -3,6 +3,9 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as dirdiff$0 from "../dirdiff/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as gitconflict$0 from "../gitconflict/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -45,6 +48,15 @@ export interface ConflictRow {
      * what they were while the file was conflicted.
      */
     "resolved": boolean;
+}
+
+/**
+ * EntryUpdate is an entry compared again after it was saved, with its
+ * line counts (zero for an entry that is not dirdiff.Counted).
+ */
+export interface EntryUpdate {
+    "entry": dirdiff$0.Entry;
+    "stat": dirdiff$0.Stat;
 }
 
 /**
@@ -100,9 +112,45 @@ export enum Mode {
 
     /**
      * Resolve lists a Git working tree's merge conflicts (mergediff resolve).
+     * It stays in this block: the bindings generator orders constants from
+     * different files differently from run to run.
      */
     Resolve = "resolve",
 };
+
+/**
+ * PaneFile is a file loaded into one pane of a diff (OpenSide): what the
+ * pane shows and how it is saved. An empty Path means nothing was loaded
+ * (the file dialog was cancelled).
+ */
+export interface PaneFile {
+    "path": string;
+
+    /**
+     * the file name, for the pane header
+     */
+    "name": string;
+
+    /**
+     * LF line endings
+     */
+    "text": string;
+
+    /**
+     * detected from the name and text; "" = plain text
+     */
+    "language": string;
+
+    /**
+     * "LF" | "CRLF", the style Save writes
+     */
+    "eol": string;
+
+    /**
+     * Save writes the file (false in scratch)
+     */
+    "saveable": boolean;
+}
 
 /**
  * Texts are the two side panes: LEFT and RIGHT in a diff, LOCAL (yours)
@@ -127,7 +175,7 @@ export interface Texts {
     "chunks": merge$0.Chunk[] | null;
 
     /**
-     * from the file extension; "" if unknown
+     * detected (DetectLanguage); "" if unknown
      */
     "language": string;
 
@@ -135,6 +183,28 @@ export interface Texts {
      * "LF" or "CRLF"; a merge writes MERGED in it
      */
     "eol": string;
+
+    /**
+     * Editable: a diff of files or the scratch window, whose panes can be
+     * edited (and saved per side, SaveSide). False for a merge (only its
+     * result is editable) and for Show changes.
+     */
+    "editable": boolean;
+
+    /**
+     * LeftEOL and RightEOL are each file's own style in a diff ("LF" or
+     * "CRLF"), the one SaveSide writes.
+     */
+    "leftEol": string;
+    "rightEol": string;
+
+    /**
+     * LeftSaveable and RightSaveable: the side is a file Save can write.
+     * False in the scratch window and for a side missing in a directory
+     * comparison; Save there is refused with a reason (ErrNotSaveable).
+     */
+    "leftSaveable": boolean;
+    "rightSaveable": boolean;
 }
 
 /**

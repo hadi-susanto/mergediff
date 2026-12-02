@@ -8,8 +8,10 @@ export {
 export type {
     ConflictList,
     ConflictRow,
+    EntryUpdate,
     MergeCounts,
     MergeView,
+    PaneFile,
     Texts,
     View
 } from "./models.js";

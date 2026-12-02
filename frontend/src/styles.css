@@ -41,6 +41,11 @@
   --syn-tag: #e45649;
   --syn-meta: #6f6f6a;
   --syn-invalid: #e45649;
+
+  /* Search matches: amber, unlike every chunk colour */
+  --search-match: #fde9a8;
+  --search-match-border: #d9a514;
+  --search-match-selected: #f6c445;
 }
 
 :root[data-theme="dark"] {
@@ -84,6 +89,10 @@
   --syn-tag: #e06c75;
   --syn-meta: #9a9a94;
   --syn-invalid: #e06c75;
+
+  --search-match: #5a4612;
+  --search-match-border: #b08a2a;
+  --search-match-selected: #8a6a14;
 }
 
 * {
@@ -246,12 +255,53 @@ body {
 }
 
 .pane-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 6px 12px;
   color: var(--chrome-muted);
   border-bottom: 1px solid var(--chrome-border);
   white-space: nowrap;
+}
+
+.pane-title {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.pane-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.pane-actions:empty {
+  display: none;
+}
+
+/* "●" before a modified pane's name */
+.pane-modified::before {
+  content: "● ";
+  color: var(--modified-fg);
+}
+
+/* Small buttons in a pane header, no taller than its text */
+.pane-btn {
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--btn-border);
+  background: var(--btn-bg);
+  color: var(--chrome-fg);
+  cursor: pointer;
+}
+
+.pane-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .pane-editor {
@@ -422,6 +472,71 @@ body {
   color: var(--chrome-muted);
   border-top: 1px solid var(--chrome-border);
   white-space: nowrap;
+}
+
+/* Language picker: the language name in the status bar, as text */
+.lang-picker {
+  position: relative;
+}
+
+.lang-button {
+  font: inherit;
+  line-height: inherit;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.lang-button:hover,
+.lang-button[aria-expanded="true"] {
+  color: var(--chrome-fg);
+  text-decoration: underline;
+}
+
+.lang-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--btn-border);
+  border-radius: 6px;
+  background: var(--btn-bg);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
+}
+
+.lang-menu[hidden] {
+  display: none;
+}
+
+.lang-item {
+  font: inherit;
+  text-align: left;
+  padding: 5px 10px 5px 24px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--chrome-fg);
+  cursor: pointer;
+}
+
+.lang-item:hover,
+.lang-item:focus-visible {
+  background: var(--chrome-bg);
+  outline: none;
+}
+
+.lang-item.lang-current::before {
+  content: "✓";
+  position: absolute;
+  margin-left: -16px;
 }
 
 /* Dialogs */
@@ -985,4 +1100,68 @@ body {
 
 .fl-group-summary.fl-group-done {
   color: var(--added-fg);
+}
+
+/* Search panel and go-to-line dialog (@codemirror/search), in the
+   toolbar's colours rather than CodeMirror's default look. */
+.pane-editor .cm-panels {
+  background: var(--chrome-bg);
+  color: var(--chrome-fg);
+}
+
+.pane-editor .cm-panels-bottom {
+  border-top: 1px solid var(--chrome-border);
+}
+
+.pane-editor .cm-panel.cm-search,
+.pane-editor .cm-panel.cm-dialog {
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+.pane-editor .cm-panel .cm-textfield {
+  font: inherit;
+  padding: 3px 8px;
+  border: 1px solid var(--btn-border);
+  border-radius: 6px;
+  background: var(--editor-bg);
+  color: var(--editor-fg);
+}
+
+.pane-editor .cm-panel .cm-textfield:focus {
+  outline: 2px solid var(--modified-strong);
+  outline-offset: -1px;
+}
+
+.pane-editor .cm-panel .cm-button {
+  font: inherit;
+  padding: 3px 10px;
+  border: 1px solid var(--btn-border);
+  border-radius: 6px;
+  background: var(--btn-bg);
+  background-image: none;
+  color: var(--chrome-fg);
+  cursor: pointer;
+}
+
+.pane-editor .cm-panel label {
+  color: var(--chrome-muted);
+}
+
+.pane-editor .cm-panel button[name="close"],
+.pane-editor .cm-panel .cm-dialog-close {
+  color: var(--chrome-muted);
+  background: none;
+  border: none;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.pane-editor .cm-searchMatch {
+  background: var(--search-match);
+  outline: 1px solid var(--search-match-border);
+}
+
+.pane-editor .cm-searchMatch.cm-searchMatch-selected {
+  background: var(--search-match-selected);
 }

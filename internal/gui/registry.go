@@ -58,6 +58,9 @@ type Windows struct {
 	emit func(event string)
 	// version is the build version, for the status bar.
 	version string
+	// pickFile shows the system file dialog over window name, starting in
+	// dir, and returns the chosen file ("" when cancelled). Set by Run.
+	pickFile func(name, title, dir string) (string, error)
 }
 
 func newWindows() *Windows {
@@ -66,6 +69,7 @@ func newWindows() *Windows {
 		newWindow: func(name string, _ session.Session, _ *window) windowHandle { return nopWindow(name) },
 		quitApp:   func() {},
 		emit:      func(string) {},
+		pickFile:  func(string, string, string) (string, error) { return "", nil },
 	}
 }
 
@@ -147,7 +151,7 @@ func (w *Windows) focusChild(parent, key string) bool {
 // openEntry opens the directory comparison entry at path, from window
 // parent, in a child window, or focuses the one already showing it.
 func (w *Windows) openEntry(parent string, win *window, path string) error {
-	key := "entry:" + path
+	key := entryKeyPrefix + path
 	if w.focusChild(parent, key) {
 		return nil
 	}
@@ -160,6 +164,35 @@ func (w *Windows) openEntry(parent string, win *window, path string) error {
 		return err
 	}
 	return w.openChild(parent, key, sess)
+}
+
+// entryKeyPrefix starts the child-window key of a directory comparison's
+// entry: "entry:" + its path.
+const entryKeyPrefix = "entry:"
+
+// entrySaved: window name saved a file. If it shows a directory
+// comparison's entry, its list is told to compare the entry again.
+func (w *Windows) entrySaved(name string) {
+	w.mu.Lock()
+	e := w.wins[name]
+	var parent *winEntry
+	if e != nil && e.parent != "" {
+		parent = w.wins[e.parent]
+	}
+	w.mu.Unlock()
+	if e == nil || parent == nil || !strings.HasPrefix(e.key, entryKeyPrefix) {
+		return
+	}
+	// A pane switched to another file with Load: no longer the entry.
+	if u, ok := e.win.sess.(interface{ Untied() bool }); ok && u.Untied() {
+		return
+	}
+	dir, ok := parent.win.sess.(*session.DirDiffSession)
+	if !ok {
+		return
+	}
+	dir.MarkSaved(strings.TrimPrefix(e.key, entryKeyPrefix))
+	w.emit(entrySavedEvent(e.parent))
 }
 
 // mergeKey is the child-window key of a conflicted file's merge window.
@@ -210,13 +243,20 @@ func (w *Windows) showChanges(parent string, win *window, path string) error {
 // openMerges returns the paths parent has open in merge windows, sorted;
 // with dirtyOnly, only those whose result has unsaved edits.
 func (w *Windows) openMerges(parent string, dirtyOnly bool) []string {
+	return w.openChildren(parent, mergeKeyPrefix, dirtyOnly)
+}
+
+// openChildren returns the paths of parent's child windows whose key
+// starts with prefix (mergeKeyPrefix, entryKeyPrefix), sorted; with
+// dirtyOnly, only those with unsaved edits.
+func (w *Windows) openChildren(parent, prefix string, dirtyOnly bool) []string {
 	w.mu.Lock()
 	var apps []*window
 	var paths []string
 	for _, e := range w.wins {
-		if e.parent == parent && strings.HasPrefix(e.key, mergeKeyPrefix) {
+		if e.parent == parent && strings.HasPrefix(e.key, prefix) {
 			apps = append(apps, e.win)
-			paths = append(paths, strings.TrimPrefix(e.key, mergeKeyPrefix))
+			paths = append(paths, strings.TrimPrefix(e.key, prefix))
 		}
 	}
 	w.mu.Unlock()

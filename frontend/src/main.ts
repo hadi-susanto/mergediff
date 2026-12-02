@@ -8,6 +8,7 @@ import { renderDirView } from "./dirview.ts";
 import { renderMerge, type Rendered } from "./merge.ts";
 import { renderResolveView } from "./resolveview.ts";
 import type { CharSpan, MergeChunk } from "./model.ts";
+import { languageMenu } from "./langmenu.ts";
 import { setLanguage } from "./panes.ts";
 import { installTheme, themeFromURL } from "./theme.ts";
 import "./styles.css";
@@ -17,19 +18,15 @@ import "./styles.css";
  * used; the window's name follows (closeRequestedEvent, internal/gui/events.go).
  */
 const CLOSE_REQUESTED = "mergediff:close-requested:";
+/** Prefix of the event telling a directory window a file was saved (internal/gui/events.go). */
+const ENTRY_SAVED = "mergediff:entry-saved:";
+
 /** Prefix of the event telling a Conflicts window to refresh (internal/gui/events.go). */
 const CONFLICTS_CHANGED = "mergediff:conflicts-changed:";
 
 /** Process exit codes, mirroring internal/command/command.go. */
 const EXIT_OK = 0;
 const EXIT_ERROR = 2;
-
-const LANGUAGE_NAMES: Record<string, string> = {
-  go: "Go", javascript: "JavaScript", typescript: "TypeScript", python: "Python", rust: "Rust",
-  java: "Java", kotlin: "Kotlin", cpp: "C/C++", csharp: "C#", php: "PHP", ruby: "Ruby",
-  shell: "Shell", html: "HTML", css: "CSS", json: "JSON", markdown: "Markdown", xml: "XML",
-  yaml: "YAML", toml: "TOML", sql: "SQL", swift: "Swift", dockerfile: "Dockerfile", makefile: "Makefile",
-};
 
 function baseName(path: string): string {
   return path.split(/[\\/]/).pop() || path;
@@ -55,6 +52,11 @@ function onWindowEvent(event: string, handler: () => void): Promise<void> {
 }
 
 /** Routes this window's close button to handler (the backend's close guard). */
+/** Tells the backend whether this window has unsaved edits. */
+function reportDirty(dirty: boolean): void {
+  Backend.SetDirty(dirty).catch((err) => console.error("reporting edits failed", err));
+}
+
 function guardClose(handler: () => void): void {
   onWindowEvent(CLOSE_REQUESTED, () => {
     Backend.CloseRequestSeen().catch((err) => console.error("acknowledging close failed", err));
@@ -73,11 +75,36 @@ function chunksOf(text: Texts): MergeChunk[] {
   return (text.chunks ?? []) as unknown as MergeChunk[];
 }
 
-function setStatus(text: Texts, version: string, left: string): void {
-  document.getElementById("status-left")!.textContent = left;
-  const language = LANGUAGE_NAMES[text.language] ?? "Plain text";
-  document.getElementById("status-right")!.textContent = `${language} · ${text.eol} · UTF-8 · mergediff ${version}`;
+/**
+ * Shows the language in the status bar as a picker (left of the line
+ * endings), applies it to the panes and keeps both in step when changed.
+ */
+/**
+ * Puts the language picker in the status bar and applies the detected
+ * language. Returns what a loaded file calls with its detected language:
+ * the picker follows it unless the user picked one by hand.
+ */
+function installLanguage(rendered: Rendered, text: Texts, version: string): (id: string) => void {
+  let byHand = false;
+  const apply = (id: string) =>
+    setLanguage(rendered.views, id).catch((err) => console.error("loading the language failed", err));
+  const picker = languageMenu(text.language, (id) => {
+    byHand = true;
+    apply(id);
+  });
+  const right = document.getElementById("status-right")!;
+  eolText.textContent = text.eol;
+  right.replaceChildren(picker.root, " · ", eolText, ` · UTF-8 · mergediff ${version}`);
+  apply(text.language);
+  return (id) => {
+    if (byHand) return;
+    picker.set(id);
+    apply(id);
+  };
 }
+
+/** The line endings in the status bar; a diff shows the focused pane's. */
+const eolText = document.createElement("span");
 
 function charDiff(left: string, right: string): Promise<CharSpan[]> {
   return Backend.CharDiff(left, right).then((spans) => (spans ?? []) as unknown as CharSpan[]);
@@ -115,6 +142,12 @@ async function main(): Promise<void> {
         stats: () => Backend.DirStats(),
         open: (path) => Backend.OpenEntry(path),
         quit,
+        recheck: () => Backend.DirRecheck().then((u) => u ?? []),
+        unsavedEntries: () => Backend.UnsavedEntries().then((p) => p ?? []),
+        guardClose,
+        onEntrySaved: (handler) => {
+          onWindowEvent(ENTRY_SAVED, handler).catch((err) => console.error("listening for saved files failed", err));
+        },
       },
     });
     return;
@@ -148,17 +181,33 @@ async function main(): Promise<void> {
     return;
   }
   let rendered: Rendered;
+  let languageLoaded: (id: string) => void = () => {};
   if (session.mode === Mode.Diff || session.mode === Mode.Scratch) {
     const scratch = session.mode === Mode.Scratch;
+    const kind = scratch ? "scratch" : text.editable ? "files" : "readonly";
     const [leftPath = "", rightPath = ""] = session.paths ?? [];
+    const left = scratch ? { title: "Left", tooltip: "", text: "" } : paneSpec(leftPath, text.left, text.leftLabel);
+    const right = scratch ? { title: "Right", tooltip: "", text: "" } : paneSpec(rightPath, text.right, text.rightLabel);
     rendered = renderDiffView({
-      left: scratch ? { title: "Left", tooltip: "", text: "" } : paneSpec(leftPath, text.left, text.leftLabel),
-      right: scratch ? { title: "Right", tooltip: "", text: "" } : paneSpec(rightPath, text.right, text.rightLabel),
+      kind,
+      left: { ...left, eol: text.leftEol || text.eol },
+      right: { ...right, eol: text.rightEol || text.eol },
       chunks: chunksOf(text),
-      compare: scratch ? (l, r) => Backend.Compare(l, r).then((c) => (c ?? []) as unknown as MergeChunk[]) : undefined,
+      compare: text.editable ? (l, r) => Backend.Compare(l, r).then((c) => (c ?? []) as unknown as MergeChunk[]) : undefined,
       charDiff,
+      saveSide: (side, content, force) => Backend.SaveSide(side, content, force),
+      openFile: (side) => Backend.OpenFile(side),
+      languageLoaded: (id) => languageLoaded(id),
+      setTitle: (title) => {
+        // The native title bar follows the window, not document.title.
+        document.title = `mergediff — ${title}`;
+        Window.SetTitle(document.title).catch((err) => console.error("setting the title failed", err));
+      },
       close: () => quit(EXIT_OK),
+      guardClose,
+      setDirty: reportDirty,
       status: (text) => (document.getElementById("status-left")!.textContent = text),
+      setEol: (eol) => (eolText.textContent = eol),
     });
   } else {
     const merge = session.merge;
@@ -184,14 +233,12 @@ async function main(): Promise<void> {
         quit,
         charDiff,
         guardClose,
-        setDirty: (dirty) => {
-          Backend.SetDirty(dirty).catch((err) => console.error("reporting edits failed", err));
-        },
+        setDirty: reportDirty,
       },
     );
   }
-  setStatus(text, version, rendered.status);
-  setLanguage(rendered.views, text.language).catch((err) => console.error("loading the language failed", err));
+  document.getElementById("status-left")!.textContent = rendered.status;
+  languageLoaded = installLanguage(rendered, text, version);
 }
 
 void main();

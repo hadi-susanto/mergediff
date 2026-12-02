@@ -1,12 +1,18 @@
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { defaultKeymap, historyKeymap } from "@codemirror/commands";
+import { closeSearchPanel, findNext, findPrevious, gotoLine, openSearchPanel, search } from "@codemirror/search";
 import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, type Command, type KeyBinding } from "@codemirror/view";
 import { loadLanguage, syntaxColours } from "./languages.ts";
+import { editableHistory } from "./docload.ts";
 
 /** A titled editor pane. */
 export interface Pane {
   root: HTMLElement;
   view: EditorView;
+  /** The header's title text (the file name or a label). */
+  title: HTMLElement;
+  /** The header's right end, for buttons (Save, Load in a diff). */
+  actions: HTMLElement;
 }
 
 /** Holds each editor's language; filled in once the parser has loaded. */
@@ -14,17 +20,88 @@ const languageSlot = new Compartment();
 
 /** Extensions every pane shares. */
 function common(): Extension[] {
-  return [lineNumbers(), lfOnly, syntaxColours, languageSlot.of([])];
+  return [lineNumbers(), lfOnly, syntaxColours, languageSlot.of([]), search({ top: false }), closeSearchKey, trackFocus];
+}
+
+/** The pane whose editor last had focus, the target of the search shortcuts. */
+let lastFocused: EditorView | null = null;
+
+// A read-only pane never takes focus (it is not editable), so a click
+// marks it as the target too.
+const trackFocus = [
+  EditorView.updateListener.of((u) => {
+    if (u.focusChanged && u.view.hasFocus) lastFocused = u.view;
+  }),
+  EditorView.domEventHandlers({
+    mousedown: (_e, view) => {
+      lastFocused = view;
+      return false;
+    },
+  }),
+];
+
+// Esc in the search panel closes it. Only this binding is taken from
+// searchKeymap: the other search keys are window-wide (keys.ts) and follow
+// each OS.
+const closeSearchKey = keymap.of([{ key: "Escape", run: closeSearchPanel, scope: "editor search-panel" }]);
+
+/**
+ * The pane the search shortcuts act on: the last one focused or clicked,
+ * else the one holding focus (e.g. in its search panel), else fallback.
+ */
+export function targetView(views: readonly EditorView[], fallback: EditorView): EditorView {
+  if (lastFocused && views.includes(lastFocused)) return lastFocused;
+  const active = document.activeElement;
+  return views.find((v) => v.dom.contains(active)) ?? fallback;
+}
+
+/** The search shortcuts' actions for a window's panes. */
+export interface SearchActions {
+  find(): void;
+  replace(): void;
+  findNext(): void;
+  findPrevious(): void;
+  goToLine(): void;
 }
 
 /**
- * Loads the language for id and applies it to every view. Unknown ids and
- * load failures leave the panes as plain text.
+ * Search actions acting on the focused pane of views (the last focused one
+ * when focus is elsewhere, e.g. on the toolbar), or on fallback before any
+ * pane had focus. Replace focuses the replace field; read-only panes have
+ * none (the search panel leaves it out), so there it is find.
+ */
+export function searchActions(views: readonly EditorView[], fallback: EditorView): SearchActions {
+  const target = () => targetView(views, fallback);
+  return {
+    find: () => void openSearchPanel(target()),
+    replace: () => {
+      const view = target();
+      openSearchPanel(view);
+      const field = view.dom.querySelector<HTMLInputElement>(".cm-search input[name=replace]");
+      if (field) {
+        field.focus();
+        field.select();
+      }
+    },
+    findNext: () => void findNext(target()),
+    findPrevious: () => void findPrevious(target()),
+    goToLine: () => void gotoLine(target()),
+  };
+}
+
+/**
+ * Loads the language for id and applies it to every view. "", unknown ids
+ * and load failures make the panes plain text (also switching back from a
+ * language set before).
  */
 export async function setLanguage(views: readonly EditorView[], id: string): Promise<void> {
-  const ext = await loadLanguage(id);
-  if (!ext) return;
-  for (const view of views) view.dispatch({ effects: languageSlot.reconfigure(ext) });
+  let ext: Extension | null = null;
+  try {
+    ext = await loadLanguage(id);
+  } catch (err) {
+    console.error(`loading language ${id} failed`, err);
+  }
+  for (const view of views) view.dispatch({ effects: languageSlot.reconfigure(ext ?? []) });
 }
 
 // Only "\n" separates lines. CodeMirror would otherwise also split on a lone
@@ -35,20 +112,25 @@ const lfOnly = EditorState.lineSeparator.of("\n");
 // lfOnly would otherwise keep each "\r" as a character.
 const crlfPaste = EditorView.clipboardInputFilter.of((text) => text.replace(/\r\n/g, "\n"));
 
-function paneShell(title: string, tooltip: string): { root: HTMLElement; host: HTMLElement } {
+function paneShell(title: string, tooltip: string) {
   const root = document.createElement("section");
   root.className = "pane";
 
   const header = document.createElement("div");
   header.className = "pane-header";
-  header.textContent = title;
-  header.title = tooltip;
+  const titleEl = document.createElement("span");
+  titleEl.className = "pane-title";
+  titleEl.textContent = title;
+  titleEl.title = tooltip;
+  const actions = document.createElement("span");
+  actions.className = "pane-actions";
+  header.append(titleEl, actions);
   root.appendChild(header);
 
   const host = document.createElement("div");
   host.className = "pane-editor";
   root.appendChild(host);
-  return { root, host };
+  return { root, host, title: titleEl, actions };
 }
 
 /**
@@ -56,7 +138,7 @@ function paneShell(title: string, tooltip: string): { root: HTMLElement; host: H
  * as-is; selection and copying still work.
  */
 export function createReadOnlyPane(title: string, tooltip: string, text: string, extensions: Extension[]): Pane {
-  const { root, host } = paneShell(title, tooltip);
+  const { root, host, title: titleEl, actions } = paneShell(title, tooltip);
   const view = new EditorView({
     parent: host,
     state: EditorState.create({
@@ -64,7 +146,7 @@ export function createReadOnlyPane(title: string, tooltip: string, text: string,
       extensions: [...common(), EditorState.readOnly.of(true), EditorView.editable.of(false), ...extensions],
     }),
   });
-  return { root, view };
+  return { root, view, title: titleEl, actions };
 }
 
 /**
@@ -97,16 +179,16 @@ function singleUndo(): Extension {
   return [keymap.of(bindings), Prec.highest(dropDuplicate)];
 }
 
-/** Creates the editable Result pane with undo history. */
+/** Creates an editable pane with undo history (merge Result, diff panes). */
 export function createEditablePane(title: string, tooltip: string, text: string, extensions: Extension[]): Pane {
-  const { root, host } = paneShell(title, tooltip);
+  const { root, host, title: titleEl, actions } = paneShell(title, tooltip);
   root.classList.add("pane-editable");
   const view = new EditorView({
     parent: host,
     state: EditorState.create({
       doc: text,
-      extensions: [...common(), history(), singleUndo(), keymap.of(defaultKeymap), crlfPaste, ...extensions],
+      extensions: [...common(), editableHistory(), singleUndo(), keymap.of(defaultKeymap), crlfPaste, ...extensions],
     }),
   });
-  return { root, view };
+  return { root, view, title: titleEl, actions };
 }

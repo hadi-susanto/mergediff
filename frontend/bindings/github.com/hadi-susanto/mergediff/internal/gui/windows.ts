@@ -86,6 +86,14 @@ export function DirProgress(): $CancellablePromise<dirdiff$0.Snapshot> {
 }
 
 /**
+ * DirRecheck compares again the calling directory window's entries saved
+ * from their diff windows since the last call, and returns them.
+ */
+export function DirRecheck(): $CancellablePromise<session$0.EntryUpdate[] | null> {
+    return $Call.ByID(2079094117);
+}
+
+/**
  * DirStats returns the line counts of the calling window's directory
  * comparison computed since the previous call.
  */
@@ -133,6 +141,17 @@ export function OpenEntry(path: string): $CancellablePromise<void> {
 }
 
 /**
+ * OpenFile shows the system file dialog over the calling window, starting
+ * in the directory of the file behind side ("left" or "right"), and loads
+ * the chosen file into that side (OpenSide). Cancelling returns an empty
+ * PaneFile (Path ""). Too large, binary and non-UTF-8 files are refused
+ * with their errors, and the side is unchanged.
+ */
+export function OpenFile(side: string): $CancellablePromise<session$0.PaneFile> {
+    return $Call.ByID(3184410061, side);
+}
+
+/**
  * OpenMerge opens a text conflict of the calling Conflicts window in a
  * merge window of its own, or focuses the one already showing it.
  */
@@ -156,8 +175,21 @@ export function Save(result: string): $CancellablePromise<void> {
 }
 
 /**
- * SetDirty records whether the calling merge window's result has unsaved
- * edits.
+ * SaveSide writes the calling diff window's pane side ("left" or "right").
+ * A refusal (session.ErrNotSaveable) and a file changed on disk
+ * (session.ErrChangedOnDisk) reach the frontend with an error code
+ * (marshalError), so it can tell them apart without reading the message.
+ * 
+ * A window opened from a directory comparison tells its list, which
+ * compares that entry again (DirRecheck).
+ */
+export function SaveSide(side: string, text: string, force: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1969838297, side, text, force);
+}
+
+/**
+ * SetDirty records whether the calling merge window's result, or a diff
+ * window's panes, have unsaved edits.
  */
 export function SetDirty(dirty: boolean): $CancellablePromise<void> {
     return $Call.ByID(1846754059, dirty);
@@ -175,6 +207,14 @@ export function Settings(): $CancellablePromise<{ [_ in string]?: string } | nul
  */
 export function ShowChanges(path: string): $CancellablePromise<void> {
     return $Call.ByID(3741482463, path);
+}
+
+/**
+ * UnsavedEntries returns the files the calling directory window has open
+ * in diff windows with unsaved edits, so it can ask before closing them.
+ */
+export function UnsavedEntries(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(2909658425);
 }
 
 /**

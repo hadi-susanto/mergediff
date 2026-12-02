@@ -330,6 +330,9 @@ func TestChanges(t *testing.T) {
 		if len(d.view.Text.Chunks) == 0 {
 			t.Errorf("%s: no chunks", tc.path)
 		}
+		if d.view.Text.Editable || d.view.Text.LeftSaveable || d.view.Text.RightSaveable {
+			t.Errorf("%s: Show changes must be read-only: %+v", tc.path, d.view.Text)
+		}
 	}
 	if _, err := s.Changes("both.txt"); !errors.Is(err, ErrCannotOpen) {
 		t.Errorf("changes of a text conflict: %v, want ErrCannotOpen", err)

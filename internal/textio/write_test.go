@@ -1,0 +1,155 @@
+package textio
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+func writeRaw(t *testing.T, path, content string, mode os.FileMode) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), mode); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, mode); err != nil { // not narrowed by the umask
+		t.Fatal(err)
+	}
+}
+
+func readRaw(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// leftovers lists the temporary files WriteFileAtomic may have left in dir.
+func leftovers(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tmp []string
+	for _, e := range entries {
+		if strings.Contains(e.Name(), ".mergediff-") {
+			tmp = append(tmp, e.Name())
+		}
+	}
+	return tmp
+}
+
+func TestWriteFileAtomic(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "a.txt")
+	writeRaw(t, path, "old\r\n", 0o640)
+
+	st, err := WriteFileAtomic(path, "new\nline", CRLF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := readRaw(t, path); got != "new\r\nline" {
+		t.Errorf("content %q", got)
+	}
+	info, _ := os.Stat(path)
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o640 {
+		t.Errorf("mode %v, want 0640", info.Mode().Perm())
+	}
+	if tmp := leftovers(t, dir); len(tmp) != 0 {
+		t.Errorf("temporary files left: %v", tmp)
+	}
+	if same, err := st.Unchanged(path); err != nil || !same {
+		t.Errorf("returned stamp does not match the file: %v %v", same, err)
+	}
+}
+
+func TestWriteFileAtomicFollowsSymlinks(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "work", "main.go")
+	os.MkdirAll(filepath.Dir(target), 0o755)
+	writeRaw(t, target, "package old\n", 0o644)
+	link := filepath.Join(dir, "link.go")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("symlinks not available: %v", err)
+	}
+	if _, err := WriteFileAtomic(link, "package new\n", LF); err != nil {
+		t.Fatal(err)
+	}
+	if fi, _ := os.Lstat(link); fi.Mode()&os.ModeSymlink == 0 {
+		t.Error("the symlink was replaced by a regular file")
+	}
+	if got := readRaw(t, target); got != "package new\n" {
+		t.Errorf("target content %q", got)
+	}
+	if tmp := leftovers(t, filepath.Dir(target)); len(tmp) != 0 {
+		t.Errorf("temporary files left: %v", tmp)
+	}
+}
+
+func TestWriteFileAtomicReadOnlyDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("directory permissions do not stop writes here")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "a.txt")
+	writeRaw(t, path, "old\n", 0o644)
+	os.Chmod(dir, 0o555)
+	defer os.Chmod(dir, 0o755)
+
+	if _, err := WriteFileAtomic(path, "new\n", LF); err == nil {
+		t.Fatal("writing into a read-only directory succeeded")
+	} else if !strings.Contains(err.Error(), path) {
+		t.Errorf("error %q does not name the file", err)
+	}
+	if got := readRaw(t, path); got != "old\n" {
+		t.Errorf("file changed to %q", got)
+	}
+	if tmp := leftovers(t, dir); len(tmp) != 0 {
+		t.Errorf("temporary files left: %v", tmp)
+	}
+}
+
+func TestWriteFileAtomicMissingFile(t *testing.T) {
+	if _, err := WriteFileAtomic(filepath.Join(t.TempDir(), "none.txt"), "x", LF); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("err = %v, want not-exist", err)
+	}
+}
+
+func TestStampUnchanged(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "a.txt")
+	writeRaw(t, path, "one\n", 0o644)
+	st, err := StampOf(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(want bool, what string) {
+		t.Helper()
+		got, err := st.Unchanged(path)
+		if err != nil || got != want {
+			t.Errorf("%s: Unchanged = %v, %v; want %v", what, got, err, want)
+		}
+	}
+	check(true, "untouched")
+
+	later := st.ModTime.Add(2 * time.Second)
+	os.Chtimes(path, later, later)
+	check(true, "touched, same content")
+
+	writeRaw(t, path, "two\n", 0o644) // same size
+	os.Chtimes(path, later.Add(time.Second), later.Add(time.Second))
+	check(false, "same size, new content")
+
+	writeRaw(t, path, "longer\n", 0o644)
+	check(false, "new size")
+
+	os.Remove(path)
+	check(false, "deleted")
+}

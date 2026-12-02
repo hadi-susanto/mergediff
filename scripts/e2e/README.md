@@ -59,9 +59,26 @@ XWayland is unverified. The app itself is not X11-specific.
   wrong theme at startup (the other theme's exact toolbar colour, so the GTK
   theme's background before the first paint does not count), a broken
   config (exit 2)
-- `scratch.sh` — `mergediff` without arguments: typing into both panes,
-  Refresh by F5, Ctrl+Enter and the button, the out-of-date state after an
-  edit, Esc not closing, Close exiting 0
+- `search.sh` — find / replace and go to line with the Linux keys: no
+  replace field in a read-only pane, Ctrl+H / Ctrl+R, replace all reaching
+  the saved file, F3 / Shift+F3, Ctrl+G scrolling all panes, Esc closing a
+  panel before it would cancel or close the window
+- `language.sh` — language detection from a shebang and the status bar's
+  language menu in diff, scratch and merge windows (Esc closes the menu
+  only)
+- `diffedit.sh` — editing and saving in a diff of files: a Save per pane
+  and Ctrl+S, each file's own line endings, undo back to the saved text,
+  Save / Discard / Cancel on close, a file changed on disk, and saving a
+  file opened from `git difftool -d` into the working tree (its row
+  follows; closing the list first asks while it has unsaved edits)
+- `load.sh` — Load per pane through the GTK file dialog: a file pane
+  switches to the file (title, compare, Save in its line endings, no undo
+  back), a binary file is refused, unsaved edits are asked about first,
+  scratch takes the text in one undo step and the language follows
+- `scratch.sh` — `mergediff` without arguments: typing into both panes
+  compares them, Refresh by F5, Ctrl+Enter and the button, Save refused (a
+  dialog on a click, the status bar for Ctrl+S), Esc not closing, Close
+  exiting 0
 - `dirdiff.sh` — the directory diff on `testdata/dev/dirdiff`: double-click
   and End + Enter open files in their own windows, a file that cannot be
   opened says why, Esc closes the list and its windows (exit 0); then

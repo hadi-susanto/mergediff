@@ -11,9 +11,6 @@ import (
 	"github.com/hadi-susanto/mergediff/internal/textio"
 )
 
-// Resolve lists a Git working tree's merge conflicts (mergediff resolve).
-const Resolve Mode = "resolve"
-
 var (
 	// ErrNoConflicts is returned by StartResolve when nothing is unmerged.
 	ErrNoConflicts = errors.New("no conflicts to resolve")
@@ -306,7 +303,7 @@ func (s *ResolveSession) Changes(path string) (*DiffSession, error) {
 	}
 	abs := rs.repo.Abs(path)
 	eol := textio.DetectEOL(kept, base)
-	text := diffTexts(base.Text, kept.Text, Language(path), eol)
+	text := diffTexts(base.Text, kept.Text, detect(path, kept.Text, base.Text), eol)
 	text.LeftLabel, text.RightLabel = "Base", name
 	return &DiffSession{
 		view: View{Mode: Diff, Paths: []string{abs, abs}, Title: path + " · changes", Text: text},

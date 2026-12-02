@@ -8,7 +8,9 @@ import type {
   Stat,
   StatsBatch,
 } from "../bindings/github.com/hadi-susanto/mergediff/internal/dirdiff/models";
-import { showError } from "./dialogs.ts";
+import type { EntryUpdate } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import { confirmDialog, showError } from "./dialogs.ts";
+import { unsavedEntriesText } from "./diffedit.ts";
 import {
   chipCounts,
   filterRows,
@@ -30,6 +32,14 @@ export interface DirBackend {
   stats(): Promise<StatsBatch>;
   open(path: string): Promise<void>;
   quit(code: number): void;
+  /** Entries saved from their diff windows since the last call, compared again. */
+  recheck(): Promise<EntryUpdate[]>;
+  /** Calls handler when a diff window opened from the list saved its file. */
+  onEntrySaved(handler: () => void): void;
+  /** Files open in diff windows from the list with unsaved edits. */
+  unsavedEntries(): Promise<string[]>;
+  /** Routes the window's close button to handler. */
+  guardClose(handler: () => void): void;
 }
 
 export interface DirViewOptions {
@@ -298,6 +308,25 @@ export function renderDirView(o: DirViewOptions): void {
     const i = list.find(dir, (row) => blockedReason(row.entry, row.stat) === null);
     if (i >= 0 && list.select(i)) list.openCurrent();
   };
+  // Closing the list closes the diff windows opened from it: ask first
+  // when one has unsaved edits (Esc, and the window's close button).
+  let closing = false;
+  const close = async () => {
+    if (closing || document.querySelector("dialog[open]")) return;
+    closing = true;
+    try {
+      const unsaved = await o.backend.unsavedEntries().catch(() => [] as string[]);
+      if (unsaved.length > 0 && !(await confirmDialog(unsavedEntriesText(unsaved), "Close", "Keep open"))) {
+        list.focus();
+        return;
+      }
+      o.backend.quit(EXIT_OK);
+    } finally {
+      closing = false;
+    }
+  };
+  o.backend.guardClose(() => void close());
+
   installShortcuts({
     next: () => step(1),
     prev: () => step(-1),
@@ -313,7 +342,7 @@ export function renderDirView(o: DirViewOptions): void {
         show();
         list.focus();
       } else {
-        o.backend.quit(EXIT_OK);
+        void close();
       }
     },
   });
@@ -322,7 +351,36 @@ export function renderDirView(o: DirViewOptions): void {
     rows = loaded;
     show();
     list.focus();
+    // A file saved from its diff window: its row (status, line counts),
+    // the filter counts and the status bar follow.
+    o.backend.onEntrySaved(() => {
+      o.backend
+        .recheck()
+        .then((updates) => {
+          if (!rows || !applyUpdates(rows, updates)) return;
+          show();
+          statusRight.textContent = `${countsText(rows.map((r) => r.entry))} · mergediff ${o.version}`;
+        })
+        .catch((err) => console.error("refreshing saved files failed", err));
+    });
   });
+}
+
+/**
+ * Puts entries compared again into their rows; returns whether any row
+ * changed. A file that is no longer counted loses its line counts.
+ */
+export function applyUpdates(rows: DirRow[], updates: readonly EntryUpdate[]): boolean {
+  const byPath = new Map(rows.map((r) => [r.path, r]));
+  let changed = false;
+  for (const u of updates) {
+    const row = byPath.get(u.entry.path);
+    if (!row) continue;
+    row.entry = u.entry;
+    row.stat = u.entry.status === "unchanged" ? undefined : u.stat;
+    changed = true;
+  }
+  return changed;
 }
 
 /** Waits for the comparison, showing progress if it takes a while, then hands over the rows and loads the line counts. */

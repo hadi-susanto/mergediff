@@ -12,7 +12,7 @@ window with `mergediff resolve` (see [Git integration](GIT.md)).
   conflict inserts both (local first)
 - Line and word-level highlighting, connectors between matching changes,
   chunk-aligned scrolling
-- Syntax highlighting by file extension; light and dark themes that follow the
+- Syntax highlighting by file name or shebang; light and dark themes that follow the
   system or a setting
 - A directory diff: every changed file of two directories (or of
   `git difftool -d`) in one list, each opening in its own diff window
@@ -20,7 +20,11 @@ window with `mergediff resolve` (see [Git integration](GIT.md)).
   with conflicts (`mergediff resolve`): every conflicted file with what each
   branch did to it, *Accept Yours* / *Accept Theirs* for several files at once,
   or *Merge…* one in the 3-way view
+- Editable 2-way diffs: each pane has its own *Load* and *Save*, and the
+  texts are compared again as you type
 - A scratch mode for comparing pasted text (`mergediff` without arguments)
+- Find / replace and go to line in every text pane, and a language picker
+  in the status bar (detected from the file name or a shebang)
 - Keeps the file's line endings (LF / CRLF) and trailing newline
 - Handles files of 10,000+ lines without lag
 
@@ -85,7 +89,7 @@ On macOS, `make build UNIVERSAL=1` builds one binary for arm64 and amd64, and
 
 ```
 mergediff BASE LOCAL REMOTE -o MERGED [--auto-apply]    3-way merge
-mergediff LEFT RIGHT                                    2-way diff (read-only)
+mergediff LEFT RIGHT                                    2-way diff (editable)
 mergediff LEFTDIR RIGHTDIR                              directory diff (git difftool -d)
 mergediff resolve [--auto-apply] [--] [PATH...]         conflicts of a stopped merge, in this repository
 mergediff                                               scratch diff of pasted text
@@ -117,7 +121,18 @@ are not affected.
   them at startup. Conflicts always start as the base text, and you can edit
   the Result freely. `↑` / `↓` move between changes, *↑ Conflict* / *↓ Conflict* between conflicts. *Save* writes
   MERGED.
-- **Diff:** two read-only panes with the differences highlighted.
+- **Diff:** two editable panes with the differences highlighted, compared
+  again 300 ms after you stop typing (very large diffs fall back to `F5`).
+  The files on the command line are just the ones the window starts with:
+  - **Save** (in each pane's header, or `Ctrl+S` for the focused pane) writes
+    that file in its own line endings, through a temporary file renamed over
+    it (symlinks are followed). A `●` before the file name marks unsaved
+    edits; undoing back to the saved text clears it. If the file changed on
+    disk since it was opened, Save asks before overwriting it.
+  - **Load** opens another file into the pane (asking first about unsaved
+    edits). The pane then shows, compares and saves that file; its undo
+    history starts fresh.
+  - Closing with unsaved edits asks *Save*, *Discard* or *Cancel* per file.
 - **Directory diff:** when both arguments are directories, one window lists
   the files that differ, sorted by path, with their status (**M**odified,
   **A**dded, **D**eleted, or **!** when a file cannot be read) and the lines
@@ -126,8 +141,10 @@ are not affected.
   empty. Filter by path, pick a status with the chips, *Show unchanged*
   files, or *Group by directory*. Binary files, invalid UTF-8 and files over
   5 MB are listed but cannot be opened. Large directories show a
-  "Comparing…" count while they are read. Closing the list closes the files
-  opened from it. A directory and a file together are a usage error.
+  "Comparing…" count while they are read. Files opened from the list can be
+  edited and saved like any diff; saving updates the file's row. Closing the
+  list closes the files opened from it, asking first if one has unsaved
+  edits. A directory and a file together are a usage error.
 - **Resolve:** run inside a Git working tree stopped by conflicts (a merge,
   rebase, cherry-pick, revert or `git stash pop`). The window names the
   operation ("Merging origin/main into feature/checkout") and lists every
@@ -156,9 +173,10 @@ are not affected.
   --theirs`, `add` and `rm` on the conflicted files. It needs `git` 2.11 or
   later on the `PATH`.
 - **Scratch:** started without arguments, mergediff opens two empty, editable
-  panes. Paste or type text into both and press *⟳ Refresh* (`F5` or
-  `Ctrl+Enter`) to compare them. After an edit the highlights are cleared
-  until the next refresh.
+  panes. Paste or type text into both, or *Load* a file into either; they
+  are compared as you type (*⟳ Refresh*, `F5` or `Ctrl+Enter` compares at
+  once). Pick the syntax highlighting in the status bar. Scratch text cannot
+  be saved yet: *Save* says so.
 
 Files must be UTF-8 text; binary files and invalid UTF-8 are rejected (in
 `mergediff resolve` they can still be accepted whole). A missing BASE (Git's
@@ -178,12 +196,26 @@ Keyboard shortcuts (Cmd instead of Ctrl on macOS):
 
 | Keys                | Action                                                                            |
 |---------------------|-----------------------------------------------------------------------------------|
-| `Ctrl+S`            | save                                                                              |
+| `Ctrl+S`            | save (in a diff: the focused pane)                                                |
 | `F7` / `Shift+F7`   | next / previous change                                                            |
 | `Ctrl+Shift+A`      | apply all non-conflicting changes                                                 |
 | `Ctrl+Z`            | undo (an "apply all" is one step)                                                 |
-| `Esc`               | cancel (asks first if the result was edited); closes a diff, not a scratch window |
-| `F5` / `Ctrl+Enter` | refresh the comparison (scratch mode)                                             |
+| `Esc`               | cancel (asks first about unsaved edits); closes a diff, not a scratch window      |
+| `F5` / `Ctrl+Enter` | compare again (diff and scratch)                                                  |
+
+Search, in the focused pane (or the last one clicked); each follows its
+platform's convention:
+
+| Action                  | Windows / Linux                 | macOS                         |
+|-------------------------|---------------------------------|-------------------------------|
+| find                    | `Ctrl+F`                        | `Cmd+F`                       |
+| replace                 | `Ctrl+H` or `Ctrl+R`            | `Cmd+Option+F` or `Cmd+R`     |
+| next / previous match   | `F3` / `Shift+F3` (or `Enter`)  | `Cmd+G` / `Cmd+Shift+G`       |
+| go to line              | `Ctrl+G`                        | `Cmd+L`                       |
+| close the search bar    | `Esc`                           | `Esc`                         |
+
+Replace works in editable panes (the merge Result, diff and scratch panes);
+the merge's Local and Remote panes can only be searched.
 
 In the directory diff:
 

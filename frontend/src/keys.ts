@@ -1,3 +1,7 @@
+// Window-wide keyboard shortcuts. keyAction maps a key event to an action
+// without touching the DOM (tested in keys.test.ts); installShortcuts runs
+// the action. Search keys follow each OS's convention (see Platform).
+
 /** Actions bound to the window-wide keyboard shortcuts. */
 export interface Shortcuts {
   save?(): void; // Ctrl/Cmd+S
@@ -6,32 +10,115 @@ export interface Shortcuts {
   applyAll?(): void; // Ctrl/Cmd+Shift+A
   cancel?(): void; // Esc
   refresh?(): void; // F5, Ctrl/Cmd+Enter
-  find?(): void; // Ctrl/Cmd+F
+  find?(): void; // Ctrl+F / Cmd+F
+  replace?(): void; // Ctrl+H, Ctrl+R / Cmd+R, Cmd+Option+F
+  findNext?(): void; // F3 / Cmd+G
+  findPrevious?(): void; // Shift+F3 / Cmd+Shift+G
+  goToLine?(): void; // Ctrl+G / Cmd+L
   acceptYours?(): void; // Ctrl/Cmd+Shift+Y
   acceptTheirs?(): void; // Ctrl/Cmd+Shift+T
 }
 
+export type Action = keyof Shortcuts;
+
+/** "mac" uses Cmd-based search keys; "other" is Windows and Linux. */
+export type Platform = "mac" | "other";
+
+/** The parts of a KeyboardEvent the shortcuts look at. */
+export interface KeyLike {
+  key: string;
+  code?: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}
+
+/** Detects the platform from navigator-like values. */
+export function detectPlatform(nav: { platform?: string; userAgent?: string }): Platform {
+  return /Mac|iPhone|iPad/i.test(nav.platform || nav.userAgent || "") ? "mac" : "other";
+}
+
+/**
+ * The letter or key name of e: lower-case for single characters. With
+ * Option held, macOS turns letters into symbols (Option+F is "ƒ"), so the
+ * physical key decides then.
+ */
+function keyName(e: KeyLike): string {
+  if (e.altKey && e.code?.startsWith("Key")) return e.code.slice(3).toLowerCase();
+  return e.key.length === 1 ? e.key.toLowerCase() : e.key;
+}
+
+/** The action for a key event on platform, or undefined. */
+export function keyAction(e: KeyLike, platform: Platform): Action | undefined {
+  const key = keyName(e);
+  const mod = e.ctrlKey || e.metaKey; // the shortcuts that predate per-OS keys
+  const { shiftKey: shift, altKey: alt } = e;
+  // Exactly the platform's command modifier, nothing else.
+  const cmd = platform === "mac" ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+
+  if (mod && !shift && !alt && key === "s") return "save";
+  if (mod && shift && !alt && key === "a") return "applyAll";
+  if (mod && shift && !alt && key === "y") return "acceptYours";
+  if (mod && shift && !alt && key === "t") return "acceptTheirs";
+  if (!mod && !alt && key === "F7") return shift ? "prev" : "next";
+  if (!mod && !shift && !alt && key === "Escape") return "cancel";
+  if (!shift && !alt && ((!mod && key === "F5") || (mod && key === "Enter"))) return "refresh";
+
+  if (cmd && !shift && !alt && key === "f") return "find";
+  if (platform === "mac") {
+    if (cmd && !shift && !alt && key === "r") return "replace";
+    if (cmd && !shift && alt && key === "f") return "replace";
+    if (cmd && !alt && key === "g") return shift ? "findPrevious" : "findNext";
+    if (cmd && !shift && !alt && key === "l") return "goToLine";
+  } else {
+    if (cmd && !shift && !alt && (key === "h" || key === "r")) return "replace";
+    if (!mod && !alt && key === "F3") return shift ? "findPrevious" : "findNext";
+    if (cmd && !shift && !alt && key === "g") return "goToLine";
+  }
+  return undefined;
+}
+
+/** The keys shown in tooltips for an action on platform. */
+export function keyLabel(action: "find" | "replace" | "findNext" | "goToLine", platform: Platform): string {
+  const mac = platform === "mac";
+  switch (action) {
+    case "find":
+      return mac ? "Cmd+F" : "Ctrl+F";
+    case "replace":
+      return mac ? "Cmd+R" : "Ctrl+H";
+    case "findNext":
+      return mac ? "Cmd+G" : "F3";
+    case "goToLine":
+      return mac ? "Cmd+L" : "Ctrl+G";
+  }
+}
+
+/**
+ * Open popups that close on Esc themselves: a search panel (`.cm-search`),
+ * a go-to-line dialog (`.cm-dialog`) or the status bar's language menu.
+ */
+export const OPEN_POPUP = ".cm-panel.cm-search, .cm-panel.cm-dialog, .lang-menu:not([hidden])";
+
+/** The running platform, detected once. */
+export const platform: Platform = typeof navigator === "undefined" ? "other" : detectPlatform(navigator);
+
 /**
  * Installs the shortcuts on the window, in the capture phase so they work
  * whichever pane has focus and win over editor and webview defaults (e.g.
- * F7 caret browsing). While a dialog is open its own keys apply instead.
+ * F7 caret browsing, Ctrl+R reload). While a dialog is open its own keys
+ * apply instead. Esc leaves an open search panel, go-to-line dialog or
+ * language menu to close itself.
  */
-export function installShortcuts(s: Shortcuts): void {
+export function installShortcuts(s: Shortcuts, p: Platform = platform): void {
   window.addEventListener(
     "keydown",
     (e) => {
       if (document.querySelector("dialog[open]")) return;
-      const mod = e.ctrlKey || e.metaKey;
-      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-      let action: (() => void) | undefined;
-      if (mod && !e.shiftKey && !e.altKey && key === "s") action = s.save;
-      else if (mod && e.shiftKey && !e.altKey && key === "a") action = s.applyAll;
-      else if (mod && !e.shiftKey && !e.altKey && key === "f") action = s.find;
-      else if (mod && e.shiftKey && !e.altKey && key === "y") action = s.acceptYours;
-      else if (mod && e.shiftKey && !e.altKey && key === "t") action = s.acceptTheirs;
-      else if (!mod && !e.altKey && key === "F7") action = e.shiftKey ? s.prev : s.next;
-      else if (!mod && !e.shiftKey && !e.altKey && key === "Escape") action = s.cancel;
-      else if (!e.shiftKey && !e.altKey && ((!mod && key === "F5") || (mod && key === "Enter"))) action = s.refresh;
+      const name = keyAction(e, p);
+      if (!name) return;
+      if (name === "cancel" && document.querySelector(OPEN_POPUP)) return;
+      const action = s[name];
       if (!action) return;
       e.preventDefault();
       e.stopPropagation();

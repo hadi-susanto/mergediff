@@ -11,7 +11,7 @@ import (
 // config.Registry.
 var Usage = `Usage:
   mergediff BASE LOCAL REMOTE -o MERGED [--auto-apply]    3-way merge
-  mergediff LEFT RIGHT                                    2-way diff (read-only)
+  mergediff LEFT RIGHT                                    2-way diff (editable)
   mergediff LEFTDIR RIGHTDIR                              compare two directories (git difftool -d)
   mergediff                                               scratch diff: paste text into both panes
   mergediff resolve [--auto-apply] [--] [PATH...]         list Git's merge conflicts and resolve them

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 
 	"github.com/hadi-susanto/mergediff/internal/diff"
 	"github.com/hadi-susanto/mergediff/internal/dirdiff"
@@ -142,8 +143,18 @@ func (w *Windows) UnsavedMerges(ctx context.Context) ([]string, error) {
 	return w.openMerges(name, true), nil
 }
 
-// SetDirty records whether the calling merge window's result has unsaved
-// edits.
+// UnsavedEntries returns the files the calling directory window has open
+// in diff windows with unsaved edits, so it can ask before closing them.
+func (w *Windows) UnsavedEntries(ctx context.Context) ([]string, error) {
+	name, _, err := w.callerName(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return w.openChildren(name, entryKeyPrefix, true), nil
+}
+
+// SetDirty records whether the calling merge window's result, or a diff
+// window's panes, have unsaved edits.
 func (w *Windows) SetDirty(ctx context.Context, dirty bool) error {
 	win, err := w.caller(ctx)
 	if err != nil {
@@ -205,6 +216,94 @@ func (w *Windows) Save(ctx context.Context, result string) error {
 		return err
 	}
 	return m.Save(result)
+}
+
+// sideSaver is a session whose panes Save writes per side: a diff (its
+// files) or the scratch window (refused for now).
+type sideSaver interface {
+	session.Session
+	SaveSide(side, text string, force bool) error
+}
+
+// sideOpener is a session whose panes Load fills per side: a diff (the
+// pane switches to the file) or the scratch window (text only).
+type sideOpener interface {
+	session.Session
+	OpenSide(side, path string) (session.PaneFile, error)
+	SidePath(side string) string
+}
+
+// OpenFile shows the system file dialog over the calling window, starting
+// in the directory of the file behind side ("left" or "right"), and loads
+// the chosen file into that side (OpenSide). Cancelling returns an empty
+// PaneFile (Path ""). Too large, binary and non-UTF-8 files are refused
+// with their errors, and the side is unchanged.
+func (w *Windows) OpenFile(ctx context.Context, side string) (session.PaneFile, error) {
+	name, win, err := w.callerName(ctx)
+	if err != nil {
+		return session.PaneFile{}, err
+	}
+	return w.openFile(name, win, side)
+}
+
+// openFile is OpenFile for window name.
+func (w *Windows) openFile(name string, win *window, side string) (session.PaneFile, error) {
+	s, err := as[sideOpener](win, "OpenFile")
+	if err != nil {
+		return session.PaneFile{}, err
+	}
+	if side != session.SideLeft && side != session.SideRight {
+		return session.PaneFile{}, fmt.Errorf("unknown side %q", side)
+	}
+	dir := ""
+	if p := s.SidePath(side); p != "" {
+		dir = filepath.Dir(p)
+	}
+	path, err := w.pickFile(name, "Open "+side+" file", dir)
+	if err != nil {
+		return session.PaneFile{}, fmt.Errorf("file dialog: %w", err)
+	}
+	if path == "" {
+		return session.PaneFile{}, nil
+	}
+	return s.OpenSide(side, path)
+}
+
+// SaveSide writes the calling diff window's pane side ("left" or "right").
+// A refusal (session.ErrNotSaveable) and a file changed on disk
+// (session.ErrChangedOnDisk) reach the frontend with an error code
+// (marshalError), so it can tell them apart without reading the message.
+//
+// A window opened from a directory comparison tells its list, which
+// compares that entry again (DirRecheck).
+func (w *Windows) SaveSide(ctx context.Context, side, text string, force bool) error {
+	name, win, err := w.callerName(ctx)
+	if err != nil {
+		return err
+	}
+	s, err := as[sideSaver](win, "SaveSide")
+	if err != nil {
+		return err
+	}
+	if err := s.SaveSide(side, text, force); err != nil {
+		return err
+	}
+	w.entrySaved(name)
+	return nil
+}
+
+// DirRecheck compares again the calling directory window's entries saved
+// from their diff windows since the last call, and returns them.
+func (w *Windows) DirRecheck(ctx context.Context) ([]session.EntryUpdate, error) {
+	win, err := w.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	dir, err := as[*session.DirDiffSession](win, "DirRecheck")
+	if err != nil {
+		return nil, err
+	}
+	return dir.Rechecks()
 }
 
 // Quit closes the calling window. For the main window the process then

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"runtime"
 	"sync"
@@ -123,4 +124,32 @@ func readErr(err error) error {
 		return nil
 	}
 	return err
+}
+
+// Recheck compares one entry again from the files on disk, e.g. after a
+// file was saved from its diff window: fresh sizes and status, then the
+// same content check as Compare. A side that no longer exists becomes
+// missing (Added / Deleted). Symlinks to directories are not rechecked.
+func Recheck(e Entry) Entry {
+	if e.Note == NoteSymlinkDir {
+		return e
+	}
+	side := func(path string) *node {
+		if path == "" {
+			return nil
+		}
+		info, err := os.Stat(path) // follows symlinks, as walk does
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			return nil
+		case err != nil:
+			return &node{path: path, err: err}
+		}
+		return &node{path: path, size: info.Size()}
+	}
+	next := pair(e.Path, side(e.Left), side(e.Right))
+	if next.Status != Error && next.Status != Unchanged && next.Note == "" {
+		check(&next, &buffers{a: make([]byte, chunkSize), b: make([]byte, chunkSize)})
+	}
+	return next
 }

@@ -83,14 +83,14 @@ export function diffLineMarks(doc: Text, chunks: readonly MergeChunk[], side: Di
 export const setDiffMarks = StateEffect.define<DecorationSet>();
 
 /**
- * Line highlights of a diff pane. An edit (scratch mode) clears them: the
- * chunks no longer describe the text until the next comparison.
+ * Line highlights of a diff pane. An edit maps them, so they stay on their
+ * lines until the next comparison (about 300 ms later) replaces them.
  */
 export const diffMarks = StateField.define<DecorationSet>({
   create: () => Decoration.none,
   update(value, tr) {
     for (const e of tr.effects) if (e.is(setDiffMarks)) return e.value;
-    return tr.docChanged ? Decoration.none : value;
+    return value.map(tr.changes);
   },
   provide: (field) => EditorView.decorations.from(field),
 });
@@ -152,7 +152,7 @@ export const resultHighlight = EditorView.decorations.compute(["doc", chunkField
 /** Replaces a pane's character marks (they arrive asynchronously). */
 export const setCharMarks = StateEffect.define<DecorationSet>();
 
-/** Character-level highlights of one pane; read-only panes never remap them. */
+/** Character-level highlights of one pane; edits map them until replaced. */
 export const charMarks = StateField.define<DecorationSet>({
   create: () => Decoration.none,
   update(value, tr) {
@@ -161,11 +161,6 @@ export const charMarks = StateField.define<DecorationSet>({
   },
   provide: (field) => EditorView.decorations.from(field),
 });
-
-/** Clears a pane's character marks on every edit (scratch mode). */
-export const clearCharMarksOnEdit = EditorState.transactionExtender.of((tr) =>
-  tr.docChanged ? { effects: setCharMarks.of(Decoration.none) } : null,
-);
 
 /** A changed text inside a document: where it starts and its spans. */
 export interface CharMarkInput {

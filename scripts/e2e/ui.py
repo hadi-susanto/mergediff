@@ -28,16 +28,24 @@ import pyatspi
 KEYSYMS = {
     "ctrl": 0xFFE3,
     "shift": 0xFFE1,
+    "alt": 0xFFE9,
     "z": 0x7A,
+    "f": 0x66,
+    "g": 0x67,
+    "h": 0x68,
+    "r": 0x72,
     "s": 0x73,
     "a": 0x61,
     "t": 0x74,
     "y": 0x79,
     "Escape": 0xFF1B,
+    "F3": 0xFFC0,
     "F5": 0xFFC2,
     "F7": 0xFFC4,
     "Return": 0xFF0D,
     "End": 0xFF57,
+    "Home": 0xFF50,
+    **{str(n): 0x30 + n for n in range(10)},
 }
 
 
@@ -51,7 +59,7 @@ def find_app():
 
 # Clickable controls: buttons, and the directory view's filter chips (radio
 # buttons) and checkboxes.
-CONTROL_ROLES = ("push button", "button", "radio button", "toggle button", "check box")
+CONTROL_ROLES = ("push button", "button", "radio button", "toggle button", "check box", "combo box")
 
 
 def buttons(app):
@@ -105,11 +113,15 @@ def active_title(d):
     return w.get_wm_name() or ""
 
 
+# The file dialogs of a diff pane's Load button (internal/gui/api.go).
+FILE_DIALOGS = ("Open left file", "Open right file")
+
+
 def require_focus(d):
     """Refuses to send input unless a mergediff window is active, so keys
     and clicks can never land in another application (e.g. a terminal)."""
     title = active_title(d)
-    if not title.startswith("mergediff —"):
+    if not title.startswith("mergediff —") and title not in FILE_DIALOGS:
         sys.exit(f"refusing to send input: the active window is {title!r}, not mergediff")
 
 

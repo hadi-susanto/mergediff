@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { EditorState, Text } from "@codemirror/state";
 import { Decoration } from "@codemirror/view";
-import { charMarks, clearCharMarksOnEdit, diffLineMarks, diffMarks, diffSummary, setCharMarks, setDiffMarks } from "./highlight.ts";
+import { charMarks, diffLineMarks, diffMarks, diffSummary, setCharMarks, setDiffMarks } from "./highlight.ts";
 import type { MergeChunk } from "./model.ts";
 
 const r = (start: number, end: number) => ({ start, end });
@@ -32,25 +32,26 @@ describe("scratch highlights", () => {
   const doc = "a\nb\nc\n";
   const chunks = [chunk("unchanged", [0, 1], [0, 1]), chunk("remote", [1, 2], [1, 2]), chunk("unchanged", [2, 3], [2, 3])];
 
-  it("line marks are set by an effect and cleared by an edit", () => {
+  it("line marks are set by an effect and mapped through an edit", () => {
     let state = EditorState.create({ doc, extensions: [diffMarks] });
     const marks = diffLineMarks(Text.of(doc.split("\n")), chunks, "right");
     state = state.update({ effects: setDiffMarks.of(marks) }).state;
     assert.equal(state.field(diffMarks).size, 1);
     state = state.update({ selection: { anchor: 1 } }).state;
     assert.equal(state.field(diffMarks).size, 1, "selection changes keep them");
-    state = state.update({ changes: { from: 0, insert: "x" } }).state;
-    assert.equal(state.field(diffMarks).size, 0);
+    const before = state.field(diffMarks).iter().from;
+    state = state.update({ changes: { from: 0, insert: "x\n" } }).state;
+    assert.equal(state.field(diffMarks).size, 1, "kept");
+    assert.equal(state.field(diffMarks).iter().from, before + 2, "moved with its line");
   });
 
-  it("character marks are cleared by an edit when clearCharMarksOnEdit is on", () => {
+  it("character marks are mapped through an edit", () => {
     const mark = Decoration.mark({ class: "x" }).range(2, 3);
-    const make = (clear: boolean) =>
-      EditorState.create({ doc, extensions: clear ? [charMarks, clearCharMarksOnEdit] : [charMarks] }).update({
-        effects: setCharMarks.of(Decoration.set([mark])),
-      }).state;
-    const edit = (s: EditorState) => s.update({ changes: { from: 0, insert: "x" } }).state;
-    assert.equal(edit(make(true)).field(charMarks).size, 0);
-    assert.equal(edit(make(false)).field(charMarks).size, 1, "without it (merge result) marks are remapped");
+    let state = EditorState.create({ doc, extensions: [charMarks] }).update({
+      effects: setCharMarks.of(Decoration.set([mark])),
+    }).state;
+    state = state.update({ changes: { from: 0, insert: "x" } }).state;
+    assert.equal(state.field(charMarks).size, 1);
+    assert.equal(state.field(charMarks).iter().from, 3);
   });
 });

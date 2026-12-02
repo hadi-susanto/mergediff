@@ -32,7 +32,11 @@ const loaders: Record<string, () => Promise<Extension>> = {
   swift: async () => legacy((await import("@codemirror/legacy-modes/mode/swift")).swift),
   toml: async () => legacy((await import("@codemirror/legacy-modes/mode/toml")).toml),
   dockerfile: async () => legacy((await import("@codemirror/legacy-modes/mode/dockerfile")).dockerFile),
+  groovy: async () => legacy((await import("@codemirror/legacy-modes/mode/groovy")).groovy),
 };
+
+/** The ids loadLanguage can load. */
+export const languageIds: readonly string[] = Object.keys(loaders);
 
 /** Loads the language extension for id, or null for plain text. */
 export async function loadLanguage(id: string): Promise<Extension | null> {
