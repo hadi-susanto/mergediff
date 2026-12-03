@@ -27,3 +27,11 @@ export function targets(tracked: readonly Tracked[], kind: "change" | "conflict"
   });
   return out;
 }
+
+/**
+ * Index (into tracked) of the chunk a merge window opens on: the first
+ * unresolved conflict, else the first change, or -1 when there is none.
+ */
+export function landing(tracked: readonly Tracked[]): number {
+  return targets(tracked, "conflict")[0] ?? targets(tracked, "change")[0] ?? -1;
+}
