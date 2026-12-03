@@ -40,7 +40,8 @@ check "nothing written" test ! -e "$WORK/out.txt"
 
 section "merge window: undo keeps earlier typing"
 start_app testdata/dev/base.go testdata/dev/local.go testdata/dev/remote.go -o "$WORK/typed.go"
-ui wait sleep 1 type "XY" click "✦ Apply non-conflicting changes"
+# The window opens on the first conflict: go to the top to type there.
+ui wait sleep 1 key ctrl+Home type "XY" click "✦ Apply non-conflicting changes"
 focus "mergediff — typed.go"
 ui key ctrl+z click Save click "Save anyway"
 finish_app
