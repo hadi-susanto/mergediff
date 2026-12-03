@@ -204,11 +204,23 @@ func (w *Windows) switchFile(name string, win *window, path string) error {
 	win.switchTo(sess)
 	w.setTitle(name, windowTitle(sess.View()))
 	w.emit(childSwitchedEvent(parent), path)
+	if prefix == mergeKeyPrefix {
+		// The lock moved from the old file's row to the new one.
+		w.emit(conflictsChangedEvent(parent))
+	}
 	return nil
 }
 
-// navSession builds the session list window list would open for path.
+// navSession builds the session list window list would open for path:
+// a directory comparison's entry, or a conflict's merge.
 func (w *Windows) navSession(list *window, prefix, path string) (session.Session, error) {
+	if prefix == mergeKeyPrefix {
+		res, err := as[*session.ResolveSession](list, "SwitchFile")
+		if err != nil {
+			return nil, err
+		}
+		return res.Merge(path)
+	}
 	dir, err := as[*session.DirDiffSession](list, "SwitchFile")
 	if err != nil {
 		return nil, err

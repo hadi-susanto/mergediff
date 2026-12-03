@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/testrepo"
 )
 
 func TestAdjacent(t *testing.T) {
@@ -189,5 +190,50 @@ func TestSwitchRefused(t *testing.T) {
 	created[mainWindowName].Close()
 	if err := w.switchFile("child-1", child, "b"); err == nil {
 		t.Error("switching after the list closed succeeded")
+	}
+}
+
+func TestSwitchMerge(t *testing.T) {
+	dir := testrepo.Conflicted(t)
+	s, err := session.StartResolve(dir, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, _, _ := fakeWindows()
+	var events []string
+	w.emit = func(e string, _ ...any) { events = append(events, e) }
+	list := newWindowState(s)
+	w.openMain(list)
+	order := []NavRow{{"a.txt", true}, {"resolved.txt", false}, {"sub/b.txt", true}}
+	if err := w.setNavOrder(mainWindowName, list, order); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.openMerge(mainWindowName, list, "a.txt"); err != nil {
+		t.Fatal(err)
+	}
+	child, _ := w.byName("child-1")
+	if got := w.adjacentFile("child-1", 1); got.Path != "sub/b.txt" {
+		t.Errorf("next of a.txt = %+v, want sub/b.txt (a resolved row is skipped)", got)
+	}
+	if err := w.switchFile("child-1", child, "resolved.txt"); !errors.Is(err, errNotAdjacent) {
+		t.Errorf("switching to a resolved row = %v, want errNotAdjacent", err)
+	}
+	events = nil
+	if err := w.switchFile("child-1", child, "sub/b.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := child.session().(*session.MergeSession); !ok || child.session().View().Title != "sub/b.txt" {
+		t.Errorf("after the switch: %+v", child.session().View())
+	}
+	if got := w.openMerges(mainWindowName, false); len(got) != 1 || got[0] != "sub/b.txt" {
+		t.Errorf("locked rows = %v, want sub/b.txt only", got)
+	}
+	want := []string{childSwitchedEvent(mainWindowName), conflictsChangedEvent(mainWindowName)}
+	if len(events) != 2 || events[0] != want[0] || events[1] != want[1] {
+		t.Errorf("events = %v, want %v", events, want)
+	}
+	// Show changes windows do not take part.
+	if got := w.adjacentFile(mainWindowName, 1); got.InList {
+		t.Errorf("the list: %+v", got)
 	}
 }
