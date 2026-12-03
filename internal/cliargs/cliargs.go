@@ -5,6 +5,7 @@
 package cliargs
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -60,12 +61,19 @@ func (o Option) Settings() []Setting { return slices.Clone(o.settings) }
 
 // UsageError is a command-line mistake: main reports it with the usage text
 // and exit code 2.
-type UsageError struct{ Msg string }
+type UsageError struct {
+	Msg string
+	Err error // the cause, if any (e.g. config.ErrBadValue)
+}
 
 func (e *UsageError) Error() string { return e.Msg }
 
+func (e *UsageError) Unwrap() error { return e.Err }
+
+// usagef formats a UsageError; a %w argument becomes its cause.
 func usagef(format string, args ...any) error {
-	return &UsageError{Msg: fmt.Sprintf(format, args...)}
+	err := fmt.Errorf(format, args...)
+	return &UsageError{Msg: err.Error(), Err: errors.Unwrap(err)}
 }
 
 // flag is one entry of the flag table.
@@ -120,7 +128,7 @@ func lookup(name string) (flag, bool) {
 		missing:    "%s needs a value (" + strings.Join(s.Values, ", ") + ")",
 		set: func(o *Option, name, value string) error {
 			if err := s.Validate(value); err != nil {
-				return usagef("%s: %v", name, err)
+				return usagef("%s: %w", name, err)
 			}
 			if slices.ContainsFunc(o.settings, func(x Setting) bool { return x.Key == s.Key }) {
 				return usagef("%s given more than once", name)
