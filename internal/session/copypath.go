@@ -14,7 +14,7 @@ import (
 // header). Text is what is copied; when it is empty the choice is disabled
 // and Reason says why.
 type CopyChoice struct {
-	Kind   string `json:"kind"` // one of the Copy… kinds below
+	Kind   string `json:"kind"` // CopyName, CopyCommon, CopyRepo, CopyFull, CopyEntry, CopyLeft or CopyRight
 	Label  string `json:"label"`
 	Text   string `json:"text"`
 	Reason string `json:"reason"`

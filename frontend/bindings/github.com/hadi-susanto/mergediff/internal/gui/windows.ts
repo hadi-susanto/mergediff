@@ -177,6 +177,15 @@ export function Quit(code: number): $CancellablePromise<void> {
 }
 
 /**
+ * RowCopyChoices lists the ways to copy the path of the calling list
+ * window's file at path (a directory comparison's entry or a conflicted
+ * file), disabled ones with a reason.
+ */
+export function RowCopyChoices(path: string): $CancellablePromise<session$0.CopyChoice[] | null> {
+    return $Call.ByID(970687340, path);
+}
+
+/**
  * Save writes the calling window's merge result.
  */
 export function Save(result: string): $CancellablePromise<void> {

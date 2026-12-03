@@ -45,6 +45,24 @@ func TestCopyChoicesServes(t *testing.T) {
 	}
 }
 
+// TestRowCopyChoicesServes: directory and Conflicts windows serve
+// RowCopyChoices; diff, merge and scratch windows get errWrongMode.
+func TestRowCopyChoicesServes(t *testing.T) {
+	for name, sess := range map[string]session.Session{"dirdiff": &session.DirDiffSession{}, "resolve": &session.ResolveSession{}} {
+		if _, err := as[rowCopyChooser](newWindowState(sess), "RowCopyChoices"); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, sess := range map[string]session.Session{
+		"diff": &session.DiffSession{}, "merge": &session.MergeSession{}, "scratch": session.NewScratch(),
+	} {
+		_, err := as[rowCopyChooser](newWindowState(sess), "RowCopyChoices")
+		if !errors.Is(err, errWrongMode) || !strings.HasPrefix(err.Error(), "RowCopyChoices: ") {
+			t.Errorf("%s = %v, want errWrongMode naming the call", name, err)
+		}
+	}
+}
+
 func TestMarshalError(t *testing.T) {
 	code := func(err error) string {
 		data := marshalError(err)

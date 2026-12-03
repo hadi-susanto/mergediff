@@ -314,6 +314,28 @@ func (w *Windows) CopyChoices(ctx context.Context, pane string) ([]session.CopyC
 	return s.CopyChoices(pane)
 }
 
+// rowCopyChooser is a list window whose selected row has a copy-path menu:
+// a directory comparison or the Conflicts window.
+type rowCopyChooser interface {
+	session.Session
+	RowCopyChoices(path string) ([]session.CopyChoice, error)
+}
+
+// RowCopyChoices lists the ways to copy the path of the calling list
+// window's file at path (a directory comparison's entry or a conflicted
+// file), disabled ones with a reason.
+func (w *Windows) RowCopyChoices(ctx context.Context, path string) ([]session.CopyChoice, error) {
+	win, err := w.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s, err := as[rowCopyChooser](win, "RowCopyChoices")
+	if err != nil {
+		return nil, err
+	}
+	return s.RowCopyChoices(path)
+}
+
 // DirRecheck compares again the calling directory window's entries saved
 // from their diff windows since the last call, and returns them.
 func (w *Windows) DirRecheck(ctx context.Context) ([]session.EntryUpdate, error) {
