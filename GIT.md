@@ -114,6 +114,12 @@ What it reads and runs:
   `git rebase --continue`, `git cherry-pick --continue` or
   `git revert --continue`) with a *Copy* button.
 
+**One conflict after another:** in a merge window, `F7` twice at the last
+change loads the list's next unresolved conflict into the same window.
+Unsaved edits are asked about first (*Save* is the usual save, which
+`git add`s the file); files already open in another merge window are
+skipped.
+
 **Edited since Git stopped:** if you have already worked on a conflicted
 file by hand (and not `git add`ed it), mergediff notices by merging the
 stages again (`git merge-file` on temporary copies, in your
@@ -174,6 +180,9 @@ In the window:
   open brings its window to the front.
 - Binary files, files that are not valid UTF-8 and files over 5 MB are
   listed but cannot be opened; the status bar says why.
+- In an opened file, `F7` twice at its last change loads the list's next
+  file into the same window (`Shift+F7` twice at the first change: the
+  previous one), in the order the list shows.
 - Filter by typing part of a path (`Ctrl+F`), pick a status with the chips,
   or tick **Group by directory**.
 - Closing the list closes the files opened from it (asking first if one has

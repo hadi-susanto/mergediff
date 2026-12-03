@@ -23,6 +23,9 @@ window with `mergediff resolve` (see [Git integration](GIT.md)).
 - Editable 2-way diffs: each pane has its own *Load* and *Save*, and the
   texts are compared again as you type
 - Windows open on the first change (a merge on its first unresolved conflict)
+- `F7` twice at the last change moves to the list's next file in the same
+  window (a directory diff's files, the Conflicts window's merges), as in
+  JetBrains IDEs
 - Copy a pane's file name, or its path from the common folder, the
   repository root or in full, from the pane header (`⧉` / `▾`) or the keyboard;
   the same for the selected file of a directory diff or the Conflicts window
@@ -186,6 +189,18 @@ Every diff and merge window opens on its **first change**: a merge on its
 first unresolved conflict (or its first change when none is left), a diff
 with the cursor in the right pane. `F7` then goes on to the next one.
 
+**Next file:** in a file opened from a directory diff, or a merge opened
+from the Conflicts window, `F7` (or `↓`) at the last change shows
+"Press F7 again to go to the next file: …" for 3 seconds. Pressing it again
+while that is shown loads the next file of the list into the same window,
+on its first change; `Shift+F7` at the first change goes back, landing on
+the previous file's last change. Unsaved edits are asked about first. The
+list's order is the one you see (filter, chips, grouping, folded groups),
+and files already open in another window are skipped. Any other key or
+click cancels it. Show changes windows, plain diffs (`mergediff LEFT RIGHT`,
+`git difftool` without `-d`) and a diff whose pane was switched with *Load*
+stay put.
+
 **Copy path:** each file pane's header (both panes of a diff, the Result of a
 merge) has `⧉`, which copies the file name, and `▾`, a menu of every form,
 each showing the text it copies:
@@ -232,7 +247,7 @@ Keyboard shortcuts (Cmd instead of Ctrl on macOS):
 | Keys                | Action                                                                            |
 |---------------------|-----------------------------------------------------------------------------------|
 | `Ctrl+S`            | save (in a diff: the focused pane)                                                |
-| `F7` / `Shift+F7`   | next / previous change                                                            |
+| `F7` / `Shift+F7`   | next / previous change; twice at the last / first: the list's next / previous file |
 | `Ctrl+Shift+A`      | apply all non-conflicting changes                                                 |
 | `Ctrl+Z`            | undo (an "apply all" is one step)                                                 |
 | `Esc`               | cancel (asks first about unsaved edits); closes a diff, not a scratch window      |

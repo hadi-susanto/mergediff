@@ -45,8 +45,8 @@ Where the feature does not apply, `F7` / `Shift+F7` at the ends do nothing, as t
 
 ### The notice and the second press
 
-- `F7` at the last change (or in a file with no changes) does not move. It shows the floating notice (`notice.ts` from Feature 4), anchored above the toolbar's `↓` button:
-  - `Press F7 again to go to the next file: <name>` — `<name>` is the file name, with its list path in the notice's tooltip;
+- `F7` at the last change (or in a file with no changes) does not move. It shows the floating notice (`notice.ts` from Feature 4), under the toolbar's `↓` button (the toolbar is at the window's top: "above" would be off-screen):
+  - `Press F7 again to go to the next file: <name>` — `<name>` is the file name only (the notice ignores the mouse, so it has no tooltip);
   - `No next file in the list` when there is none.
 - `Shift+F7` at the first change: the same with `Shift+F7`, "previous file".
 - The toolbar's `↓` / `↑` buttons behave exactly like `F7` / `Shift+F7` (clicking `↓` twice at the last change goes to the next file).
