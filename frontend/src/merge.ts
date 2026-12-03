@@ -1,5 +1,6 @@
 import { Compartment, type Extension } from "@codemirror/state";
 import { EditorView, type ViewUpdate } from "@codemirror/view";
+import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { mergeSegments } from "./alignment.ts";
 import {
   applyNonConflicting,
@@ -11,6 +12,7 @@ import {
   initialResult,
   type Tracked,
 } from "./chunks.ts";
+import { copyControl, type CopyControl } from "./copymenu.ts";
 import { confirmDialog, showError } from "./dialogs.ts";
 import { ButtonStrip, type ChunkAction } from "./gutter.ts";
 import {
@@ -43,6 +45,10 @@ export interface MergeBackend {
   guardClose(handler: () => void): void;
   /** Tells the backend whether the result has unsaved edits (optional). */
   setDirty?(dirty: boolean): void;
+  /** The ways to copy the result file's path (backend CopyChoices "result"). */
+  copyChoices?(): Promise<CopyChoice[]>;
+  /** Puts text on the clipboard. */
+  copy?(text: string): Promise<void>;
 }
 
 export interface MergeInput {
@@ -244,6 +250,18 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     resultHighlight,
     EditorView.updateListener.of(onResultUpdate),
   ]);
+
+  // Copy path: the result only, the real file (Local and Remote are Git's
+  // temporary files or stages).
+  let copyResult: CopyControl | null = null;
+  if (backend.copyChoices && backend.copy) {
+    copyResult = copyControl({
+      choices: backend.copyChoices,
+      copy: backend.copy,
+      restoreFocus: () => result.view.focus(),
+    });
+    result.afterTitle.appendChild(copyResult.root);
+  }
 
   localStrip = new ButtonStrip("local", localPane.view, result.view, onAction);
   remoteStrip = new ButtonStrip("remote", remotePane.view, result.view, onAction);

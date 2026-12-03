@@ -197,6 +197,8 @@ async function main(): Promise<void> {
       charDiff,
       saveSide: (side, content, force) => Backend.SaveSide(side, content, force),
       openFile: (side) => Backend.OpenFile(side),
+      copyChoices: (side) => Backend.CopyChoices(side).then((c) => c ?? []),
+      copy: (text) => Clipboard.SetText(text),
       languageLoaded: (id) => languageLoaded(id),
       setTitle: (title) => {
         // The native title bar follows the window, not document.title.
@@ -234,6 +236,8 @@ async function main(): Promise<void> {
         charDiff,
         guardClose,
         setDirty: reportDirty,
+        copyChoices: () => Backend.CopyChoices("result").then((c) => c ?? []),
+        copy: (text) => Clipboard.SetText(text),
       },
     );
   }

@@ -4,9 +4,10 @@
 // user types (recompare.ts); files are saved per pane.
 
 import { Text } from "@codemirror/state";
-import type { PaneFile } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CopyChoice, PaneFile } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { EditorView, placeholder } from "@codemirror/view";
 import { diffSegments, lineIndexCount } from "./alignment.ts";
+import { copyControl, type CopyControl } from "./copymenu.ts";
 import { choiceDialog, confirmDialog, showError } from "./dialogs.ts";
 import {
   asksOnClose,
@@ -73,6 +74,13 @@ export interface DiffViewOptions {
   openFile?(side: DiffSide): Promise<PaneFile>;
   /** A file was loaded into a pane: its detected language ("" = plain text). */
   languageLoaded?(id: string): void;
+  /**
+   * The ways to copy the path of the file behind side (backend
+   * CopyChoices); with copy, the panes get a copy-path control (not scratch).
+   */
+  copyChoices?(side: DiffSide): Promise<CopyChoice[]>;
+  /** Puts text on the clipboard. */
+  copy?(text: string): Promise<void>;
   /** Sets the window title, "left ↔ right" after a file diff loads a file. */
   setTitle?(title: string): void;
   close(): void;
@@ -159,6 +167,21 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     return pane;
   }) as [Pane, Pane];
   const views = [left.view, right.view];
+
+  // Copy path, per pane (files and Show changes; scratch text has no file).
+  const copyControls: (CopyControl | null)[] = [null, null];
+  if (!scratch && o.copyChoices && o.copy) {
+    const { copyChoices, copy } = o;
+    [left, right].forEach((pane, i) => {
+      const c = copyControl({
+        choices: () => copyChoices(SIDES[i]),
+        copy,
+        restoreFocus: () => pane.view.focus(),
+      });
+      pane.afterTitle.appendChild(c.root);
+      copyControls[i] = c;
+    });
+  }
 
   // Save, per pane: the backend writes the file, or refuses with a reason
   // (scratch text, a side missing in a directory comparison).

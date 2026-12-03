@@ -265,15 +265,26 @@ body {
 }
 
 .pane-title {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+/* Controls right after the title (copy path); the title shrinks first. */
+.pane-after-title {
+  flex: none;
+  display: flex;
+}
+
+.pane-after-title:empty {
+  display: none;
+}
+
 .pane-actions {
   display: flex;
   gap: 6px;
+  margin-left: auto;
 }
 
 .pane-actions:empty {
@@ -537,6 +548,100 @@ body {
   content: "✓";
   position: absolute;
   margin-left: -16px;
+}
+
+/* Copy-path control after a pane's title (copymenu.ts): ⧉ and ▾ joined */
+.copy-ctl {
+  position: relative;
+  display: inline-flex;
+}
+
+.copy-ctl .copy-main {
+  padding: 2px 6px;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.copy-ctl .copy-caret {
+  padding: 2px 5px;
+  border-left: none;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.copy-ctl .copy-caret[aria-expanded="true"] {
+  background: var(--chrome-bg);
+}
+
+.copy-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: min(480px, 90vw);
+  padding: 4px;
+  border: 1px solid var(--btn-border);
+  border-radius: 6px;
+  background: var(--btn-bg);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+}
+
+.copy-menu[hidden] {
+  display: none;
+}
+
+.copy-item {
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 260px;
+  text-align: left;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--chrome-fg);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.copy-item:focus {
+  background: var(--chrome-bg);
+  outline: 1px solid var(--btn-border);
+}
+
+.copy-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.copy-label small {
+  color: var(--chrome-muted);
+  font-size: 11px;
+}
+
+.copy-preview {
+  color: var(--chrome-muted);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 12px;
+}
+
+.copy-item.copy-disabled {
+  cursor: default;
+}
+
+.copy-item.copy-disabled .copy-label {
+  opacity: 0.5;
+}
+
+.copy-item.copy-disabled .copy-preview {
+  font-family: inherit;
+  font-style: italic;
 }
 
 /* Floating notice under an element (notice.ts), e.g. "Copied: main.go" */

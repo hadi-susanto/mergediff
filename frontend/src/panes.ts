@@ -11,6 +11,8 @@ export interface Pane {
   view: EditorView;
   /** The header's title text (the file name or a label). */
   title: HTMLElement;
+  /** Right after the title, for its controls (the copy-path control). */
+  afterTitle: HTMLElement;
   /** The header's right end, for buttons (Save, Load in a diff). */
   actions: HTMLElement;
 }
@@ -122,15 +124,17 @@ function paneShell(title: string, tooltip: string) {
   titleEl.className = "pane-title";
   titleEl.textContent = title;
   titleEl.title = tooltip;
+  const afterTitle = document.createElement("span");
+  afterTitle.className = "pane-after-title";
   const actions = document.createElement("span");
   actions.className = "pane-actions";
-  header.append(titleEl, actions);
+  header.append(titleEl, afterTitle, actions);
   root.appendChild(header);
 
   const host = document.createElement("div");
   host.className = "pane-editor";
   root.appendChild(host);
-  return { root, host, title: titleEl, actions };
+  return { root, host, title: titleEl, afterTitle, actions };
 }
 
 /**
@@ -138,7 +142,7 @@ function paneShell(title: string, tooltip: string) {
  * as-is; selection and copying still work.
  */
 export function createReadOnlyPane(title: string, tooltip: string, text: string, extensions: Extension[]): Pane {
-  const { root, host, title: titleEl, actions } = paneShell(title, tooltip);
+  const { root, host, title: titleEl, afterTitle, actions } = paneShell(title, tooltip);
   const view = new EditorView({
     parent: host,
     state: EditorState.create({
@@ -146,7 +150,7 @@ export function createReadOnlyPane(title: string, tooltip: string, text: string,
       extensions: [...common(), EditorState.readOnly.of(true), EditorView.editable.of(false), ...extensions],
     }),
   });
-  return { root, view, title: titleEl, actions };
+  return { root, view, title: titleEl, afterTitle, actions };
 }
 
 /**
@@ -181,7 +185,7 @@ function singleUndo(): Extension {
 
 /** Creates an editable pane with undo history (merge Result, diff panes). */
 export function createEditablePane(title: string, tooltip: string, text: string, extensions: Extension[]): Pane {
-  const { root, host, title: titleEl, actions } = paneShell(title, tooltip);
+  const { root, host, title: titleEl, afterTitle, actions } = paneShell(title, tooltip);
   root.classList.add("pane-editable");
   const view = new EditorView({
     parent: host,
@@ -190,5 +194,5 @@ export function createEditablePane(title: string, tooltip: string, text: string,
       extensions: [...common(), editableHistory(), singleUndo(), keymap.of(defaultKeymap), crlfPaste, ...extensions],
     }),
   });
-  return { root, view, title: titleEl, actions };
+  return { root, view, title: titleEl, afterTitle, actions };
 }

@@ -96,9 +96,11 @@ export function keyLabel(action: "find" | "replace" | "findNext" | "goToLine", p
 
 /**
  * Open popups that close on Esc themselves: a search panel (`.cm-search`),
- * a go-to-line dialog (`.cm-dialog`) or the status bar's language menu.
+ * a go-to-line dialog (`.cm-dialog`), the status bar's language menu or a
+ * pane's copy-path menu.
  */
-export const OPEN_POPUP = ".cm-panel.cm-search, .cm-panel.cm-dialog, .lang-menu:not([hidden])";
+export const OPEN_POPUP =
+  ".cm-panel.cm-search, .cm-panel.cm-dialog, .lang-menu:not([hidden]), .copy-menu:not([hidden])";
 
 /** The running platform, detected once. */
 export const platform: Platform = typeof navigator === "undefined" ? "other" : detectPlatform(navigator);
