@@ -51,6 +51,21 @@ export interface ConflictRow {
 }
 
 /**
+ * CopyChoice is one way to copy a pane's file path (the copy menu in a pane
+ * header). Text is what is copied; when it is empty the choice is disabled
+ * and Reason says why.
+ */
+export interface CopyChoice {
+    /**
+     * CopyName, CopyCommon, CopyRepo or CopyFull
+     */
+    "kind": string;
+    "label": string;
+    "text": string;
+    "reason": string;
+}
+
+/**
  * EntryUpdate is an entry compared again after it was saved, with its
  * line counts (zero for an entry that is not dirdiff.Counted).
  */
