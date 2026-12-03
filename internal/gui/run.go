@@ -86,6 +86,7 @@ func Run(sess session.Session, cfg config.Config, opts Options) int {
 		wopts := windowOptions(sess, cfg)
 		wopts.Name = name
 		wv := wails.Window.NewWithOptions(wopts)
+		releaseOnClose(wv)
 		// In merge mode the frontend guards the close button, so unsaved
 		// edits are confirmed the same way as Cancel (see window.GuardClose).
 		wv.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {

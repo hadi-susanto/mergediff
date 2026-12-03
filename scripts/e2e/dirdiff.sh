@@ -16,6 +16,47 @@ window_appears() {
   return 1
 }
 
+# eventually_gone TITLE: true once no window is titled TITLE (5 s at most).
+eventually_gone() {
+  for _ in $(seq 1 25); do
+    wmctrl -l 2>/dev/null | grep -qF "$1" || return 0
+    sleep 0.2
+  done
+  return 1
+}
+
+# app_processes: number of processes under the app (mergediff and the
+# WebKit processes it starts, sandbox included).
+app_processes() {
+  ps -eo pid=,ppid= | awk -v root="$APP_PID" '
+    { parent[$1] = $2 }
+    END {
+      for (p in parent) {
+        for (q = p; q in parent && q != root; q = parent[q]) {}
+        if (q == root) n++
+      }
+      print n + 0
+    }'
+}
+
+# settles_at N / settles_above N: within 5 s, app_processes is N / more than N.
+settles_at() {
+  for _ in $(seq 1 25); do
+    [ "$(app_processes)" -eq "$1" ] && return 0
+    sleep 0.2
+  done
+  echo "    processes: $(app_processes), expected $1" >&2
+  return 1
+}
+settles_above() {
+  for _ in $(seq 1 25); do
+    [ "$(app_processes)" -gt "$1" ] && return 0
+    sleep 0.2
+  done
+  echo "    processes: $(app_processes), expected more than $1" >&2
+  return 1
+}
+
 # Row i of the list (0-based) is at y = 108 + 32 i + 16 in the window:
 # path bar, filter bar and column header above it.
 row_y() { echo $((108 + 32 * $1 + 16)); }
@@ -29,8 +70,24 @@ focus "$LIST"
 # Rows, sorted by path: 0 docs/latin1.txt (not UTF-8), 1 docs/notes.txt, ...
 # The first click right after raising the window is sometimes not
 # delivered to the page yet; give it a moment.
+BEFORE=$(app_processes)
 ui sleep 0.5 dblclickin "$LIST" 300 "$(row_y 1)"
 check "double-click opens the file in its own window" window_appears "mergediff — docs/notes.txt"
+check "its web view runs in processes of its own" settles_above "$BEFORE"
+
+# Closing a file's window ends its WebKit processes (Wails keeps a closed
+# window alive: see internal/gui/release_linux.go). Opened and closed twice:
+# the count is back where it started each time.
+wmctrl -c "mergediff — docs/notes.txt"
+check "closing the file's window closes it" eventually_gone "mergediff — docs/notes.txt"
+check "and ends its processes" settles_at "$BEFORE"
+focus "$LIST"
+ui sleep 0.5 dblclickin "$LIST" 300 "$(row_y 1)"
+window_appears "mergediff — docs/notes.txt"
+check "opening it again starts processes for it" settles_above "$BEFORE"
+wmctrl -c "mergediff — docs/notes.txt"
+eventually_gone "mergediff — docs/notes.txt"
+check "closing it again ends them again" settles_at "$BEFORE"
 
 focus "$LIST"
 ui dblclickin "$LIST" 300 "$(row_y 0)"
