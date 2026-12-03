@@ -14,7 +14,7 @@ WAILS3 ?= wails3
 ARGS ?= testdata/dev/local.go testdata/dev/remote.go
 
 .DEFAULT_GOAL := help
-.PHONY: help deps dev dev-resolve build test test-backend test-frontend vet typecheck check e2e version clean \
+.PHONY: help deps dev dev-resolve dev-dirdiff dev-difftool build test test-backend test-frontend vet typecheck check e2e version clean \
 	release release-dry-run release-preflight
 REPO_URL := https://github.com/hadi-susanto/mergediff
 
@@ -38,6 +38,19 @@ dev-resolve: ## Run mergediff resolve with hot reload in a fresh conflicted samp
 	rm -rf "$(DEV_CONFLICTS)"
 	scripts/dev/conflict-repo.sh "$(DEV_CONFLICTS)"
 	MERGEDIFF_DEV_DIR="$(DEV_CONFLICTS)" MERGEDIFF_DEV_ARGS="resolve" $(WAILS3) dev
+
+dev-dirdiff: ## Run the directory diff of testdata/dev/dirdiff with hot reload
+	MERGEDIFF_DEV_ARGS="testdata/dev/dirdiff/left testdata/dev/dirdiff/right" $(WAILS3) dev
+
+# The sample repository with uncommitted changes `make dev-difftool` creates afresh.
+DEV_DIFFTOOL := $(CURDIR)/bin/dev-difftool
+
+dev-difftool: ## Run a real git difftool -d with hot reload on a fresh sample repository
+	rm -rf "$(DEV_DIFFTOOL)"
+	scripts/dev/difftool-repo.sh "$(DEV_DIFFTOOL)"
+	git -C "$(DEV_DIFFTOOL)" \
+	  -c difftool.mergediff-dev.cmd='cd "$(CURDIR)" && MERGEDIFF_DEV_ARGS="$$LOCAL $$REMOTE" $(WAILS3) dev' \
+	  difftool -d --no-prompt --tool=mergediff-dev HEAD
 
 build: ## Build the production binary into bin/ (UNIVERSAL=1: macOS arm64+amd64)
 ifeq ($(UNIVERSAL),1)
