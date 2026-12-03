@@ -17,6 +17,8 @@ export interface Shortcuts {
   goToLine?(): void; // Ctrl+G / Cmd+L
   acceptYours?(): void; // Ctrl/Cmd+Shift+Y
   acceptTheirs?(): void; // Ctrl/Cmd+Shift+T
+  copyDefault?(): void; // Ctrl+Shift+C / Cmd+Shift+C: the pane's file name
+  copyMenu?(): void; // Ctrl+Alt+Shift+C / Cmd+Option+Shift+C: the copy-path menu
 }
 
 export type Action = keyof Shortcuts;
@@ -65,6 +67,7 @@ export function keyAction(e: KeyLike, platform: Platform): Action | undefined {
   if (!mod && !shift && !alt && key === "Escape") return "cancel";
   if (!shift && !alt && ((!mod && key === "F5") || (mod && key === "Enter"))) return "refresh";
 
+  if (cmd && shift && key === "c") return alt ? "copyMenu" : "copyDefault";
   if (cmd && !shift && !alt && key === "f") return "find";
   if (platform === "mac") {
     if (cmd && !shift && !alt && key === "r") return "replace";
@@ -80,9 +83,16 @@ export function keyAction(e: KeyLike, platform: Platform): Action | undefined {
 }
 
 /** The keys shown in tooltips for an action on platform. */
-export function keyLabel(action: "find" | "replace" | "findNext" | "goToLine", platform: Platform): string {
+export function keyLabel(
+  action: "find" | "replace" | "findNext" | "goToLine" | "copyDefault" | "copyMenu",
+  platform: Platform,
+): string {
   const mac = platform === "mac";
   switch (action) {
+    case "copyDefault":
+      return mac ? "Cmd+Shift+C" : "Ctrl+Shift+C";
+    case "copyMenu":
+      return mac ? "Cmd+Option+Shift+C" : "Ctrl+Alt+Shift+C";
     case "find":
       return mac ? "Cmd+F" : "Ctrl+F";
     case "replace":

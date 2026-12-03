@@ -7,7 +7,7 @@ import { Text } from "@codemirror/state";
 import type { CopyChoice, PaneFile } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { EditorView, placeholder } from "@codemirror/view";
 import { diffSegments, lineIndexCount } from "./alignment.ts";
-import { copyControl, type CopyControl } from "./copymenu.ts";
+import { copyControl, copyKeys, type CopyControl } from "./copymenu.ts";
 import { choiceDialog, confirmDialog, showError } from "./dialogs.ts";
 import {
   asksOnClose,
@@ -177,6 +177,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
         choices: () => copyChoices(SIDES[i]),
         copy,
         restoreFocus: () => pane.view.focus(),
+        keys: copyKeys(),
       });
       pane.afterTitle.appendChild(c.root);
       copyControls[i] = c;
@@ -395,6 +396,8 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     cancel: scratch ? undefined : () => void close(),
     refresh: canEdit ? () => void refresh() : undefined,
     save: hasSave(o.kind) && o.saveSide ? () => void save(views.indexOf(targetView(views, right.view)), "key") : undefined,
+    copyDefault: () => void copyControls[views.indexOf(targetView(views, right.view))]?.copyDefault(),
+    copyMenu: () => void copyControls[views.indexOf(targetView(views, right.view))]?.open(),
   });
 
   function show(next: MergeChunk[]): string {

@@ -7,6 +7,7 @@
 import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { defaultChoice, digitRow, enabled, moveTo, shorten } from "./copypath.ts";
 import { showError } from "./dialogs.ts";
+import { keyLabel, platform } from "./keys.ts";
 import { showNotice } from "./notice.ts";
 
 /** Longest preview in the menu, in characters; the full text is the tooltip. */
@@ -32,6 +33,11 @@ export interface CopyControl {
   copyDefault(): Promise<void>;
   /** Opens the menu with the first enabled row highlighted. */
   open(): Promise<void>;
+}
+
+/** The copy shortcuts on this platform, for the tooltips. */
+export function copyKeys(): { copyDefault: string; copyMenu: string } {
+  return { copyDefault: keyLabel("copyDefault", platform), copyMenu: keyLabel("copyMenu", platform) };
 }
 
 function errorText(err: unknown): string {

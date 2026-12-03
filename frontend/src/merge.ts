@@ -12,7 +12,7 @@ import {
   initialResult,
   type Tracked,
 } from "./chunks.ts";
-import { copyControl, type CopyControl } from "./copymenu.ts";
+import { copyControl, copyKeys, type CopyControl } from "./copymenu.ts";
 import { confirmDialog, showError } from "./dialogs.ts";
 import { ButtonStrip, type ChunkAction } from "./gutter.ts";
 import {
@@ -259,6 +259,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
       choices: backend.copyChoices,
       copy: backend.copy,
       restoreFocus: () => result.view.focus(),
+      keys: copyKeys(),
     });
     result.afterTitle.appendChild(copyResult.root);
   }
@@ -286,6 +287,8 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     next: () => actions.change(1),
     prev: () => actions.change(-1),
     applyAll: () => actions.apply("both"),
+    copyDefault: () => void copyResult?.copyDefault(),
+    copyMenu: () => void copyResult?.open(),
     cancel: () => {
       if (!toolbar.closeMenu()) void actions.cancel();
     },
