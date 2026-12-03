@@ -149,6 +149,11 @@ export function copyControl(o: CopyMenuOptions): CopyControl {
     render();
     menu.hidden = false;
     caret.setAttribute("aria-expanded", "true");
+    // Under the control, moved left as far as needed to stay in the window
+    // (a right pane's control is near the window's right edge).
+    menu.style.left = "0px";
+    const over = menu.getBoundingClientRect().right - (window.innerWidth - 8);
+    if (over > 0) menu.style.left = `${-over}px`;
     const first = moveTo(shown, -1, "ArrowDown");
     (rows[first] ?? caret).focus();
   };
