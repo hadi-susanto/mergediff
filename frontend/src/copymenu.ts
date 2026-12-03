@@ -17,8 +17,12 @@ const PREVIEW_MAX = 60;
 const NOTICE_MS = 1500;
 
 export interface CopyMenuOptions {
-  /** The pane's choices, asked each time (Load switches the file). */
-  choices(): Promise<CopyChoice[]>;
+  /**
+   * The pane's choices, asked each time (Load switches the file); null
+   * when they are no longer wanted (the list's selection moved on while
+   * they were asked for).
+   */
+  choices(): Promise<CopyChoice[] | null>;
   /** Puts text on the clipboard. */
   copy(text: string): Promise<void>;
   /** Gives focus back to the pane when the menu closes. */
