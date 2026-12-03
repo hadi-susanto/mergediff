@@ -1,5 +1,6 @@
 // Previous / next chunk lookup. DOM-free so it runs under node --test.
 
+import type { ChangeDesc, Text } from "@codemirror/state";
 import { isResolved, type Tracked } from "./chunks.ts";
 
 export type Direction = 1 | -1;
@@ -43,4 +44,20 @@ export function landing(tracked: readonly Tracked[]): number {
  */
 export function landingLast(tracked: readonly Tracked[]): number {
   return targets(tracked, "conflict").at(-1) ?? targets(tracked, "change").at(-1) ?? -1;
+}
+
+/**
+ * Maps ascending 0-based line numbers of before through changes (which
+ * turn before into after): each follows the start of its line, so F7 keeps
+ * finding a change's first line while the pane is edited. Lines that run
+ * together (their text deleted) are kept once.
+ */
+export function mapLines(lines: readonly number[], before: Text, after: Text, changes: ChangeDesc): number[] {
+  const out: number[] = [];
+  for (const l of lines) {
+    const from = before.line(Math.min(l, before.lines - 1) + 1).from;
+    const n = after.lineAt(changes.mapPos(from, 1)).number - 1;
+    if (out.length === 0 || out[out.length - 1] !== n) out.push(n);
+  }
+  return out;
 }

@@ -40,7 +40,7 @@ import {
 import { installShortcuts } from "./keys.ts";
 import type { Rendered } from "./merge.ts";
 import { sliceLines, splitLines, type CharSpan, type MergeChunk } from "./model.ts";
-import { step, type Direction } from "./nav.ts";
+import { mapLines, step, type Direction } from "./nav.ts";
 import { loadSpecs } from "./docload.ts";
 import { fileEdge, type FileEdgeBackend } from "./fileedge.ts";
 import { createEditablePane, createReadOnlyPane, searchActions, targetView, type Pane } from "./panes.ts";
@@ -128,6 +128,9 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   // compared again; meanwhile the panes scroll proportionally.
   const onEdit = EditorView.updateListener.of((u) => {
     if (!u.docChanged) return;
+    // F7 steps through the right pane's change starts: they follow its
+    // edits until the next comparison replaces them.
+    if (u.view === right.view) starts = mapLines(starts, u.startState.doc, u.state.doc, u.changes);
     compared = false;
     generation++;
     sync.invalidate();
