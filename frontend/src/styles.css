@@ -539,6 +539,30 @@ body {
   margin-left: -16px;
 }
 
+/* Floating notice under an element (notice.ts), e.g. "Copied: main.go" */
+.notice {
+  position: fixed;
+  z-index: 30;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 22%);
+  pointer-events: none;
+}
+
+.notice::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: calc(var(--arrow-x, 18px) - 5px);
+  border: 5px solid transparent;
+  border-top: none;
+  border-bottom-color: var(--btn-primary-bg);
+}
+
 /* Dialogs */
 .md-dialog {
   border: 1px solid var(--chrome-border);
