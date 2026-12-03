@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -124,5 +125,40 @@ func TestSetLeavesNoTempFiles(t *testing.T) {
 	entries, _ := os.ReadDir(filepath.Dir(path))
 	if len(entries) != 1 {
 		t.Errorf("directory has %d entries, want only config.toml", len(entries))
+	}
+}
+
+// A config.toml kept in a dotfiles repository is often a symlink: editing
+// it must change the target and leave the link in place.
+func TestSetKeepsSymlink(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "dotfiles", "config.toml")
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte("# mine\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "mergediff", "config.toml")
+	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("symlinks not available: %v", err)
+	}
+	if err := Set(link, KeyTheme, ThemeDark); err != nil {
+		t.Fatal(err)
+	}
+	if err := Unset(link, KeyWindowState); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("the symlink was replaced (err %v)", err)
+	}
+	if got, want := read(t, target), "# mine\ntheme = \"dark\"\n"; got != want {
+		t.Errorf("target = %q, want %q", got, want)
+	}
+	if fi, _ := os.Stat(target); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
+		t.Errorf("target mode %v, want 0600 kept", fi.Mode().Perm())
 	}
 }
