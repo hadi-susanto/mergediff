@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/hadi-susanto/mergediff/internal/crash"
 )
 
 // Status is how a file differs between the two trees.
@@ -63,10 +65,10 @@ func Compare(left, right string, p *Progress) ([]Entry, error) {
 	var r map[string]*node
 	var errR error
 	walked := make(chan struct{})
-	go func() {
+	crash.Go(func() {
 		defer close(walked)
 		r, errR = walk(right, p)
-	}()
+	})
 	l, err := walk(left, p)
 	<-walked
 	if err != nil {

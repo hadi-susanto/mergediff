@@ -8,6 +8,8 @@ import (
 	"os"
 	"runtime"
 	"sync"
+
+	"github.com/hadi-susanto/mergediff/internal/crash"
 )
 
 // chunkSize is how much of each file sameFiles reads at a time.
@@ -28,6 +30,7 @@ func compareContents(entries []Entry, p *Progress) {
 	var wg sync.WaitGroup
 	for range workers() {
 		wg.Go(func() {
+			defer crash.Guard()
 			bufs := &buffers{a: make([]byte, chunkSize), b: make([]byte, chunkSize)}
 			for e := range jobs {
 				check(e, bufs)

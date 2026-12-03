@@ -6,6 +6,7 @@ import (
 	"os"
 	"sync"
 
+	"github.com/hadi-susanto/mergediff/internal/crash"
 	"github.com/hadi-susanto/mergediff/internal/diff"
 	"github.com/hadi-susanto/mergediff/internal/textio"
 )
@@ -118,6 +119,7 @@ func StatsAll(entries []Entry, done func(i int, s Stat)) {
 	var wg sync.WaitGroup
 	for range workers() {
 		wg.Go(func() {
+			defer crash.Guard()
 			for i := range jobs {
 				done(i, Stats(entries[i]))
 			}
