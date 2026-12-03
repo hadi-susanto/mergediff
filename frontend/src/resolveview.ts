@@ -5,12 +5,14 @@
 // resolve-core.ts; this file builds the DOM.
 
 import type { Operation } from "../bindings/github.com/hadi-susanto/mergediff/internal/gitconflict/models";
+import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
 import type { CopyChoice, MergeCounts } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { confirmDialog, showError } from "./dialogs.ts";
 import { middleEllipsis, type GroupItem } from "./filelist-core.ts";
 import { FileList, groupHeader, renderPath, type Column } from "./filelist.ts";
 import { makeFilterBar } from "./filterbar.ts";
 import { installShortcuts } from "./keys.ts";
+import { listNav, selectPath } from "./listnav.ts";
 import { rowCopy } from "./rowcopy.ts";
 import {
   actionsFor,
@@ -53,6 +55,10 @@ export interface ResolveBackend {
   showChanges(path: string): Promise<void>;
   /** The ways to copy the path of the conflicted file at path (Backend.RowCopyChoices). */
   rowCopyChoices(path: string): Promise<CopyChoice[]>;
+  /** The files in the order the list shows them, for merge windows' F7 at the ends. */
+  setNavOrder(rows: NavRow[]): Promise<void>;
+  /** Calls handler with the path a merge window switched to. */
+  onChildSwitched(handler: (path: string) => void): void;
   /** Files open in merge windows with unsaved edits. */
   unsavedMerges(): Promise<string[]>;
   copy(text: string): Promise<void>;
@@ -157,6 +163,8 @@ export function renderResolveView(o: ResolveViewOptions): void {
   /** Whether a path was edited since Git stopped, by path; cleared on every refresh. */
   let edited = new Map<string, boolean>();
   let list: FileList<ConflictRow> | null = null;
+  /** Sends the list's order to the backend (listnav.ts); set with the list. */
+  let navChanged: (() => void) | null = null;
   let busy = false;
 
   // Side panel.
@@ -236,6 +244,7 @@ export function renderResolveView(o: ResolveViewOptions): void {
     bar.update(view.chipCounts, filter.chip);
     if (view.items.length > 0) list.setItems(view.items);
     else list.showMessage(rows.length === 0 ? "No conflicts" : "No files match the filter");
+    navChanged?.();
     updatePanel();
   };
 
@@ -287,6 +296,8 @@ export function renderResolveView(o: ResolveViewOptions): void {
     });
     panes.insertBefore(l.root, side);
     copy.attach(l);
+    navChanged = listNav(l, { blocked: mergeBlocked, send: o.backend.setNavOrder });
+    o.backend.onChildSwitched((path) => selectPath(l, path));
     return l;
   };
 

@@ -21,6 +21,9 @@ const CLOSE_REQUESTED = "mergediff:close-requested:";
 /** Prefix of the event telling a directory window a file was saved (internal/gui/events.go). */
 const ENTRY_SAVED = "mergediff:entry-saved:";
 
+/** Prefix of the event telling a list window a file window switched files (internal/gui/events.go). */
+const CHILD_SWITCHED = "mergediff:child-switched:";
+
 /** Prefix of the event telling a Conflicts window to refresh (internal/gui/events.go). */
 const CONFLICTS_CHANGED = "mergediff:conflicts-changed:";
 
@@ -43,12 +46,20 @@ function paneSpec(path: string, text: string, label = ""): DiffPaneSpec {
 
 /**
  * Calls handler when the backend emits event + this window's name
- * (per-window events: every window receives every event).
+ * (per-window events: every window receives every event), with the
+ * event's data, if any.
  */
-function onWindowEvent(event: string, handler: () => void): Promise<void> {
+function onWindowEvent(event: string, handler: (data: unknown) => void): Promise<void> {
   return Window.Name().then((name) => {
-    Events.On(event + name, handler);
+    Events.On(event + name, (ev) => handler(Array.isArray(ev.data) ? ev.data[0] : ev.data));
   });
+}
+
+/** Calls handler with the path a file window opened from this list switched to. */
+function onChildSwitched(handler: (path: string) => void): void {
+  onWindowEvent(CHILD_SWITCHED, (data) => {
+    if (typeof data === "string") handler(data);
+  }).catch((err) => console.error("listening for switched files failed", err));
 }
 
 /** Routes this window's close button to handler (the backend's close guard). */
@@ -143,6 +154,8 @@ async function main(): Promise<void> {
         open: (path) => Backend.OpenEntry(path),
         rowCopyChoices: (path) => Backend.RowCopyChoices(path).then((c) => c ?? []),
         copy: (text) => Clipboard.SetText(text),
+        setNavOrder: (rows) => Backend.SetNavOrder(rows),
+        onChildSwitched,
         quit,
         recheck: () => Backend.DirRecheck().then((u) => u ?? []),
         unsavedEntries: () => Backend.UnsavedEntries().then((p) => p ?? []),
@@ -166,6 +179,8 @@ async function main(): Promise<void> {
         openMerge: (path) => Backend.OpenMerge(path),
         showChanges: (path) => Backend.ShowChanges(path),
         rowCopyChoices: (path) => Backend.RowCopyChoices(path).then((c) => c ?? []),
+        setNavOrder: (rows) => Backend.SetNavOrder(rows),
+        onChildSwitched,
         unsavedMerges: () => Backend.UnsavedMerges().then((p) => p ?? []),
         copy: (text) => Clipboard.SetText(text),
         onChanged: (handler) => {
