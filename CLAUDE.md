@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** and **2-way diff** GUI tool, inspired by the JetBrains merge tool. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3). Windows open on their first change, and a pane's file path can be copied in several forms (Feature 4).
+Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** and **2-way diff** GUI tool, inspired by the JetBrains merge tool. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3). Windows open on their first change, and a pane's file path can be copied in several forms (Feature 4), as can the selected file's in the directory diff and the Conflicts window (Feature 5).
 
 ## Working rules
 
@@ -107,6 +107,7 @@ mergediff/
       notice.ts           # Floating notice under an element ("Copied: …"), closed by a timer
       copypath.ts         # DOM-free copy-path menu logic: preview shortening, default, row movement
       copymenu.ts         # Copy-path control after a pane's title (⧉ copies the name, ▾ the menu)
+      rowcopy.ts          # The list windows' copy control: after the selected row's name, shortcuts
       languages.ts        # Syntax highlighting by language id, parsers loaded on demand
       langnames.ts        # DOM-free language id → display name (the picker's list)
       langmenu.ts         # Status-bar language picker (text button, menu opening upward)
@@ -121,7 +122,8 @@ mergediff/
       styles.css
   bin/                    # Build output (gitignored)
   scripts/e2e/            # End-to-end UI tests (make e2e; Linux/X11)
-  scripts/dev/            # conflict-repo.sh: the mockups' conflicted sample repository
+  scripts/dev/            # conflict-repo.sh: the mockups' conflicted sample repository;
+                          #   difftool-repo.sh: a repository with uncommitted changes (make dev-difftool)
   scripts/ci/             # Release workflow helpers (version-from-tag.sh)
   .github/workflows/release.yml   # Triggered by pushing a vYYYY-MM-DD tag
   docs/mockups/           # UI design reference (see "Design reference")
@@ -130,6 +132,7 @@ mergediff/
     mergediff-dir-diff{,-grouped}-{light,dark}.png    # directory diff (docs/specs/01-directory-diff.md)
     mergediff-dir-merge{,-grouped}-{light,dark}.png   # conflicts window (docs/specs/02-resolve-conflicts.md)
     mergediff-copy-path-{diff,difftool,merge}-{light,dark}.png  # copy path (docs/specs/06-…)
+    mergediff-copy-path-{dirdiff,resolve}-{light,dark}.png      # copy path in lists (docs/specs/07-…)
   docs/screenshots/       # Screenshots of the real app (shown in SCREENSHOT.md)
     mergediff-{light,dark}.png                        # testdata/dev merge, 1280×400
     mergediff-resolve{,-grouped}-{light,dark}.png     # conflict-repo.sh, 1400×860
@@ -141,6 +144,7 @@ mergediff/
     04-refactor-gui.md        # Refactor 2: internal/gui and typed sessions (done)
     05-editing-and-search.md  # Feature 3: editing, Load / Save, search, language (done)
     06-first-change-and-copy-path.md  # Feature 4: open on the first change, copy path (done)
+    07-copy-path-in-lists.md          # Feature 5: copy path in the directory diff and Conflicts window (done)
   .gitignore              # Must cover all build/dev output (see "Makefile")
   Makefile                # Dev, build, test and release automation
   LICENSE                 # MIT
@@ -549,8 +553,8 @@ type Session interface {
 	ExitCode(code int, quit bool) int // the main window's exit code when it closes
 }
 // DiffSession (files, a directory diff's entry, Show changes), ScratchSession,
-// MergeSession (Save), DirDiffSession (DirEntries, DirStats, DirProgress, Entry),
-// ResolveSession (Conflicts, Accept, Remaining, MergeCounts, Edited, Merge, Changes)
+// MergeSession (Save), DirDiffSession (DirEntries, DirStats, DirProgress, Entry, RowCopyChoices),
+// ResolveSession (Conflicts, Accept, Remaining, MergeCounts, Edited, Merge, Changes, RowCopyChoices)
 
 type View struct {
 	Mode  Mode       `json:"mode"`  // "merge" | "diff" | "scratch" | "dirdiff" | "resolve"
@@ -608,6 +612,7 @@ OpenFile(ctx, side string) (session.PaneFile, error) // diff, scratch: file dial
 DirRecheck(ctx) ([]session.EntryUpdate, error) // dirdiff: entries saved from their windows, compared again
 UnsavedEntries(ctx) ([]string, error)     // dirdiff: diff windows with unsaved edits
 CopyChoices(ctx, pane string) ([]session.CopyChoice, error) // diff: "left" | "right"; merge: "result"
+RowCopyChoices(ctx, path string) ([]session.CopyChoice, error) // dirdiff, resolve: one listed file
 ```
 
 **Copy path** (`internal/session/copypath.go`): `CopyChoices` lists, in
@@ -619,6 +624,11 @@ kind that can never apply in the window is left out (`common` in a merge
 and in Show changes); one that depends on the file has an empty `Text`
 and a `Reason` ("no common folder", "both panes are the same file", "not
 in a Git repository", "the file does not exist on this side").
+`RowCopyChoices` (list windows, one file): a directory entry gives `name`,
+`entry` (its path in the comparison), `repo` (from the right file, else the
+left one), `left` and `right` (each side's full path; a missing side
+disabled); a conflicted file gives `name`, `repo` (the listed path) and
+`full` (`Repo.Abs`, even when deleted on disk). An unknown path is an error.
 
 **Saving and loading in a diff** (`internal/session/diff.go`, `open.go`): a
 `DiffSession` keeps per side `{path, eol, stamp, refused}`. `SaveSide` fails
@@ -811,7 +821,15 @@ the existing theme tokens (deleted is gray, as everywhere), not the mockups.
 - Keys: `↑`/`↓`, `Home`/`End`, `Enter`, `←`/`→` (fold / unfold; `←` on a file
   goes to its header), `F7` / `Shift+F7` (next / previous file that can be
   opened, and open it), `Ctrl/Cmd+F` (filter), `Esc` (clear the filter, or
-  close the window when it is empty).
+  close the window when it is empty), the copy shortcuts.
+- **Copy path** (`rowcopy.ts`, both list windows): the `⧉ ▾` control after
+  the file name of the only selected file row (`FileList` `afterName`;
+  presses on it keep the selection and focus), its menu floating above the
+  window (`copymenu.ts` `floating`) and closed when the selection, filter or
+  scroll changes. `Ctrl/Cmd+Shift+C` / `Ctrl+Alt+Shift+C` work from the
+  list and the filter box; `Esc` closes the menu first, then clears the
+  filter, then closes the window. No control (and no copy) while several
+  rows or a directory header are selected.
 - The list (`filelist.ts`) renders only the rows in view (fixed 32 px rows on
   a canvas as tall as the list) and keeps row elements in place while the
   selection changes: replacing the element under the mouse would stop the
@@ -842,7 +860,8 @@ reference; docs/specs/02-resolve-conflicts.md has the full behaviour.
   ask first when a merge window has unsaved edits (`SetDirty`), then close
   all children.
 - Keys: `Enter` / double-click merge, `Ctrl/Cmd+Shift+Y` / `+T` accept,
-  `F5` refresh, `Ctrl/Cmd+F` filter, `Esc`.
+  `F5` refresh, `Ctrl/Cmd+F` filter, `Esc`, the copy shortcuts (one row
+  selected; see the directory diff's Copy path).
 
 ## Phases
 
@@ -957,11 +976,22 @@ Note: the Makefile's `build`, `test`, `check` and `version` targets are useful e
    shortcuts in `keys.ts`, `copypath.sh`.
 3. README, SCREENSHOT.md (new copy-path screenshots), this file.
 
+### Feature 5 — Copy path in lists (docs/specs/07-copy-path-in-lists.md, done)
+
+1. `make dev-dirdiff`, `make dev-difftool` (`scripts/dev/difftool-repo.sh`),
+   `RowCopyChoices` (`copypath.go`: `entryChoices`, `conflictChoices`) and
+   its binding.
+2. `copymenu.ts` floating menu, `FileList` `afterName`, `rowcopy.ts` in
+   `dirview.ts` and `resolveview.ts`, `copylists.sh`.
+3. README, SCREENSHOT.md, this file.
+
 ## Useful commands
 
 ```
 make dev                 # run with hot reload
 make dev-resolve         # the Conflicts window on a fresh conflicted sample repository
+make dev-dirdiff         # the directory diff of testdata/dev/dirdiff
+make dev-difftool        # a real git difftool -d (wails3 dev) on a fresh sample repository
 make build               # production binary in bin/
 make check               # vet + gofmt + type-check + Go and frontend tests
 make test                # clean, check (uncached), then e2e — the full run
