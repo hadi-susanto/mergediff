@@ -38,6 +38,8 @@ KEYSYMS = {
     "a": 0x61,
     "t": 0x74,
     "y": 0x79,
+    "c": 0x63,
+    "v": 0x76,
     "Escape": 0xFF1B,
     "F3": 0xFFC0,
     "F5": 0xFFC2,
@@ -45,6 +47,8 @@ KEYSYMS = {
     "Return": 0xFF0D,
     "End": 0xFF57,
     "Home": 0xFF50,
+    "Up": 0xFF52,
+    "Down": 0xFF54,
     **{str(n): 0x30 + n for n in range(10)},
 }
 
