@@ -250,6 +250,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     o.languageLoaded?.(file.language);
     view.focus();
     await recompare.now();
+    if (compared && !scratch) land(false);
     o.status(compared ? `Loaded ${file.name} · ${diffSummary(chunks)}` : `Loaded ${file.name}`);
   };
   if (hasLoad(o.kind) && o.openFile) {
@@ -304,6 +305,19 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: "center" }) });
     visited = k;
     requestAnimationFrame(() => (visitedScroll = el.scrollTop));
+  };
+  // Opening (and Load) lands on the first change: the caret goes to it in
+  // the right pane and it is scrolled to the centre, as F7 would; the next
+  // F7 goes to the second change. focus: also focus the right pane.
+  const land = (focus: boolean) => {
+    const view = right.view;
+    if (starts.length > 0) {
+      const pos = lineOffset(view.state.doc, starts[0]);
+      view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "center" }) });
+      visited = 0;
+      requestAnimationFrame(() => (visitedScroll = view.scrollDOM.scrollTop));
+    }
+    if (focus) view.focus();
   };
 
   const toolbarLeft = document.getElementById("toolbar-left")!;
@@ -385,6 +399,8 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   setStarts([]);
   const status = scratch ? SCRATCH_HINT : show(o.chunks);
   if (scratch) left.view.focus();
+  // After the first layout, so the panes are measured and scroll sync aligns them.
+  else requestAnimationFrame(() => land(true));
   return { status, views };
 }
 
