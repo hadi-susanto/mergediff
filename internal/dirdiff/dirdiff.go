@@ -169,16 +169,24 @@ func walk(root string, prog *Progress) (map[string]*node, error) {
 			return nil
 		}
 		n := &node{path: onDisk}
-		if d.Type()&fs.ModeSymlink != 0 {
+		// A symlink is followed. So is an irregular entry: on Windows a
+		// directory junction is one since Go 1.23 (os.Stat follows it).
+		if symlink := d.Type()&fs.ModeSymlink != 0; symlink || d.Type()&fs.ModeIrregular != 0 {
 			target, err := os.Stat(p)
 			switch {
+			case err != nil && !symlink:
+				return nil // not a link after all, nor a file
 			case err != nil:
 				n.err = fmt.Errorf("broken symlink: %w", err)
 			case target.IsDir():
 				n.isLink = true
-				n.linkTo, n.err = os.Readlink(p)
-			default:
+				if n.linkTo, err = os.Readlink(p); err != nil && symlink {
+					n.err = err
+				}
+			case target.Mode().IsRegular():
 				n.size = target.Size()
+			default:
+				return nil // a link to a socket, pipe or device
 			}
 			nodes[key] = n
 			prog.addFound()
