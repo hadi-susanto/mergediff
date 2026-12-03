@@ -295,6 +295,9 @@ def main(argv):
             app = wait()
         elif step == "dump":
             dump(app or wait())
+        elif step == "texts":
+            for t in texts(app or wait()):
+                print(t)
         elif step == "click":
             i += 1
             click(app or wait(), argv[i])
