@@ -60,7 +60,7 @@ func TestWindowsOpenMerge(t *testing.T) {
 	}
 	w, created, _ := fakeWindows()
 	var events []string
-	w.emit = func(e string) { events = append(events, e) }
+	w.emit = func(e string, _ ...any) { events = append(events, e) }
 	var opened []session.Session
 	inner := w.newWindow
 	w.newWindow = func(name string, sess session.Session, win *window) windowHandle {

@@ -2,6 +2,7 @@ package gui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -77,4 +78,140 @@ func navPrefix(key string) string {
 		}
 	}
 	return ""
+}
+
+// Adjacent is the file a file window would move to (AdjacentFile).
+type Adjacent struct {
+	// InList: the window shows a file of a list window (a directory
+	// comparison's entry or a conflict's merge) and can move between its
+	// files. False for other windows: F7 at the last change does nothing.
+	InList bool `json:"inList"`
+	// Path is the next / previous file's path in the list; "" when there is
+	// none.
+	Path string `json:"path"`
+}
+
+// Errors of SwitchFile the frontend shows.
+var (
+	errNotAdjacent   = errors.New("not a file the list can open here")
+	errOpenElsewhere = errors.New("it is open in another window")
+)
+
+// navChild describes file window name for moving between its list's
+// files: its parent list window, its key prefix, the path it shows and the
+// list's order. ok is false when it does not take part: not a child, a
+// Show changes window, a directory entry switched to another file with
+// Load, or a list that has not sent its order yet.
+func (w *Windows) navChild(name string) (parent, prefix, path string, order []NavRow, ok bool) {
+	w.mu.Lock()
+	e := w.wins[name]
+	if e != nil && e.parent != "" && w.wins[e.parent] != nil {
+		parent, prefix = e.parent, navPrefix(e.key)
+		path = strings.TrimPrefix(e.key, prefix)
+		order, ok = w.navOrder[e.parent]
+	}
+	w.mu.Unlock()
+	if !ok || prefix == "" {
+		return "", "", "", nil, false
+	}
+	if u, isU := e.win.session().(interface{ Untied() bool }); isU && u.Untied() {
+		return "", "", "", nil, false
+	}
+	return parent, prefix, path, order, true
+}
+
+// taken reports whether parent has a child window showing prefix+path.
+func (w *Windows) taken(parent, prefix string) func(string) bool {
+	return func(path string) bool {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		return w.childLocked(parent, prefix+path) != nil
+	}
+}
+
+// AdjacentFile returns the file the calling file window would move to:
+// the next (dir 1) or previous (dir -1) file of its list that can be
+// opened and is not open in another window.
+func (w *Windows) AdjacentFile(ctx context.Context, dir int) (Adjacent, error) {
+	name, _, err := w.callerName(ctx)
+	if err != nil {
+		return Adjacent{}, err
+	}
+	return w.adjacentFile(name, dir), nil
+}
+
+func (w *Windows) adjacentFile(name string, dir int) Adjacent {
+	parent, prefix, path, order, ok := w.navChild(name)
+	if !ok {
+		return Adjacent{}
+	}
+	return Adjacent{InList: true, Path: adjacent(order, path, dir, w.taken(parent, prefix))}
+}
+
+// SwitchFile makes the calling file window show path, another file of its
+// list, instead of its file: the session is built as when the list opens
+// it, the window is re-keyed (the list then knows it as path's window) and
+// the list is told. The frontend settles unsaved edits first and reloads
+// afterwards.
+func (w *Windows) SwitchFile(ctx context.Context, path string) error {
+	name, win, err := w.callerName(ctx)
+	if err != nil {
+		return err
+	}
+	return w.switchFile(name, win, path)
+}
+
+func (w *Windows) switchFile(name string, win *window, path string) error {
+	parent, prefix, current, order, ok := w.navChild(name)
+	if !ok {
+		return fmt.Errorf("SwitchFile: %w", errWrongMode)
+	}
+	listed := false
+	for _, r := range order {
+		if r.Path == path {
+			listed = r.Openable
+			break
+		}
+	}
+	if !listed || path == current {
+		return fmt.Errorf("%s: %w", path, errNotAdjacent)
+	}
+	if w.taken(parent, prefix)(path) {
+		return fmt.Errorf("%s: %w", path, errOpenElsewhere)
+	}
+	list, err := w.byName(parent)
+	if err != nil {
+		return err
+	}
+	sess, err := w.navSession(list, prefix, path)
+	if err != nil {
+		return err
+	}
+	w.mu.Lock()
+	e := w.wins[name]
+	switch {
+	case e == nil:
+		err = fmt.Errorf("window %s: %w", name, errUnknownWindow)
+	case w.childLocked(parent, prefix+path) != nil:
+		err = fmt.Errorf("%s: %w", path, errOpenElsewhere)
+	default:
+		e.key = prefix + path
+	}
+	w.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	win.switchTo(sess)
+	w.setTitle(name, windowTitle(sess.View()))
+	w.emit(childSwitchedEvent(parent), path)
+	return nil
+}
+
+// navSession builds the session list window list would open for path.
+func (w *Windows) navSession(list *window, prefix, path string) (session.Session, error) {
+	dir, err := as[*session.DirDiffSession](list, "SwitchFile")
+	if err != nil {
+		return nil, err
+	}
+	return dir.Entry(path)
 }

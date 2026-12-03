@@ -123,6 +123,18 @@ func (win *window) code() int {
 	return win.session().ExitCode(code, quitted)
 }
 
+// switchTo makes the window show sess (the list's next file). Unsaved
+// edits were settled before; the reloaded page guards the close button
+// again.
+func (win *window) switchTo(sess session.Session) {
+	win.mu.Lock()
+	defer win.mu.Unlock()
+	win.sess = sess
+	win.dirty = false
+	win.guarded = false
+	win.closeAsked = time.Time{}
+}
+
 // session returns what the window shows.
 func (win *window) session() session.Session {
 	win.mu.Lock()

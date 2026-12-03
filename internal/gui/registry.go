@@ -56,8 +56,11 @@ type Windows struct {
 	quitApp func()
 	// settings are the effective settings, given to every child window.
 	settings map[string]string
-	// emit sends a custom event to the frontends. Set by Run.
-	emit func(event string)
+	// emit sends a custom event, with optional data, to the frontends.
+	// Set by Run.
+	emit func(event string, data ...any)
+	// setTitle sets window name's title. Set by Run.
+	setTitle func(name, title string)
 	// version is the build version, for the status bar.
 	version string
 	// pickFile shows the system file dialog over window name, starting in
@@ -71,7 +74,8 @@ func newWindows() *Windows {
 		navOrder:  map[string][]NavRow{},
 		newWindow: func(name string, _ session.Session, _ *window) windowHandle { return nopWindow(name) },
 		quitApp:   func() {},
-		emit:      func(string) {},
+		emit:      func(string, ...any) {},
+		setTitle:  func(string, string) {},
 		pickFile:  func(string, string, string) (string, error) { return "", nil },
 	}
 }
