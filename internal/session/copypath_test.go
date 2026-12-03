@@ -7,6 +7,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/hadi-susanto/mergediff/internal/dirdiff"
 )
 
 func TestCommonRel(t *testing.T) {
@@ -259,5 +261,104 @@ func mkdirs(t *testing.T, dirs ...string) {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestEntryChoices(t *testing.T) {
+	dir := realPath(t.TempDir())
+	repo := filepath.Join(dir, "repo")
+	mkdirs(t, filepath.Join(repo, ".git"), filepath.Join(repo, "src"), filepath.Join(dir, "tmp", "src"), filepath.Join(dir, "plain", "src"))
+	inRepo := write(t, filepath.Join(repo, "src"), "f.go", "package f\n")
+	tmp := write(t, filepath.Join(dir, "tmp", "src"), "f.go", "package f // old\n")
+	plain := write(t, filepath.Join(dir, "plain", "src"), "f.go", "package f // plain\n")
+	link := filepath.Join(dir, "tmp", "src", "link.go")
+	if err := os.Symlink(inRepo, link); err != nil {
+		t.Skipf("symlinks not available: %v", err)
+	}
+	tests := []struct {
+		name string
+		e    dirdiff.Entry
+		want []string
+	}{
+		{"right side in a working tree (git difftool -d: a symlink)",
+			dirdiff.Entry{Path: "src/f.go", Left: tmp, Right: link},
+			[]string{"name=f.go", "entry=src/f.go", "repo=src/f.go", "left=" + tmp, "right=" + inRepo}},
+		{"the right side is preferred for the repository",
+			dirdiff.Entry{Path: "src/f.go", Left: plain, Right: inRepo},
+			[]string{"name=f.go", "entry=src/f.go", "repo=src/f.go", "left=" + plain, "right=" + inRepo}},
+		{"the left side when the right is not in a repository",
+			dirdiff.Entry{Path: "src/f.go", Left: inRepo, Right: plain},
+			[]string{"name=f.go", "entry=src/f.go", "repo=src/f.go", "left=" + inRepo, "right=" + plain}},
+		{"deleted: no right file",
+			dirdiff.Entry{Path: "src/f.go", Left: tmp},
+			[]string{"name=f.go", "entry=src/f.go", "repo!" + reasonNoRepo, "left=" + tmp, "right!" + reasonMissing}},
+		{"added in a repository: no left file",
+			dirdiff.Entry{Path: "src/f.go", Right: inRepo},
+			[]string{"name=f.go", "entry=src/f.go", "repo=src/f.go", "left!" + reasonMissing, "right=" + inRepo}},
+	}
+	for _, tt := range tests {
+		if got := choicesText(entryChoices(tt.e)); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s:\n got %q\nwant %q", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestDirDiffRowCopyChoices(t *testing.T) {
+	dir := realPath(t.TempDir())
+	left, right := filepath.Join(dir, "left"), filepath.Join(dir, "right")
+	mkdirs(t, filepath.Join(left, "sub"), filepath.Join(right, "sub"))
+	l := write(t, filepath.Join(left, "sub"), "f.txt", "one\n")
+	r := write(t, filepath.Join(right, "sub"), "f.txt", "two\n")
+	s, err := StartDirDiff(left, right)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs, err := s.RowCopyChoices("sub/f.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"name=f.txt", "entry=sub/f.txt", "repo!" + reasonNoRepo, "left=" + l, "right=" + r}
+	if got := choicesText(cs); !reflect.DeepEqual(got, want) {
+		t.Errorf("RowCopyChoices:\n got %q\nwant %q", got, want)
+	}
+	if _, err := s.RowCopyChoices("sub/none.txt"); err == nil {
+		t.Error("an unknown path: no error")
+	}
+}
+
+func TestResolveRowCopyChoices(t *testing.T) {
+	dir := conflictRepo(t, map[string][3]string{
+		"sub/both.txt":      {"base\n", "mine\n", "theirs\n"},
+		"yours-deleted.txt": {"base\n", gone, "base theirs\n"},
+	})
+	s, err := StartResolve(dir, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	top := s.View().Paths[0]
+	cs, err := s.RowCopyChoices("sub/both.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"name=both.txt", "repo=sub/both.txt", "full=" + filepath.Join(top, "sub", "both.txt")}
+	if got := choicesText(cs); !reflect.DeepEqual(got, want) {
+		t.Errorf("text conflict:\n got %q\nwant %q", got, want)
+	}
+
+	// Deleted on disk (a modify/delete file removed by hand): the
+	// working-tree path all the same.
+	if err := os.Remove(filepath.Join(top, "yours-deleted.txt")); err != nil {
+		t.Fatal(err)
+	}
+	cs, err = s.RowCopyChoices("yours-deleted.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = []string{"name=yours-deleted.txt", "repo=yours-deleted.txt", "full=" + filepath.Join(top, "yours-deleted.txt")}
+	if got := choicesText(cs); !reflect.DeepEqual(got, want) {
+		t.Errorf("deleted on disk:\n got %q\nwant %q", got, want)
+	}
+	if _, err := s.RowCopyChoices("none.txt"); err == nil {
+		t.Error("an unknown path: no error")
 	}
 }
