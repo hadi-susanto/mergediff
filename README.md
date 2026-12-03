@@ -22,6 +22,9 @@ window with `mergediff resolve` (see [Git integration](GIT.md)).
   or *Merge…* one in the 3-way view
 - Editable 2-way diffs: each pane has its own *Load* and *Save*, and the
   texts are compared again as you type
+- Windows open on the first change (a merge on its first unresolved conflict)
+- Copy a pane's file name, or its path from the common folder, the
+  repository root or in full, from the pane header (`⧉` / `▾`) or the keyboard
 - A scratch mode for comparing pasted text (`mergediff` without arguments)
 - Find / replace and go to line in every text pane, and a language picker
   in the status bar (detected from the file name or a shebang)
@@ -30,8 +33,8 @@ window with `mergediff resolve` (see [Git integration](GIT.md)).
 
 ![mergediff, light theme](docs/screenshots/mergediff-light.png)
 
-More in [SCREENSHOT.md](SCREENSHOT.md): the dark theme, the Conflicts window
-and the directory diff.
+More in [SCREENSHOT.md](SCREENSHOT.md): the dark theme, copying a file's path,
+the Conflicts window and the directory diff.
 
 ## Installation
 
@@ -178,6 +181,28 @@ are not affected.
   once). Pick the syntax highlighting in the status bar. Scratch text cannot
   be saved yet: *Save* says so.
 
+Every diff and merge window opens on its **first change**: a merge on its
+first unresolved conflict (or its first change when none is left), a diff
+with the cursor in the right pane. `F7` then goes on to the next one.
+
+**Copy path:** each file pane's header (both panes of a diff, the Result of a
+merge) has `⧉`, which copies the file name, and `▾`, a menu of every form,
+each showing the text it copies:
+
+| Choice                    | Example                                                                          |
+|---------------------------|----------------------------------------------------------------------------------|
+| File name                 | `api.go`                                                                         |
+| Path from common folder   | `path-a/file-a.txt` for `/data/path-a/file-a.txt` vs `/data/path-b/other.txt`    |
+| Path from repository root | `internal/gui/api.go` (Git's form, without the repository's folder name)        |
+| Full path                 | `/home/me/mergediff/internal/gui/api.go`                                         |
+
+Symlinks are resolved first, so the working-tree side of `git difftool -d`
+copies its real path. In a file opened from a directory diff, the common
+folder is the file's path in the comparison. A choice that does not apply is
+disabled with the reason ("not in a Git repository"); a merge has no common
+folder. The repository is found by looking for `.git` above the file; no Git
+command is run.
+
 Files must be UTF-8 text; binary files and invalid UTF-8 are rejected (in
 `mergediff resolve` they can still be accepted whole). A missing BASE (Git's
 add/add conflicts) is treated as empty.
@@ -202,6 +227,11 @@ Keyboard shortcuts (Cmd instead of Ctrl on macOS):
 | `Ctrl+Z`            | undo (an "apply all" is one step)                                                 |
 | `Esc`               | cancel (asks first about unsaved edits); closes a diff, not a scratch window      |
 | `F5` / `Ctrl+Enter` | compare again (diff and scratch)                                                  |
+| `Ctrl+Shift+C`      | copy the file name of the focused pane (a merge: the Result)                      |
+| `Ctrl+Alt+Shift+C`  | open the copy-path menu (`Cmd+Option+Shift+C` on macOS): `↑` / `↓`, `Enter` or `1`–`4` copy, `Esc` closes |
+
+`Ctrl+C` still copies the selected text. If your desktop takes
+`Ctrl+Alt+Shift+C` for itself, use the `▾` button in the pane header.
 
 Search, in the focused pane (or the last one clicked); each follows its
 platform's convention:
