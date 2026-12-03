@@ -1,11 +1,13 @@
 package diff
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func split(s string) []string {
@@ -144,6 +146,72 @@ func TestLinesManyScatteredEdits(t *testing.T) {
 	for _, h := range hunks {
 		if h.A.Len() != 1 || h.B.Len() != 1 {
 			t.Fatalf("hunk %v is not a single-line change", h)
+		}
+	}
+}
+
+// numbered returns n lines "<prefix> i\n".
+func numbered(prefix string, n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = fmt.Sprintf("%s %d\n", prefix, i)
+	}
+	return out
+}
+
+// A fully rewritten file is quadratic for an exact diff (about a minute at
+// 100,000 lines): over the budget the diff is bounded in time, and still
+// turns a into b.
+func TestLinesLargeRewriteIsBounded(t *testing.T) {
+	for _, n := range []int{20_000, 100_000} {
+		a, b := numbered("old", n), numbered("new", n)
+		// Keep some common lines, so it is not just one replaced block.
+		for i := 0; i < n; i += 97 {
+			b[i] = a[i]
+		}
+		start := time.Now()
+		hunks := Lines(a, b)
+		if took := time.Since(start); took > 3*time.Second {
+			t.Errorf("%d lines: took %v", n, took)
+		}
+		checkHunks(t, a, b, hunks)
+	}
+}
+
+// Large files with few changes stay exact: the estimate keeps them under
+// the budget.
+func TestLinesLargeFileFewEditsIsExact(t *testing.T) {
+	a := numbered("line", 100_000)
+	b := slices.Clone(a)
+	for i := 500; i < len(b); i += 2_000 {
+		b[i] = "changed\n"
+	}
+	hunks := Lines(a, b)
+	checkHunks(t, a, b, hunks)
+	if len(hunks) != 50 {
+		t.Fatalf("%d hunks, want 50 one-line replacements", len(hunks))
+	}
+	for _, h := range hunks {
+		if h.A.Len() != 1 || h.B.Len() != 1 {
+			t.Fatalf("hunk %v is not a one-line replacement", h)
+		}
+	}
+}
+
+func TestWork(t *testing.T) {
+	tests := []struct {
+		a, b string
+		want int
+	}{
+		{"abc", "abc", 0},
+		{"abXc", "abc", 1 * 1}, // one line left after trimming, one unmatched
+		{"xyz", "uvw", 6 * 6},  // nothing in common
+		{"abcd", "dcba", 0},    // only moved: no unmatched line (D estimated low)
+		{"aab", "abb", 2 * 2},  // after trimming "a"…"b": "a" vs "b"
+	}
+	for _, tt := range tests {
+		if got := work([]rune(tt.a), []rune(tt.b)); got != tt.want {
+			t.Errorf("work(%q, %q) = %d, want %d", tt.a, tt.b, got, tt.want)
 		}
 	}
 }
