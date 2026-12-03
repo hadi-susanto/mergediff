@@ -254,10 +254,14 @@ body {
   border-right: none;
 }
 
+/* Every header is as tall as one with buttons (.pane-btn: 18px), so panes
+   with and without header buttons (a merge's Result and its sides) keep
+   their lines aligned. */
 .pane-header {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 31px;
   padding: 6px 12px;
   color: var(--chrome-muted);
   border-bottom: 1px solid var(--chrome-border);
