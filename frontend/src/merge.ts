@@ -26,7 +26,7 @@ import {
 } from "./highlight.ts";
 import { installShortcuts } from "./keys.ts";
 import { sliceLines, splitLines, type CharSpan, type MergeChunk, type Side, type Source } from "./model.ts";
-import { step, targets, type Direction } from "./nav.ts";
+import { landing, step, targets, type Direction } from "./nav.ts";
 import { createEditablePane, createReadOnlyPane, searchActions, type Pane } from "./panes.ts";
 import { ScrollSync } from "./scrollsync.ts";
 import { createMergeToolbar, type MergeToolbarActions } from "./toolbar.ts";
@@ -283,6 +283,16 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   paintCharMarks(localPane, "local", init.tracked, input.base, input.local, backend.charDiff).catch(logCharDiffError);
   paintCharMarks(remotePane, "remote", init.tracked, input.base, input.remote, backend.charDiff).catch(logCharDiffError);
   result.view.focus();
+  // Open on the first unresolved conflict (else the first change), as the
+  // conflict / change buttons would go to it. After the first layout, so
+  // scroll sync aligns the side panes.
+  requestAnimationFrame(() => {
+    const tracked = result.view.state.field(chunkField);
+    const k = landing(tracked);
+    if (k < 0) return;
+    const pos = tracked[k].from;
+    result.view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "center" }) });
+  });
 
   let local = 0;
   let remote = 0;
