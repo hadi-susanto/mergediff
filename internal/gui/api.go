@@ -288,7 +288,7 @@ func (w *Windows) SaveSide(ctx context.Context, side, text string, force bool) e
 	if err := s.SaveSide(side, text, force); err != nil {
 		return err
 	}
-	w.entrySaved(name)
+	w.entrySaved(name, s)
 	return nil
 }
 

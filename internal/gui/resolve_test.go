@@ -124,3 +124,31 @@ func TestWindowsOpenMerge(t *testing.T) {
 		t.Errorf("show changes of a text conflict = %v, want ErrCannotOpen", err)
 	}
 }
+
+// While AcceptSide resolves a file, its merge window cannot open (it would
+// show stages that are being replaced), and a second accept of it is
+// refused.
+func TestWindowsAcceptingBlocksMergeWindows(t *testing.T) {
+	w, _, _ := fakeWindows()
+	win := newWindowState(diffSession())
+	w.openMain(win)
+	w.accepting[childKey{mainWindowName, mergeKey("a.txt")}] = true
+	if err := w.openChild(mainWindowName, mergeKey("a.txt"), diffSession()); !errors.Is(err, errAccepting) {
+		t.Errorf("open while accepting = %v, want errAccepting", err)
+	}
+	if err := w.openChild(mainWindowName, mergeKey("b.txt"), diffSession()); err != nil {
+		t.Errorf("another file: %v", err)
+	}
+	if _, err := w.acceptSide(mainWindowName, win, []string{"a.txt"}, gitconflict.Yours); !errors.Is(err, errAccepting) {
+		t.Errorf("second accept = %v, want errAccepting", err)
+	}
+	delete(w.accepting, childKey{mainWindowName, mergeKey("a.txt")})
+
+	// An accept marks its files only while it runs, also when it fails.
+	if _, err := w.acceptSide(mainWindowName, win, []string{"c.txt"}, gitconflict.Yours); !errors.Is(err, errWrongMode) {
+		t.Fatalf("accept from a diff window = %v, want errWrongMode", err)
+	}
+	if len(w.accepting) != 0 {
+		t.Errorf("marks left after the accept: %v", w.accepting)
+	}
+}

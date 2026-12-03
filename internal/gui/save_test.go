@@ -123,7 +123,7 @@ func TestEntrySaved(t *testing.T) {
 	if err := child.sess.(*session.DiffSession).SaveSide(session.SideRight, "a\n", false); err != nil {
 		t.Fatal(err)
 	}
-	w.entrySaved("child-1")
+	w.entrySaved("child-1", child.session())
 	if len(events) != 1 || events[0] != entrySavedEvent(mainWindowName) {
 		t.Fatalf("events = %v", events)
 	}
@@ -133,8 +133,8 @@ func TestEntrySaved(t *testing.T) {
 	}
 
 	events = nil
-	w.entrySaved(mainWindowName) // not a child
-	w.entrySaved("child-9")      // unknown
+	w.entrySaved(mainWindowName, mainWin.session()) // not a child
+	w.entrySaved("child-9", nil)                    // unknown
 	if len(events) != 0 {
 		t.Errorf("events for other windows: %v", events)
 	}
@@ -223,7 +223,7 @@ func TestEntrySavedUntied(t *testing.T) {
 	if _, err := child.sess.(*session.DiffSession).OpenSide(session.SideRight, filepath.Join(dir, "other.txt")); err != nil {
 		t.Fatal(err)
 	}
-	w.entrySaved("child-1")
+	w.entrySaved("child-1", child.session())
 	if len(events) != 0 {
 		t.Errorf("events after saving an untied window = %v", events)
 	}

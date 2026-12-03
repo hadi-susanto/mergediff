@@ -48,6 +48,9 @@ type Windows struct {
 	nextChild int
 	// navOrder is each list window's file order (SetNavOrder), by name.
 	navOrder map[string][]NavRow
+	// accepting are the merge windows that may not open while AcceptSide
+	// resolves their files.
+	accepting map[childKey]bool
 
 	// newWindow creates the window name showing sess. Set by Run;
 	// tests fake it.
@@ -72,6 +75,7 @@ func newWindows() *Windows {
 	return &Windows{
 		wins:      map[string]*winEntry{},
 		navOrder:  map[string][]NavRow{},
+		accepting: map[childKey]bool{},
 		newWindow: func(name string, _ session.Session, _ *window) windowHandle { return nopWindow(name) },
 		quitApp:   func() {},
 		emit:      func(string, ...any) {},
@@ -114,6 +118,10 @@ func (w *Windows) openChild(parent, key string, sess session.Session) error {
 		}
 		return nil
 	}
+	if w.accepting[childKey{parent, key}] {
+		w.mu.Unlock()
+		return fmt.Errorf("open window for %s: %w", key, errAccepting)
+	}
 	w.nextChild++
 	name := fmt.Sprintf("child-%d", w.nextChild)
 	win := newWindowState(sess)
@@ -128,6 +136,13 @@ func (w *Windows) openChild(parent, key string, sess session.Session) error {
 	w.create(name, win)
 	return nil
 }
+
+// childKey names a child window: its parent's name and its key.
+type childKey struct{ parent, key string }
+
+// errAccepting is returned when opening a merge window for a file that
+// AcceptSide is resolving.
+var errAccepting = errors.New("a side is being accepted for it")
 
 // childLocked returns parent's child entry for key, or nil. w.mu is held.
 func (w *Windows) childLocked(parent, key string) *winEntry {
@@ -177,30 +192,38 @@ func (w *Windows) openEntry(parent string, win *window, path string) error {
 // entry: "entry:" + its path.
 const entryKeyPrefix = "entry:"
 
-// entrySaved: window name saved a file. If it shows a directory
-// comparison's entry, its list is told to compare the entry again.
-func (w *Windows) entrySaved(name string) {
+// entrySaved: window name's session saved saved a file. If it shows a
+// directory comparison's entry, its list is told to compare the entry
+// again. The key is read together with the window's session, so a save
+// that finished after the window switched files (SwitchFile changes both
+// under w.mu) is not credited to the new file.
+func (w *Windows) entrySaved(name string, saved session.Session) {
 	w.mu.Lock()
 	e := w.wins[name]
 	var parent *winEntry
-	if e != nil && e.parent != "" {
-		parent = w.wins[e.parent]
+	var key, parentName string
+	if e != nil && e.parent != "" && e.win.session() == saved {
+		parent, key, parentName = w.wins[e.parent], e.key, e.parent
 	}
 	w.mu.Unlock()
-	if e == nil || parent == nil || !strings.HasPrefix(e.key, entryKeyPrefix) {
+	if parent == nil || !strings.HasPrefix(key, entryKeyPrefix) {
 		return
 	}
 	// A pane switched to another file with Load: no longer the entry.
-	if u, ok := e.win.session().(interface{ Untied() bool }); ok && u.Untied() {
+	if u, ok := saved.(untier); ok && u.Untied() {
 		return
 	}
 	dir, ok := parent.win.session().(*session.DirDiffSession)
 	if !ok {
 		return
 	}
-	dir.MarkSaved(strings.TrimPrefix(e.key, entryKeyPrefix))
-	w.emit(entrySavedEvent(e.parent))
+	dir.MarkSaved(strings.TrimPrefix(key, entryKeyPrefix))
+	w.emit(entrySavedEvent(parentName))
 }
+
+// untier is a diff session that a pane's Load can untie from its
+// directory-comparison entry.
+type untier interface{ Untied() bool }
 
 // mergeKey is the child-window key of a conflicted file's merge window.
 func mergeKey(path string) string { return "merge:" + path }
@@ -282,15 +305,31 @@ var errMergeOpen = errors.New("its merge window is open; save or cancel it first
 
 // acceptSide resolves paths from window parent's resolve session, unless
 // one of them is open in a merge window.
+// While it runs, those files' merge windows cannot open (errAccepting).
 func (w *Windows) acceptSide(parent string, win *window, paths []string, side gitconflict.Side) (session.ConflictList, error) {
 	w.mu.Lock()
 	for _, p := range paths {
-		if w.childLocked(parent, mergeKey(p)) != nil {
+		k := childKey{parent, mergeKey(p)}
+		if w.childLocked(parent, k.key) != nil {
 			w.mu.Unlock()
 			return session.ConflictList{}, fmt.Errorf("%s: %w", p, errMergeOpen)
 		}
+		if w.accepting[k] {
+			w.mu.Unlock()
+			return session.ConflictList{}, fmt.Errorf("%s: %w", p, errAccepting)
+		}
+	}
+	for _, p := range paths {
+		w.accepting[childKey{parent, mergeKey(p)}] = true
 	}
 	w.mu.Unlock()
+	defer func() {
+		w.mu.Lock()
+		for _, p := range paths {
+			delete(w.accepting, childKey{parent, mergeKey(p)})
+		}
+		w.mu.Unlock()
+	}()
 	res, err := as[*session.ResolveSession](win, "AcceptSide")
 	if err != nil {
 		return session.ConflictList{}, err
