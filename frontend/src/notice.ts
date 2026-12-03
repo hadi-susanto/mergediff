@@ -3,18 +3,30 @@
 // a role="status" element, so screen readers (and the AT-SPI e2e tests)
 // see its text.
 
-let current: { el: HTMLElement; timer: number } | null = null;
+export interface NoticeOptions {
+  /**
+   * Close at once on the next key, mouse press or edit anywhere except on
+   * the anchor itself (pressing the anchor again is the notice's answer).
+   */
+  closeOnInput?: boolean;
+  /** Called once when the notice goes away (timer, input or a new notice). */
+  onClose?: () => void;
+}
+
+let current: { el: HTMLElement; timer: number; done: () => void } | null = null;
 
 /** Removes the notice on screen, if any. */
 export function hideNotice(): void {
   if (!current) return;
-  clearTimeout(current.timer);
-  current.el.remove();
+  const { el, timer, done } = current;
   current = null;
+  clearTimeout(timer);
+  el.remove();
+  done();
 }
 
 /** Shows text under anchor for ms milliseconds. */
-export function showNotice(anchor: HTMLElement, text: string, ms: number): void {
+export function showNotice(anchor: HTMLElement, text: string, ms: number, o: NoticeOptions = {}): void {
   hideNotice();
   const el = document.createElement("div");
   el.className = "notice";
@@ -27,5 +39,21 @@ export function showNotice(anchor: HTMLElement, text: string, ms: number): void 
   el.style.left = `${left}px`;
   el.style.top = `${a.bottom + 7}px`;
   el.style.setProperty("--arrow-x", `${a.left + a.width / 2 - left}px`);
-  current = { el, timer: window.setTimeout(hideNotice, ms) };
+
+  const input = (e: Event) => {
+    if (e.target instanceof Node && anchor.contains(e.target)) return;
+    if (current?.el === el) hideNotice();
+  };
+  const kinds = ["keydown", "mousedown", "input"] as const;
+  if (o.closeOnInput) {
+    // After the event that showed the notice has finished.
+    setTimeout(() => {
+      if (current?.el === el) for (const k of kinds) window.addEventListener(k, input, true);
+    });
+  }
+  const done = () => {
+    for (const k of kinds) window.removeEventListener(k, input, true);
+    o.onClose?.();
+  };
+  current = { el, timer: window.setTimeout(hideNotice, ms), done };
 }
