@@ -49,6 +49,8 @@ KEYSYMS = {
     "Home": 0xFF50,
     "Up": 0xFF52,
     "Down": 0xFF54,
+    "Left": 0xFF51,
+    "Right": 0xFF53,
     **{str(n): 0x30 + n for n in range(10)},
 }
 

@@ -102,8 +102,9 @@ ui sleep 3.5 key F7
 check "filter cleared: the next file again" notice "next file: c.txt"
 ui sleep 3.5
 focus "$LIST"
-# Grouped rows: 0 (root), 1 a, 2 b, 3 c, 4 z/ (clicking a header folds it), 5 d.
-ui click "Group by directory" sleep 0.5 clickin "$LIST" 300 $((108 + 32 * 4 + 16))
+# Grouped: (root) a b c, then z/ d. End selects d, ← its header, ← folds
+# it. The checkbox keeps the focus: back to the list through the filter (↓).
+ui click "Group by directory" key ctrl+f key Down key End key Left key Left
 sleep 0.5
 focus "mergediff — b.txt"
 ui sleep 1 key F7 sleep 0.5 key F7
