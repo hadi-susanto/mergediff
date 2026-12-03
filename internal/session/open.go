@@ -24,20 +24,28 @@ type PaneFile struct {
 // ErrTooLarge is returned for a file over textio.MaxOpenSize.
 var ErrTooLarge = errors.New("larger than 5 MB")
 
-// readPane reads path for a pane: a regular file of at most
-// textio.MaxOpenSize, valid UTF-8 text (textio's errors otherwise).
-func readPane(path string) (PaneFile, textio.File, textio.Stamp, error) {
+// readText reads path as a diff pane's text: a regular file of at most
+// textio.MaxOpenSize (ErrTooLarge), valid UTF-8 (textio's errors
+// otherwise), with its stamp. Every file a diff window shows comes
+// through here: the command line, a directory comparison's entry (its
+// size may have changed since the comparison) and Load.
+func readText(path string) (textio.File, textio.Stamp, error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return PaneFile{}, textio.File{}, textio.Stamp{}, err
+		return textio.File{}, textio.Stamp{}, err
 	}
 	if info.IsDir() {
-		return PaneFile{}, textio.File{}, textio.Stamp{}, fmt.Errorf("%s is a directory", path)
+		return textio.File{}, textio.Stamp{}, fmt.Errorf("%s is a directory", path)
 	}
 	if info.Size() > textio.MaxOpenSize {
-		return PaneFile{}, textio.File{}, textio.Stamp{}, fmt.Errorf("%s is %w", path, ErrTooLarge)
+		return textio.File{}, textio.Stamp{}, fmt.Errorf("%s is %w", path, ErrTooLarge)
 	}
-	f, st, err := textio.ReadFileStamp(path)
+	return textio.ReadFileStamp(path)
+}
+
+// readPane reads path for a pane (readText) and describes it.
+func readPane(path string) (PaneFile, textio.File, textio.Stamp, error) {
+	f, st, err := readText(path)
 	if err != nil {
 		return PaneFile{}, textio.File{}, textio.Stamp{}, err
 	}

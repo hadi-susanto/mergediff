@@ -76,11 +76,11 @@ func (s *DiffSession) ExitCode(code int, quit bool) int { return code }
 // LoadDiff loads LEFT and RIGHT for a two-way diff whose panes can be
 // edited and saved.
 func LoadDiff(left, right string) (*DiffSession, error) {
-	l, ls, err := textio.ReadFileStamp(left)
+	l, ls, err := readText(left)
 	if err != nil {
 		return nil, fmt.Errorf("read LEFT: %w", err)
 	}
-	r, rs, err := textio.ReadFileStamp(right)
+	r, rs, err := readText(right)
 	if err != nil {
 		return nil, fmt.Errorf("read RIGHT: %w", err)
 	}
@@ -112,7 +112,7 @@ func LoadPair(left, right, title string) (*DiffSession, error) {
 			sides[i] = &diffSide{refused: "this file does not exist on this side"}
 			continue
 		}
-		f, st, err := textio.ReadFileStamp(path)
+		f, st, err := readText(path)
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", [2]string{"LEFT", "RIGHT"}[i], err)
 		}
