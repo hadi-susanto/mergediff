@@ -75,9 +75,10 @@ ui click "Copy file name#0"
 check "the name follows the loaded file" copied "outside.txt"
 ui click "Copy path#0"
 check "outside the repository the repository row says why" ui find "not in a Git repository"
-check "the common folder is computed from the new pair" ui find "repo/src/path-b/other-file.txt"
 ui key Escape
 check "Esc closed only the menu" kill -0 "$APP_PID"
+ui click "Copy path#1" key 2
+check "the other pane's common folder is computed from the new pair" copied "repo/src/path-b/other-file.txt"
 ui key Escape
 finish_app
 check "closes with exit 0" test $RC -eq 0
