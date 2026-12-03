@@ -32,6 +32,10 @@ import * as merge$0 from "../merge/models.js";
 // @ts-ignore: Unused imports
 import * as session$0 from "../session/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * AcceptSide resolves the calling window's conflicts at paths by taking
  * side ("yours" or "theirs"), and returns the refreshed list. Files open in
@@ -39,6 +43,15 @@ import * as session$0 from "../session/models.js";
  */
 export function AcceptSide(paths: string[] | null, side: gitconflict$0.Side): $CancellablePromise<session$0.ConflictList> {
     return $Call.ByID(3822929128, paths, side);
+}
+
+/**
+ * AdjacentFile returns the file the calling file window would move to:
+ * the next (dir 1) or previous (dir -1) file of its list that can be
+ * opened and is not open in another window.
+ */
+export function AdjacentFile(dir: number): $CancellablePromise<$models.Adjacent> {
+    return $Call.ByID(1514180483, dir);
 }
 
 /**
@@ -214,6 +227,15 @@ export function SetDirty(dirty: boolean): $CancellablePromise<void> {
 }
 
 /**
+ * SetNavOrder records the calling list window's files in the order it
+ * shows them (filter, chips, grouping and folded groups applied). File
+ * windows opened from it move through this order.
+ */
+export function SetNavOrder(rows: $models.NavRow[] | null): $CancellablePromise<void> {
+    return $Call.ByID(3513270394, rows);
+}
+
+/**
  * Settings returns the effective settings of the calling window.
  */
 export function Settings(): $CancellablePromise<{ [_ in string]?: string } | null> {
@@ -225,6 +247,17 @@ export function Settings(): $CancellablePromise<{ [_ in string]?: string } | nul
  */
 export function ShowChanges(path: string): $CancellablePromise<void> {
     return $Call.ByID(3741482463, path);
+}
+
+/**
+ * SwitchFile makes the calling file window show path, another file of its
+ * list, instead of its file: the session is built as when the list opens
+ * it, the window is re-keyed (the list then knows it as path's window) and
+ * the list is told. The frontend settles unsaved edits first and reloads
+ * afterwards.
+ */
+export function SwitchFile(path: string): $CancellablePromise<void> {
+    return $Call.ByID(972913345, path);
 }
 
 /**
