@@ -13,6 +13,9 @@ export interface NoticeOptions {
   onClose?: () => void;
 }
 
+/** Keys that only modify the next one: pressing them does not close the notice. */
+const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph"]);
+
 let current: { el: HTMLElement; timer: number; done: () => void } | null = null;
 
 /** Removes the notice on screen, if any. */
@@ -42,6 +45,8 @@ export function showNotice(anchor: HTMLElement, text: string, ms: number, o: Not
 
   const input = (e: Event) => {
     if (e.target instanceof Node && anchor.contains(e.target)) return;
+    // A modifier alone is the start of a combination (Shift of Shift+F7).
+    if (e instanceof KeyboardEvent && MODIFIERS.has(e.key)) return;
     if (current?.el === el) hideNotice();
   };
   const kinds = ["keydown", "mousedown", "input"] as const;
