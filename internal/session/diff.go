@@ -20,6 +20,9 @@ type DiffSession struct {
 	sides [2]*diffSide
 	// untied: a pane was switched to another file (OpenSide).
 	untied bool
+	// entry is the path ("/" separators) of the directory comparison's
+	// entry the window shows; "" when not opened from a comparison.
+	entry string
 }
 
 // diffSide is the file behind one pane of a diff.
