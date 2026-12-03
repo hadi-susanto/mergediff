@@ -53,6 +53,11 @@ XWayland is unverified. The app itself is not X11-specific.
 - `shortcuts.sh` — F7 / Shift+F7, Ctrl+Shift+A and its single-step undo,
   Ctrl+S with and without conflicts, Esc in dialogs and windows, undo not
   touching earlier typing, the diff window
+- `firstchange.sh` — windows open on their first change: a merge on its
+  first unresolved conflict (or first change with `--auto-apply` and none
+  left), a diff on its first change with the caret in the right pane (F7
+  goes on to the second), identical files at line 1; typing right after
+  opening and saving proves where the caret landed
 - `settings.sh` — `mergediff settings` (set keeps comments, bad values
   leave the file alone), a dark theme and maximized window from the config
   file, `--theme` / `--window-state` overriding it, no frame painted in the
@@ -75,6 +80,13 @@ XWayland is unverified. The app itself is not X11-specific.
   switches to the file (title, compare, Save in its line endings, no undo
   back), a binary file is refused, unsaved edits are asked about first,
   scratch takes the text in one undo step and the language follows
+- `copypath.sh` — copy path: `⧉` and the `▾` menu in a diff inside a
+  temporary repository (common folder, repository path without its folder
+  name, full path; Enter, digits, Esc closing only the menu), Ctrl+Shift+C
+  and Ctrl+Alt+Shift+C, the choices after Load, a merge's Result-only
+  control without a common-folder row, and `git difftool -d` (entry path,
+  the working-tree side's real path, the temporary left side). The
+  clipboard is checked by pasting into an editable pane and saving it
 - `scratch.sh` — `mergediff` without arguments: typing into both panes
   compares them, Refresh by F5, Ctrl+Enter and the button, Save refused (a
   dialog on a click, the status bar for Ctrl+S), Esc not closing, Close

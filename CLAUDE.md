@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** and **2-way diff** GUI tool, inspired by the JetBrains merge tool. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3).
+Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** and **2-way diff** GUI tool, inspired by the JetBrains merge tool. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3). Windows open on their first change, and a pane's file path can be copied in several forms (Feature 4).
 
 ## Working rules
 
@@ -71,7 +71,8 @@ mergediff/
     session/              # What a window shows: the Session interface (View, ExitCode) and one
                           #   type per file: DiffSession, ScratchSession (Compare), MergeSession,
                           #   DirDiffSession (comparison in the background), ResolveSession;
-                          #   view.go: View / Texts / MergeView, the JSON the frontend gets
+                          #   view.go: View / Texts / MergeView, the JSON the frontend gets;
+                          #   copypath.go: copy-path choices (name, common folder, repo, full)
     gitconflict/          # Git access for `resolve`: repo, unmerged list, stages, accept, operation,
                           #   labels, the rebase swap (sides.go), edited-since-stopped check
     textio/               # Reading/writing files, line endings, binary detection
@@ -100,9 +101,12 @@ mergediff/
       scrollsync.ts       # Chunk-aligned scrolling
       connectors.ts       # SVG curves between panes
       toolbar.ts          # Toolbar, navigation, conflict counter, shortcuts
-      nav.ts              # DOM-free previous / next chunk lookup
+      nav.ts              # DOM-free previous / next chunk lookup, the landing chunk on open
       keys.ts             # Window-wide keyboard shortcuts
       dialogs.ts          # Modal dialogs on <dialog>
+      notice.ts           # Floating notice under an element ("Copied: …"), closed by a timer
+      copypath.ts         # DOM-free copy-path menu logic: preview shortening, default, row movement
+      copymenu.ts         # Copy-path control after a pane's title (⧉ copies the name, ▾ the menu)
       languages.ts        # Syntax highlighting by language id, parsers loaded on demand
       langnames.ts        # DOM-free language id → display name (the picker's list)
       langmenu.ts         # Status-bar language picker (text button, menu opening upward)
@@ -125,15 +129,18 @@ mergediff/
     mergediff-mockup-dark.png
     mergediff-dir-diff{,-grouped}-{light,dark}.png    # directory diff (docs/specs/01-directory-diff.md)
     mergediff-dir-merge{,-grouped}-{light,dark}.png   # conflicts window (docs/specs/02-resolve-conflicts.md)
+    mergediff-copy-path-{diff,difftool,merge}-{light,dark}.png  # copy path (docs/specs/06-…)
   docs/screenshots/       # Screenshots of the real app (shown in SCREENSHOT.md)
     mergediff-{light,dark}.png                        # testdata/dev merge, 1280×400
     mergediff-resolve{,-grouped}-{light,dark}.png     # conflict-repo.sh, 1400×860
+    mergediff-copy-path-{light,dark}.png              # testdata/dev/dirdiff file, menu open, 1280×400
   docs/specs/             # Instructions for each feature / refactor, NN-name.md (next number for a new one)
     01-directory-diff.md      # Feature 1 (done)
     02-resolve-conflicts.md   # Feature 2 (done)
     03-refactor.md            # Refactor 1: command line (done)
     04-refactor-gui.md        # Refactor 2: internal/gui and typed sessions (done)
     05-editing-and-search.md  # Feature 3: editing, Load / Save, search, language (done)
+    06-first-change-and-copy-path.md  # Feature 4: open on the first change, copy path (done)
   .gitignore              # Must cover all build/dev output (see "Makefile")
   Makefile                # Dev, build, test and release automation
   LICENSE                 # MIT
@@ -600,7 +607,18 @@ SaveSide(ctx, side, text string, force bool) error // diff: write one pane's fil
 OpenFile(ctx, side string) (session.PaneFile, error) // diff, scratch: file dialog + OpenSide; Path "" = cancelled
 DirRecheck(ctx) ([]session.EntryUpdate, error) // dirdiff: entries saved from their windows, compared again
 UnsavedEntries(ctx) ([]string, error)     // dirdiff: diff windows with unsaved edits
+CopyChoices(ctx, pane string) ([]session.CopyChoice, error) // diff: "left" | "right"; merge: "result"
 ```
+
+**Copy path** (`internal/session/copypath.go`): `CopyChoices` lists, in
+order, `name`, `common` (path below the deepest folder both panes' files
+share; a directory-diff child's entry path while not untied), `repo` (from
+the nearest folder above holding `.git`, directory or file; no `git`
+process) and `full`, with symlinks resolved and `/` in relative forms. A
+kind that can never apply in the window is left out (`common` in a merge
+and in Show changes); one that depends on the file has an empty `Text`
+and a `Reason` ("no common folder", "both panes are the same file", "not
+in a Git repository", "the file does not exist on this side").
 
 **Saving and loading in a diff** (`internal/session/diff.go`, `open.go`): a
 `DiffSession` keeps per side `{path, eol, stamp, refused}`. `SaveSide` fails
@@ -695,7 +713,7 @@ becomes LF. `Esc` does not close (it would lose pasted text); closing exits
 
 ### Design reference
 
-`docs/mockups/mergediff-mockup-light.png` and `docs/mockups/mergediff-mockup-dark.png` are a **visual reference** for the first version of the 3-way merge window (newer parts, such as the status-bar language picker, the search bar and the diff panes' header buttons, are not in them), not a pixel-exact implementation target: follow their overall layout and colour scheme, but the text in this file is authoritative wherever they differ. The mockups show:
+`docs/mockups/mergediff-mockup-light.png` and `docs/mockups/mergediff-mockup-dark.png` are a **visual reference** for the first version of the 3-way merge window (newer parts, such as the status-bar language picker, the search bar and the diff panes' header buttons, are not in them; the copy-path control has its own `mergediff-copy-path-*` mockups), not a pixel-exact implementation target: follow their overall layout and colour scheme, but the text in this file is authoritative wherever they differ. The mockups show:
 
 - **Title bar:** `mergediff — <file name>`.
 - **Toolbar**, left to right: "✦ Apply non-conflicting changes" with a `▾` dropdown in the same control, `↑` / `↓` previous / next change, previous / next conflict buttons (**required**, though not drawn in the mockup), a red "N conflict(s) left" pill; on the far right, `Cancel` (outlined) and `Save` (filled, primary).
@@ -741,8 +759,9 @@ Keyboard shortcuts:
 - `Ctrl/Cmd+S` save (diff: the focused pane)
 - `F7` / `Shift+F7` next / previous change
 - `Ctrl/Cmd+Shift+A` apply all non-conflicting changes
-- `Esc` cancel (with confirmation if there are unsaved edits); not in scratch mode; yields to an open search bar, go-to-line dialog or language menu
+- `Esc` cancel (with confirmation if there are unsaved edits); not in scratch mode; yields to an open search bar, go-to-line dialog, language menu or copy-path menu
 - `F5` / `Ctrl/Cmd+Enter` compare again (diff, scratch)
+- `Ctrl+Shift+C` / `Cmd+Shift+C` copy the target pane's file name (merge: Result); `Ctrl+Alt+Shift+C` / `Cmd+Option+Shift+C` open its copy-path menu (`↑` / `↓` / `Home` / `End` over enabled rows, `Enter` or `1`–`9` copy, `Esc` closes). `Ctrl/Cmd+C` stays the editor's copy.
 - Search, by OS (`keys.ts` `keyAction`, the platform injected): find `Ctrl+F` / `Cmd+F`; replace `Ctrl+H`, `Ctrl+R` / `Cmd+R`, `Cmd+Option+F`; next / previous `F3` / `Shift+F3` / `Cmd+G` / `Cmd+Shift+G`; go to line `Ctrl+G` / `Cmd+L`. They act on the focused pane, or the last one clicked. In dirview / resolveview `Ctrl/Cmd+F` focuses the filter.
 
 Behavior:
@@ -752,6 +771,8 @@ Behavior:
 - **Connectors:** an SVG overlay between panes draws a filled curve from each chunk on the side to its position in the Result. Redraw on scroll, resize and edit, throttled with `requestAnimationFrame`.
 - Saving with unresolved conflicts asks for confirmation. Closing with unsaved changes asks for confirmation.
 - Syntax highlighting chosen by `session.DetectLanguage` (file name, names without extension such as `Dockerfile`, then the first line: shebang, `<?xml`, `<?php`, `<!DOCTYPE html`); plain text if unknown. The status bar's language picker overrides it for the window.
+- **Opening lands on the first change:** a diff (files, directory-diff child, Show changes) puts the caret and focus in the right pane at the first change, scrolled to the centre (also after Load, never after comparing again); a merge puts the caret in Result at the first unresolved conflict, else the first change (`nav.ts` `landing`). `F7` continues with the next change.
+- **Copy path:** a `⧉` / `▾` control right after the title of both diff panes (not scratch) and of a merge's Result (`copymenu.ts`): `⧉` copies the file name, `▾` opens the menu of `CopyChoices`, each row with its label and the text it copies (shortened in the middle) or its reason. A copy shows a `Copied: …` notice for 1.5 s (`notice.ts`). Every pane header is at least 31 px tall (as one with buttons), so a merge's Result lines stay aligned with its sides.
 - Must stay responsive for files up to ~10,000 lines.
 
 ### Directory diff window (`dirview.ts`)
@@ -926,6 +947,15 @@ Note: the Makefile's `build`, `test`, `check` and `version` targets are useful e
 4. Load per pane (`OpenSide`, `OpenFile` with the system dialog,
    `docload.ts`), `load.sh`.
 5. README, GIT.md, this file.
+
+### Feature 4 — First change and copy path (docs/specs/06-first-change-and-copy-path.md, done)
+
+1. Windows open on their first change (`nav.ts` `landing`, `diffview.ts`
+   `land`, `merge.ts`), `firstchange.sh`.
+2. Copy path: `session.CopyChoices` (`copypath.go`), the bound
+   `CopyChoices`, `notice.ts`, `copymenu.ts` / `copypath.ts`, the copy
+   shortcuts in `keys.ts`, `copypath.sh`.
+3. README, SCREENSHOT.md (new copy-path screenshots), this file.
 
 ## Useful commands
 
