@@ -65,7 +65,8 @@ mergediff/
     gui/                  # The window layer, the only internal package importing Wails:
                           #   run.go (Run, Options), options.go (window options), registry.go
                           #   (Windows: windows by name, child windows), api.go (every bound
-                          #   method), window.go (one window's state), events.go (event names)
+                          #   method), window.go (one window's state), events.go (event names),
+                          #   release_linux.go (frees a closed window's web view: Wails leak)
     config/               # Settings registry, TOML config file, flag/file/default layering
     session/              # What a window shows: the Session interface (View, ExitCode) and one
                           #   type per file: DiffSession, ScratchSession (Compare), MergeSession,
