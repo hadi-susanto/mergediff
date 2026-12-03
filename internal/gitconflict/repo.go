@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // ErrOutsideRepo is returned for a PATH argument outside the working tree.
@@ -24,6 +25,10 @@ type Repo struct {
 	Version Version
 
 	exe string
+	// writes serialises the commands that change the index (Accept,
+	// SaveMerged): the Conflicts window and its merge windows call them
+	// concurrently, and two at once fail on Git's index.lock.
+	writes sync.Mutex
 }
 
 // Open finds the Git working tree that contains dir. It fails with

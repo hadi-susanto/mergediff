@@ -25,6 +25,8 @@ func (r *Repo) Accept(paths []string, side Side, sides Sides) error {
 	if len(paths) == 0 {
 		return nil
 	}
+	r.writes.Lock()
+	defer r.writes.Unlock()
 	cs, err := r.List(paths, sides)
 	if err != nil {
 		return err
@@ -69,6 +71,8 @@ func (r *Repo) Accept(paths []string, side Side, sides Sides) error {
 // the working-tree file path in the given line-ending style and marks it
 // resolved with "git add".
 func (r *Repo) SaveMerged(path, text string, eol textio.EOL) error {
+	r.writes.Lock()
+	defer r.writes.Unlock()
 	if err := textio.WriteFile(r.Abs(path), text, eol); err != nil {
 		return err // names the file
 	}

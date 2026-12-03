@@ -2,8 +2,10 @@ package gitconflict
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/hadi-susanto/mergediff/internal/textio"
@@ -212,4 +214,40 @@ func TestSaveMerged(t *testing.T) {
 	if st := tr.porcelain("a.txt"); st != "M " {
 		t.Errorf("status = %q, want staged", st)
 	}
+}
+
+// The Conflicts window accepts while merge windows save: Git's index.lock
+// makes two writes at once fail, so the repository runs them one at a time.
+func TestConcurrentWritesDoNotCollide(t *testing.T) {
+	const n = 12
+	files := func(line string) func(tr *testRepo) {
+		return func(tr *testRepo) {
+			for i := range n {
+				editLine2(fmt.Sprintf("f%02d.txt", i), line)(tr)
+			}
+		}
+	}
+	tr := divergent(t, files("2"), files("M"), files("F"))
+	mergeFeature(tr)
+	r := tr.open("")
+	var wg sync.WaitGroup
+	errs := make(chan error, n)
+	for i := range n {
+		path := fmt.Sprintf("f%02d.txt", i)
+		wg.Go(func() {
+			if i%2 == 0 {
+				errs <- r.SaveMerged(path, "1\nmerged\n3\n", textio.LF)
+			} else {
+				errs <- r.Accept([]string{path}, Theirs, Sides{})
+			}
+		})
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Error(err)
+		}
+	}
+	checkResolved(t, tr)
 }
