@@ -15,7 +15,7 @@ Two small things the JetBrains merge tool has and mergediff lacks:
 1. **Jump to the first change on open.** A diff or merge window opens scrolled to its first change (a merge: its first unresolved conflict), not at line 1.
 2. **Copy the file path** from a pane header or with a shortcut: the default copies the file name; a small menu offers the other forms (path from the common folder, path from the repository root, full path).
 
-Moving to the next / previous file with `F7` / `Shift+F7` is a separate feature (docs/specs/07-next-file.md, its own PR). This feature adds the floating notice (`notice.ts`) that 07 reuses.
+Moving to the next / previous file with `F7` / `Shift+F7` is a separate feature (docs/specs/08-next-file.md, its own PR). This feature adds the floating notice (`notice.ts`) that 08 reuses.
 
 ## Design reference
 

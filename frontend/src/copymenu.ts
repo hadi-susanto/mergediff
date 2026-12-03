@@ -1,5 +1,6 @@
-// The copy-path control after a pane's title: ⧉ copies the file name, ▾
-// opens a menu of every way to copy the path (copypath.ts has the rules).
+// The copy-path control after a pane's title or a list row's file name: ⧉
+// copies the file name, ▾ opens a menu of every way to copy the path
+// (copypath.ts has the rules).
 // Each row shows its label and, under it, the exact text it copies, or why
 // it is disabled. Keys in the menu: ↑ / ↓ / Home / End move (over enabled
 // rows), Enter copies, 1–9 copy that row, Esc closes.
@@ -24,6 +25,12 @@ export interface CopyMenuOptions {
   restoreFocus?(): void;
   /** Tooltips: the keys for copying the name and opening the menu. */
   keys?: { copyDefault: string; copyMenu: string };
+  /**
+   * The menu floats above the window (position: fixed, in document.body)
+   * instead of hanging from the control: for a control in a list row, which
+   * clips it and is re-rendered while the list scrolls.
+   */
+  floating?: boolean;
 }
 
 export interface CopyControl {
@@ -33,6 +40,8 @@ export interface CopyControl {
   copyDefault(): Promise<void>;
   /** Opens the menu with the first enabled row highlighted. */
   open(): Promise<void>;
+  /** Closes the menu if it is open, leaving the focus where it is. */
+  close(): void;
 }
 
 /** The copy shortcuts on this platform, for the tooltips. */
@@ -66,7 +75,13 @@ export function copyControl(o: CopyMenuOptions): CopyControl {
   menu.className = "copy-menu";
   menu.setAttribute("role", "menu");
   menu.hidden = true;
-  root.append(main, caret, menu);
+  root.append(main, caret);
+  if (o.floating) {
+    menu.classList.add("copy-floating");
+    document.body.appendChild(menu);
+  } else {
+    root.appendChild(menu);
+  }
 
   let shown: CopyChoice[] = [];
   let rows: HTMLButtonElement[] = [];
@@ -151,9 +166,16 @@ export function copyControl(o: CopyMenuOptions): CopyControl {
     caret.setAttribute("aria-expanded", "true");
     // Under the control, moved left as far as needed to stay in the window
     // (a right pane's control is near the window's right edge).
-    menu.style.left = "0px";
-    const over = menu.getBoundingClientRect().right - (window.innerWidth - 8);
-    if (over > 0) menu.style.left = `${-over}px`;
+    if (o.floating) {
+      const at = root.getBoundingClientRect();
+      menu.style.top = `${at.bottom + 5}px`;
+      const width = menu.getBoundingClientRect().width;
+      menu.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - 8 - width))}px`;
+    } else {
+      menu.style.left = "0px";
+      const over = menu.getBoundingClientRect().right - (window.innerWidth - 8);
+      if (over > 0) menu.style.left = `${-over}px`;
+    }
     const first = moveTo(shown, -1, "ArrowDown");
     (rows[first] ?? caret).focus();
   };
@@ -191,8 +213,9 @@ export function copyControl(o: CopyMenuOptions): CopyControl {
     }
   });
   document.addEventListener("click", (e) => {
-    if (!root.contains(e.target as Node)) close(false);
+    const t = e.target as Node;
+    if (!root.contains(t) && !menu.contains(t)) close(false);
   });
 
-  return { root, copyDefault, open };
+  return { root, copyDefault, open, close: () => close(false) };
 }

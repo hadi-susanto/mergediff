@@ -5,12 +5,13 @@
 // resolve-core.ts; this file builds the DOM.
 
 import type { Operation } from "../bindings/github.com/hadi-susanto/mergediff/internal/gitconflict/models";
-import type { MergeCounts } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CopyChoice, MergeCounts } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { confirmDialog, showError } from "./dialogs.ts";
 import { middleEllipsis, type GroupItem } from "./filelist-core.ts";
 import { FileList, groupHeader, renderPath, type Column } from "./filelist.ts";
 import { makeFilterBar } from "./filterbar.ts";
 import { installShortcuts } from "./keys.ts";
+import { rowCopy } from "./rowcopy.ts";
 import {
   actionsFor,
   banner,
@@ -50,6 +51,8 @@ export interface ResolveBackend {
   edited(paths: string[]): Promise<string[]>;
   openMerge(path: string): Promise<void>;
   showChanges(path: string): Promise<void>;
+  /** The ways to copy the path of the conflicted file at path (Backend.RowCopyChoices). */
+  rowCopyChoices(path: string): Promise<CopyChoice[]>;
   /** Files open in merge windows with unsaved edits. */
   unsavedMerges(): Promise<string[]>;
   copy(text: string): Promise<void>;
@@ -274,12 +277,16 @@ export function renderResolveView(o: ResolveViewOptions): void {
       refused: (row, reason) => setHint(`${row.path} cannot be merged: ${reason}`),
       selected: () => {
         setHint();
+        copy.close();
         updatePanel();
       },
+      afterName: copy.afterName,
+      scrolled: copy.close,
       multi: true,
       rowClass: (row) => (row.resolved ? "fl-faded" : locked.has(row.path) ? "fl-locked" : ""),
     });
     panes.insertBefore(l.root, side);
+    copy.attach(l);
     return l;
   };
 
@@ -349,6 +356,7 @@ export function renderResolveView(o: ResolveViewOptions): void {
   closeBtn.addEventListener("click", () => void close());
 
   const bar = makeFilterBar(filter, RESOLVE_CHIPS, show);
+  const copy = rowCopy<ConflictRow>({ choices: o.backend.rowCopyChoices, copy: o.backend.copy, filter: bar.input });
   bar.input.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "Enter") {
       e.preventDefault();
@@ -361,6 +369,8 @@ export function renderResolveView(o: ResolveViewOptions): void {
   panes.append(bar.root, bannerEl, side);
 
   installShortcuts({
+    copyDefault: copy.copyDefault,
+    copyMenu: copy.copyMenu,
     acceptYours: () => void accept("yours"),
     acceptTheirs: () => void accept("theirs"),
     refresh,

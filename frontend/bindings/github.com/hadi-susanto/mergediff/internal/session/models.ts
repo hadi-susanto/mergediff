@@ -57,7 +57,7 @@ export interface ConflictRow {
  */
 export interface CopyChoice {
     /**
-     * CopyName, CopyCommon, CopyRepo or CopyFull
+     * CopyName, CopyCommon, CopyRepo, CopyFull, CopyEntry, CopyLeft or CopyRight
      */
     "kind": string;
     "label": string;

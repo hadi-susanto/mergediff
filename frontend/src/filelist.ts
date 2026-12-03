@@ -48,6 +48,14 @@ export interface FileListOptions<T extends { path: string }> {
   multi?: boolean;
   /** Extra CSS classes for a row element, e.g. "fl-faded" for resolved rows. */
   rowClass?(row: T): string;
+  /**
+   * Content after the file name of the selected row, e.g. a copy-path
+   * control; shown only while exactly one file row is selected. Presses on
+   * it neither select nor open, and keep the focus where it is.
+   */
+  afterName?(row: T): HTMLElement | null;
+  /** The list scrolled. */
+  scrolled?(): void;
 }
 
 /** Fills cell with a path: the muted directory part (truncated first) and the bold file name. */
@@ -123,6 +131,8 @@ export class FileList<T extends { path: string }> {
    * replaces the clicked cell between the two presses.
    */
   private lastPress = { index: -1, time: 0 };
+  /** What afterName put in the selected row, if anything. */
+  private extra: HTMLElement | null = null;
 
   constructor(o: FileListOptions<T>) {
     this.o = o;
@@ -158,7 +168,10 @@ export class FileList<T extends { path: string }> {
     this.root.append(header, this.body);
 
     this.root.addEventListener("keydown", (e) => this.onKey(e));
-    this.body.addEventListener("scroll", () => this.schedule());
+    this.body.addEventListener("scroll", () => {
+      this.schedule();
+      this.o.scrolled?.();
+    });
     new ResizeObserver(() => this.schedule()).observe(this.body);
     // One set of mouse handlers for all rows: rows come and go while scrolling.
     this.canvas.addEventListener("mousedown", (e) => this.onMouseDown(e));
@@ -255,6 +268,12 @@ export class FileList<T extends { path: string }> {
     this.root.focus();
   }
 
+  /** Scrolls the current item into view (and so into the DOM). */
+  showCurrent(): void {
+    this.reveal();
+    this.render();
+  }
+
   private schedule(): void {
     if (this.frame) return;
     this.frame = requestAnimationFrame(() => {
@@ -301,6 +320,22 @@ export class FileList<T extends { path: string }> {
       el.classList.toggle("fl-selected", selected);
       el.setAttribute("aria-selected", String(selected));
     }
+    this.placeExtra();
+  }
+
+  /** Puts afterName's content after the file name of the only selected row (if in the DOM), or removes it. */
+  private placeExtra(): void {
+    if (!this.o.afterName) return;
+    const sel = [...this.sel.rows()];
+    const it = sel.length === 1 ? this.items[sel[0]] : undefined;
+    const extra = it?.kind === "row" ? this.o.afterName(it.row) : null;
+    const host = extra ? this.rendered.get(sel[0])?.querySelector(".fl-path") : null;
+    if (this.extra && this.extra !== extra) this.extra.remove();
+    this.extra = extra;
+    if (!extra) return;
+    extra.classList.add("fl-after-name");
+    if (!host) extra.remove();
+    else if (extra.parentElement !== host) host.appendChild(extra);
   }
 
   /** Fills row element el with item i's content. */
@@ -340,6 +375,10 @@ export class FileList<T extends { path: string }> {
 
   private onMouseDown(e: MouseEvent): void {
     if (e.button !== 0) return;
+    if ((e.target as HTMLElement).closest(".fl-after-name")) {
+      e.preventDefault(); // a button in the row: keep the list's focus and selection
+      return;
+    }
     const i = this.indexAt(e);
     if (i < 0) return;
     const it = this.items[i];

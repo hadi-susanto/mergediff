@@ -141,20 +141,29 @@ func (s *DirDiffSession) Rechecks() ([]EntryUpdate, error) {
 	return updates, nil
 }
 
+// findEntry returns the comparison's entry at path, waiting for the
+// comparison to finish.
+func (s *DirDiffSession) findEntry(path string) (dirdiff.Entry, error) {
+	entries, err := s.DirEntries()
+	if err != nil {
+		return dirdiff.Entry{}, err
+	}
+	i := sort.Search(len(entries), func(i int) bool { return entries[i].Path >= path })
+	if i == len(entries) || entries[i].Path != path {
+		return dirdiff.Entry{}, fmt.Errorf("%s: not in the comparison", path)
+	}
+	return entries[i], nil
+}
+
 // Entry loads the two sides of the directory comparison's entry at path
 // (relative, "/" separators) as a read-only diff. An error, a symlink to a
 // directory or a large file fails with ErrCannotOpen; binary and invalid
 // UTF-8 files with textio's errors.
 func (s *DirDiffSession) Entry(path string) (*DiffSession, error) {
-	entries, err := s.DirEntries()
+	e, err := s.findEntry(path)
 	if err != nil {
 		return nil, err
 	}
-	i := sort.Search(len(entries), func(i int) bool { return entries[i].Path >= path })
-	if i == len(entries) || entries[i].Path != path {
-		return nil, fmt.Errorf("%s: not in the comparison", path)
-	}
-	e := entries[i]
 	switch {
 	case e.Note != "":
 		return nil, fmt.Errorf("%s %w: %s", path, ErrCannotOpen, e.Note)

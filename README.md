@@ -24,7 +24,8 @@ window with `mergediff resolve` (see [Git integration](GIT.md)).
   texts are compared again as you type
 - Windows open on the first change (a merge on its first unresolved conflict)
 - Copy a pane's file name, or its path from the common folder, the
-  repository root or in full, from the pane header (`⧉` / `▾`) or the keyboard
+  repository root or in full, from the pane header (`⧉` / `▾`) or the keyboard;
+  the same for the selected file of a directory diff or the Conflicts window
 - A scratch mode for comparing pasted text (`mergediff` without arguments)
 - Find / replace and go to line in every text pane, and a language picker
   in the status bar (detected from the file name or a shebang)
@@ -203,6 +204,15 @@ disabled with the reason ("not in a Git repository"); a merge has no common
 folder. The repository is found by looking for `.git` above the file; no Git
 command is run.
 
+The directory diff and the Conflicts window have the same control after the
+**selected file's** name (one file at a time: none while several rows are
+selected), with the same keys, also from the filter box. To copy another
+file's path, select its row. The directory diff offers the file name, its
+path in the comparison, its path from the repository root (taken from the
+right side, the working tree in `git difftool -d`, else the left) and each
+side's full path; the Conflicts window the file name, its repository path and
+its full path in the working tree.
+
 Files must be UTF-8 text; binary files and invalid UTF-8 are rejected (in
 `mergediff resolve` they can still be accepted whole). A missing BASE (Git's
 add/add conflicts) is treated as empty.
@@ -255,6 +265,8 @@ In the directory diff:
 | `Enter` or double-click   | open the selected file (on a directory header: fold / unfold)  |
 | `←` / `→`                 | fold / unfold a directory (Group by directory)                 |
 | `F7` / `Shift+F7`         | open the next / previous file                                  |
+| `Ctrl+Shift+C`            | copy the selected file's name                                  |
+| `Ctrl+Alt+Shift+C`        | open its copy-path menu                                        |
 | `Ctrl+F`                  | filter by path                                                 |
 | `Esc`                     | clear the filter; with an empty filter, close the window       |
 
@@ -267,6 +279,8 @@ In the Conflicts window (`mergediff resolve`):
 | `Ctrl+Shift+T`            | accept theirs for the selected files                           |
 | `Ctrl`/`Shift`+click      | select several files                                           |
 | `F5`                      | re-read the conflicts from Git                                 |
+| `Ctrl+Shift+C`            | copy the selected file's name (one file selected)              |
+| `Ctrl+Alt+Shift+C`        | open its copy-path menu                                        |
 | `Ctrl+F`                  | filter by path                                                 |
 | `Esc`                     | clear the filter; with an empty filter, close the window       |
 
@@ -342,6 +356,8 @@ make help              # list targets
 make dev               # run with hot reload on testdata/dev (ARGS="..." for other files,
                        #   e.g. ARGS="testdata/dev/dirdiff/left testdata/dev/dirdiff/right")
 make dev-resolve       # the Conflicts window on a freshly conflicted sample repository
+make dev-dirdiff       # the directory diff of testdata/dev/dirdiff
+make dev-difftool      # a real git difftool -d on a fresh sample repository with changes
 make build             # production binary in bin/
 make check             # go vet, gofmt check, type-check, Go and frontend tests
 make test              # clean, check (uncached), then end-to-end tests

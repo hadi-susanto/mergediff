@@ -87,6 +87,15 @@ XWayland is unverified. The app itself is not X11-specific.
   control without a common-folder row, and `git difftool -d` (entry path,
   the working-tree side's real path, the temporary left side). The
   clipboard is checked by pasting into an editable pane and saving it
+- `copylists.sh` — copy path in the list windows: the control in the
+  selected row only (directory diff and Conflicts window), the menu's
+  choices (path in the comparison, both full paths, a missing side's
+  reason, the repository path from the right side), Ctrl+Shift+C and the
+  menu from the list and the filter box, `↓` moving the control, Esc
+  closing the menu before clearing the filter and closing the window,
+  `git difftool -d`'s working-tree side, no control with two rows
+  selected, and a conflicted file deleted on disk. The clipboard is checked
+  by pasting into the filter box
 - `scratch.sh` — `mergediff` without arguments: typing into both panes
   compares them, Refresh by F5, Ctrl+Enter and the button, Save refused (a
   dialog on a click, the status bar for Ctrl+S), Esc not closing, Close

@@ -112,13 +112,15 @@ ui key Home key Return
 CHILD="mergediff — src/path-a/file-a.txt"
 window_appears "$CHILD"
 focus "$CHILD"
-ui click "Copy path#1" key 2
+# The list's selected row has a copy control too (same process, listed
+# first): the child's left pane is #1, its right pane #2.
+ui click "Copy path#2" key 2
 check "common folder is the entry path (not left/… or right/…)" copied "src/path-a/file-a.txt"
-ui click "Copy path#1" key 4
+ui click "Copy path#2" key 4
 check "the working-tree side's full path is the real file" copied "$A"
-ui click "Copy path#0" key 4
+ui click "Copy path#1" key 4
 check "the left side is Git's temporary copy" ui find "Copied: /"
-ui click "Copy path#0"
+ui click "Copy path#1"
 check "which is not in a repository" ui find "not in a Git repository"
 ui key Escape
 focus "$LIST"

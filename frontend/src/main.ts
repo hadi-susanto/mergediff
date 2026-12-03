@@ -141,6 +141,8 @@ async function main(): Promise<void> {
         progress: () => Backend.DirProgress(),
         stats: () => Backend.DirStats(),
         open: (path) => Backend.OpenEntry(path),
+        rowCopyChoices: (path) => Backend.RowCopyChoices(path).then((c) => c ?? []),
+        copy: (text) => Clipboard.SetText(text),
         quit,
         recheck: () => Backend.DirRecheck().then((u) => u ?? []),
         unsavedEntries: () => Backend.UnsavedEntries().then((p) => p ?? []),
@@ -163,6 +165,7 @@ async function main(): Promise<void> {
         edited: (paths) => Backend.Edited(paths).then((p) => p ?? []),
         openMerge: (path) => Backend.OpenMerge(path),
         showChanges: (path) => Backend.ShowChanges(path),
+        rowCopyChoices: (path) => Backend.RowCopyChoices(path).then((c) => c ?? []),
         unsavedMerges: () => Backend.UnsavedMerges().then((p) => p ?? []),
         copy: (text) => Clipboard.SetText(text),
         onChanged: (handler) => {
