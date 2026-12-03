@@ -121,8 +121,9 @@ func WriteFileAtomic(path, text string, eol EOL) (Stamp, error) {
 // symlink to nothing is an error. An existing file keeps its permission
 // bits; as a new file it gets a new inode and the current user as owner,
 // so other hard links keep the old content. A missing file is created
-// with perm (its directory must exist). On failure the file is left as it
-// was and no temporary file remains.
+// directly with perm less the umask (its directory must exist). On
+// failure an existing file is left as it was and no temporary file
+// remains.
 func ReplaceFile(path string, data []byte, perm fs.FileMode) error {
 	target, err := filepath.EvalSymlinks(path)
 	switch {
@@ -136,7 +137,7 @@ func ReplaceFile(path string, data []byte, perm fs.FileMode) error {
 		if _, lerr := os.Lstat(path); lerr == nil {
 			return err // a symlink to nothing: there is no file to replace
 		}
-		target = path
+		return createFile(path, data, perm)
 	default:
 		return err
 	}
@@ -166,6 +167,27 @@ func ReplaceFile(path string, data []byte, perm fs.FileMode) error {
 	done = true
 	if err := os.Rename(tmp.Name(), target); err != nil {
 		os.Remove(tmp.Name())
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	return nil
+}
+
+// createFile writes data to the new file path (an error if it exists by
+// now), with perm less the umask, and syncs it.
+func createFile(path string, data []byte, perm fs.FileMode) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	if err := f.Close(); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil

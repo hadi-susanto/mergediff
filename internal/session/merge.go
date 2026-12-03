@@ -86,7 +86,7 @@ func (s *MergeSession) Save(result string) error {
 		return s.saveTo(result, s.eol)
 	}
 	if err := textio.WriteFile(s.output, result, s.eol); err != nil {
-		return fmt.Errorf("write MERGED: %w", err)
+		return fmt.Errorf("save MERGED: %w", err)
 	}
 	return nil
 }
