@@ -165,6 +165,7 @@ async function main(): Promise<void> {
         edited: (paths) => Backend.Edited(paths).then((p) => p ?? []),
         openMerge: (path) => Backend.OpenMerge(path),
         showChanges: (path) => Backend.ShowChanges(path),
+        rowCopyChoices: (path) => Backend.RowCopyChoices(path).then((c) => c ?? []),
         unsavedMerges: () => Backend.UnsavedMerges().then((p) => p ?? []),
         copy: (text) => Clipboard.SetText(text),
         onChanged: (handler) => {
