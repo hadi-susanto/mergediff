@@ -13,7 +13,7 @@ import {
   type Tracked,
 } from "./chunks.ts";
 import { copyControl, copyKeys, type CopyControl } from "./copymenu.ts";
-import { confirmDialog, showError } from "./dialogs.ts";
+import { choiceDialog, confirmDialog, showError } from "./dialogs.ts";
 import { ButtonStrip, type ChunkAction } from "./gutter.ts";
 import {
   changedOn,
@@ -28,7 +28,8 @@ import {
 } from "./highlight.ts";
 import { installShortcuts } from "./keys.ts";
 import { sliceLines, splitLines, type CharSpan, type MergeChunk, type Side, type Source } from "./model.ts";
-import { landing, step, targets, type Direction } from "./nav.ts";
+import { landing, landingLast, step, targets, type Direction } from "./nav.ts";
+import { fileEdge, type FileEdgeBackend } from "./fileedge.ts";
 import { createEditablePane, createReadOnlyPane, searchActions, type Pane } from "./panes.ts";
 import { ScrollSync } from "./scrollsync.ts";
 import { createMergeToolbar, type MergeToolbarActions } from "./toolbar.ts";
@@ -49,6 +50,8 @@ export interface MergeBackend {
   copyChoices?(): Promise<CopyChoice[]>;
   /** Puts text on the clipboard. */
   copy?(text: string): Promise<void>;
+  /** Moving to the list's next / previous file at the last / first change (a merge from the Conflicts window). */
+  edge?: FileEdgeBackend;
 }
 
 export interface MergeInput {
@@ -64,6 +67,8 @@ export interface MergeInput {
   remoteLabel?: string;
   /** The output file was edited since Git stopped: saving asks first. */
   editedOnDisk?: boolean;
+  /** Open on the last change instead of the first (came back with Shift+F7). */
+  landLast?: boolean;
 }
 
 /** Process exit codes, mirroring internal/command/command.go. */
@@ -153,8 +158,8 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   let localStrip: ButtonStrip | null = null;
   let remoteStrip: ButtonStrip | null = null;
 
-  /** Moves the cursor to the previous / next change or conflict. */
-  const goTo = (kind: "change" | "conflict", dir: Direction) => {
+  /** Moves the cursor to the previous / next change or conflict; false when there is none. */
+  const goTo = (kind: "change" | "conflict", dir: Direction): boolean => {
     const state = result.view.state;
     const tracked = state.field(chunkField);
     const starts = targets(tracked, kind).map((i) => tracked[i].from);
@@ -166,6 +171,50 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
       });
     }
     result.view.focus();
+    return k >= 0;
+  };
+  // At the last / first change: the list's next / previous file (fileedge.ts).
+  let edge: ((dir: Direction) => void) | null = null;
+
+  /**
+   * Saves the result after its confirmations (edited since Git stopped,
+   * conflicts left); returns whether it was saved and how many conflicts
+   * are left.
+   */
+  const saveResult = async (): Promise<{ saved: boolean; left: number }> => {
+    if (input.editedOnDisk) {
+      const ok = await confirmDialog(
+        "This file was edited since Git stopped.\n\nSave the result and replace those edits?",
+        "Save",
+        "Keep editing",
+      );
+      if (!ok) return { saved: false, left: 0 };
+    }
+    const left = conflictsLeft(result.view.state.field(chunkField));
+    if (left > 0) {
+      const ok = await confirmDialog(
+        `${plural(left, "conflict")} ${left === 1 ? "is" : "are"} still unresolved.\n\nSave anyway? Git will treat the merge as not resolved.`,
+        "Save anyway",
+        "Keep editing",
+      );
+      if (!ok) return { saved: false, left };
+    }
+    try {
+      await backend.save(result.view.state.doc.toString());
+    } catch (err) {
+      showError(`Could not save the result:\n${err}`);
+      return { saved: false, left };
+    }
+    return { saved: true, left };
+  };
+
+  // Before moving to the list's next file: unsaved result edits ask Save,
+  // Discard or Cancel. False: stay.
+  const settleUnsaved = async (): Promise<boolean> => {
+    if (result.view.state.doc.toString() === init.doc) return true;
+    const choice = await choiceDialog(`Save changes to ${baseName(mergedPath)}?`, ["Cancel", "Discard", "Save"]);
+    if (choice === "Discard") return true;
+    return choice === "Save" && (await saveResult()).saved;
   };
 
   const actions: MergeToolbarActions = {
@@ -174,33 +223,13 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
       if (spec) result.view.dispatch(spec);
       result.view.focus();
     },
-    change: (dir) => goTo("change", dir),
+    change: (dir) => {
+      if (!goTo("change", dir)) edge?.(dir);
+    },
     conflict: (dir) => goTo("conflict", dir),
     async save() {
-      if (input.editedOnDisk) {
-        const ok = await confirmDialog(
-          "This file was edited since Git stopped.\n\nSave the result and replace those edits?",
-          "Save",
-          "Keep editing",
-        );
-        if (!ok) return;
-      }
-      const left = conflictsLeft(result.view.state.field(chunkField));
-      if (left > 0) {
-        const ok = await confirmDialog(
-          `${plural(left, "conflict")} ${left === 1 ? "is" : "are"} still unresolved.\n\nSave anyway? Git will treat the merge as not resolved.`,
-          "Save anyway",
-          "Keep editing",
-        );
-        if (!ok) return;
-      }
-      try {
-        await backend.save(result.view.state.doc.toString());
-      } catch (err) {
-        showError(`Could not save the result:\n${err}`);
-        return;
-      }
-      backend.quit(left === 0 ? EXIT_OK : EXIT_CANCEL);
+      const { saved, left } = await saveResult();
+      if (saved) backend.quit(left === 0 ? EXIT_OK : EXIT_CANCEL);
     },
     async cancel() {
       if (result.view.state.doc.toString() !== init.doc) {
@@ -211,6 +240,19 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     },
   };
   const toolbar = createMergeToolbar(document.getElementById("toolbar-left")!, document.getElementById("toolbar-right")!, actions);
+  if (backend.edge) {
+    const edgeBackend = backend.edge;
+    edge = fileEdge({
+      ...edgeBackend,
+      settle: settleUnsaved,
+      anchor: (dir) => toolbar.changeButtons[dir === 1 ? 1 : 0],
+      status: (text) => (document.getElementById("status-left")!.textContent = text),
+    });
+    edgeBackend
+      .adjacent(1)
+      .then((a) => toolbar.setInList(a.inList))
+      .catch((err) => console.error("asking for the list failed", err));
+  }
 
   const refresh = (tracked: readonly Tracked[]) => {
     toolbar.update(tracked);
@@ -309,7 +351,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   // scroll sync aligns the side panes.
   requestAnimationFrame(() => {
     const tracked = result.view.state.field(chunkField);
-    const k = landing(tracked);
+    const k = input.landLast ? landingLast(tracked) : landing(tracked);
     if (k < 0) return;
     const pos = tracked[k].from;
     result.view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "center" }) });

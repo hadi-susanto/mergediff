@@ -8,6 +8,7 @@ import type {
   Stat,
   StatsBatch,
 } from "../bindings/github.com/hadi-susanto/mergediff/internal/dirdiff/models";
+import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
 import type { CopyChoice, EntryUpdate } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { confirmDialog, showError } from "./dialogs.ts";
 import { unsavedEntriesText } from "./diffedit.ts";
@@ -24,6 +25,7 @@ import {
 import { FileList, groupHeader, renderPath, type Column } from "./filelist.ts";
 import { makeFilterBar, num } from "./filterbar.ts";
 import { installShortcuts } from "./keys.ts";
+import { listNav, selectPath } from "./listnav.ts";
 import { rowCopy } from "./rowcopy.ts";
 
 /** What the directory view needs from the backend and the window. */
@@ -35,6 +37,10 @@ export interface DirBackend {
   /** The ways to copy the path of the entry at path (Backend.RowCopyChoices). */
   rowCopyChoices(path: string): Promise<CopyChoice[]>;
   copy(text: string): Promise<void>;
+  /** The files in the order the list shows them, for file windows' F7 at the ends. */
+  setNavOrder(rows: NavRow[]): Promise<void>;
+  /** Calls handler with the path a file window switched to. */
+  onChildSwitched(handler: (path: string) => void): void;
   quit(code: number): void;
   /** Entries saved from their diff windows since the last call, compared again. */
   recheck(): Promise<EntryUpdate[]>;
@@ -275,6 +281,7 @@ export function renderDirView(o: DirViewOptions): void {
     else if (rows.length === 0) list.showMessage("Both directories are empty");
     else if (filter.text || filter.chip !== "all") list.showMessage("No files match the filter");
     else list.showMessage("No differences");
+    navChanged();
   };
 
   const bar = makeDirFilterBar(filter, show);
@@ -303,6 +310,8 @@ export function renderDirView(o: DirViewOptions): void {
     scrolled: copy.close,
   });
   copy.attach(list);
+  const navChanged = listNav(list, { blocked: (row) => blockedReason(row.entry, row.stat), send: o.backend.setNavOrder });
+  o.backend.onChildSwitched((path) => selectPath(list, path));
   bar.input.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "Enter") {
       e.preventDefault();
@@ -360,7 +369,7 @@ export function renderDirView(o: DirViewOptions): void {
     },
   });
 
-  void load(o, list, statusRight, (loaded) => {
+  void load(o, list, statusRight, navChanged, (loaded) => {
     rows = loaded;
     show();
     list.focus();
@@ -401,6 +410,7 @@ async function load(
   o: DirViewOptions,
   list: FileList<DirRow>,
   statusRight: HTMLElement,
+  statsChanged: () => void,
   loaded: (rows: DirRow[]) => void,
 ): Promise<void> {
   let polling: number | undefined;
@@ -433,11 +443,11 @@ async function load(
   statusRight.textContent = `${countsText(entries)} · mergediff ${o.version}`;
   const rows = entries.map((entry) => ({ path: entry.path, entry }));
   loaded(rows);
-  await loadStats(o, list, rows);
+  await loadStats(o, list, rows, statsChanged);
 }
 
-/** Fills in the line counts as the backend computes them. */
-async function loadStats(o: DirViewOptions, list: FileList<DirRow>, rows: DirRow[]): Promise<void> {
+/** Fills in the line counts as the backend computes them; changed() after each batch (they decide what can be opened). */
+async function loadStats(o: DirViewOptions, list: FileList<DirRow>, rows: DirRow[], changed: () => void): Promise<void> {
   const byPath = new Map(rows.map((r) => [r.path, r]));
   for (;;) {
     let batch: StatsBatch;
@@ -451,7 +461,10 @@ async function loadStats(o: DirViewOptions, list: FileList<DirRow>, rows: DirRow
       const row = byPath.get(ps.path);
       if (row) row.stat = ps.stat;
     }
-    if (batch.stats?.length) list.redraw();
+    if (batch.stats?.length) {
+      list.redraw();
+      changed();
+    }
     if (batch.done) return;
     await new Promise((resolve) => setTimeout(resolve, STATS_INTERVAL_MS));
   }

@@ -42,6 +42,7 @@ import type { Rendered } from "./merge.ts";
 import { sliceLines, splitLines, type CharSpan, type MergeChunk } from "./model.ts";
 import { step, type Direction } from "./nav.ts";
 import { loadSpecs } from "./docload.ts";
+import { fileEdge, type FileEdgeBackend } from "./fileedge.ts";
 import { createEditablePane, createReadOnlyPane, searchActions, targetView, type Pane } from "./panes.ts";
 import { browserClock, Recompare } from "./recompare.ts";
 import { ScrollSync } from "./scrollsync.ts";
@@ -98,6 +99,13 @@ export interface DiffViewOptions {
   status(text: string): void;
   /** Shows the focused pane's line endings in the status bar. */
   setEol?(eol: string): void;
+  /**
+   * Moving to the list's next / previous file at the last / first change
+   * (a file opened from a directory comparison; not scratch).
+   */
+  edge?: FileEdgeBackend;
+  /** Land on the last change instead of the first (came back with Shift+F7). */
+  landLast?: boolean;
 }
 
 const SIDES: readonly DiffSide[] = ["left", "right"];
@@ -212,22 +220,28 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     return true;
   };
 
-  // Closing (Close, Esc, the window's close button) asks about each file
-  // pane with unsaved edits, left first: Save, Discard or Cancel.
+  // Before the window lets its files go (closing, moving to the list's
+  // next file): each file pane with unsaved edits, left first, asks Save,
+  // Discard or Cancel. False: stay (Cancel, Esc, or the save failed).
+  const settleUnsaved = async (): Promise<boolean> => {
+    if (!asksOnClose(o.kind)) return true;
+    for (const i of [0, 1]) {
+      if (!modified[i].modified) continue;
+      const name = (i === 0 ? left : right).title.textContent;
+      const choice = await choiceDialog(`Save changes to ${name}?`, ["Cancel", "Discard", "Save"]);
+      if (choice === "Save" && (await save(i, "click"))) continue;
+      if (choice !== "Discard") return false;
+    }
+    return true;
+  };
+
+  // Closing (Close, Esc, the window's close button).
   let closing = false;
   const close = async (): Promise<void> => {
     if (closing || document.querySelector("dialog[open]")) return;
     closing = true;
     try {
-      if (asksOnClose(o.kind)) {
-        for (const i of [0, 1]) {
-          if (!modified[i].modified) continue;
-          const name = (i === 0 ? left : right).title.textContent;
-          const choice = await choiceDialog(`Save changes to ${name}?`, ["Cancel", "Discard", "Save"]);
-          if (choice === "Save" && (await save(i, "click"))) continue;
-          if (choice !== "Discard") return; // Cancel, Esc, or the save failed
-        }
-      }
+      if (!(await settleUnsaved())) return;
       o.close();
     } finally {
       closing = false;
@@ -312,33 +326,43 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   // the last change visited if the user has not scrolled since.
   let visited = -1;
   let visitedScroll = -1;
+  // At the last / first change: the list's next / previous file (fileedge.ts).
+  let edge: ((dir: Direction) => void) | null = null;
+  let inList = false; // the window shows a file of a list (asked once)
   const go = (dir: Direction) => {
+    if (!move(dir)) edge?.(dir);
+  };
+  // Moves to the next / previous change; false when there is none.
+  const move = (dir: Direction): boolean => {
     const view = right.view;
     const el = view.scrollDOM;
     let k: number;
     if (visited >= 0 && Math.abs(el.scrollTop - visitedScroll) < 1) {
       k = visited + dir;
-      if (k < 0 || k >= starts.length) return;
+      if (k < 0 || k >= starts.length) return false;
     } else {
       const middle = el.getBoundingClientRect().top + el.clientHeight / 2 - view.documentTop;
       const line = view.state.doc.lineAt(view.lineBlockAtHeight(middle).from).number - 1;
       k = step(starts, line, dir);
-      if (k < 0) return;
+      if (k < 0) return false;
     }
     const pos = lineOffset(view.state.doc, starts[k]);
     view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: "center" }) });
     visited = k;
     requestAnimationFrame(() => (visitedScroll = el.scrollTop));
+    return true;
   };
   // Opening (and Load) lands on the first change: the caret goes to it in
   // the right pane and it is scrolled to the centre, as F7 would; the next
-  // F7 goes to the second change. focus: also focus the right pane.
-  const land = (focus: boolean) => {
+  // F7 goes to the second change. focus: also focus the right pane. last:
+  // the last change instead (came back from the list's next file).
+  const land = (focus: boolean, last = false) => {
     const view = right.view;
     if (starts.length > 0) {
-      const pos = lineOffset(view.state.doc, starts[0]);
+      const k = last ? starts.length - 1 : 0;
+      const pos = lineOffset(view.state.doc, starts[k]);
       view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "center" }) });
-      visited = 0;
+      visited = k;
       requestAnimationFrame(() => (visitedScroll = view.scrollDOM.scrollTop));
     }
     if (focus) view.focus();
@@ -347,12 +371,30 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   const toolbarLeft = document.getElementById("toolbar-left")!;
   const nav = document.createElement("div");
   nav.className = "btn-group";
-  nav.append(...changeNavButtons(go));
+  const navButtons = changeNavButtons(go);
+  nav.append(...navButtons);
   const setStarts = (next: number[]) => {
     starts = next;
     visited = -1;
-    for (const b of nav.querySelectorAll("button")) b.disabled = starts.length === 0;
+    // In a list's file the buttons also lead to the next / previous file.
+    for (const b of navButtons) b.disabled = starts.length === 0 && !inList;
   };
+  if (o.edge && !scratch) {
+    const backend = o.edge;
+    edge = fileEdge({
+      ...backend,
+      settle: settleUnsaved,
+      anchor: (dir) => navButtons[dir === 1 ? 1 : 0],
+      status: o.status,
+    });
+    backend
+      .adjacent(1)
+      .then((a) => {
+        inList = a.inList;
+        for (const b of navButtons) b.disabled = starts.length === 0 && !inList;
+      })
+      .catch((err) => console.error("asking for the list failed", err));
+  }
 
   const compareNow = async () => {
     if (!o.compare) return;
@@ -426,7 +468,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   const status = scratch ? SCRATCH_HINT : show(o.chunks);
   if (scratch) left.view.focus();
   // After the first layout, so the panes are measured and scroll sync aligns them.
-  else requestAnimationFrame(() => land(true));
+  else requestAnimationFrame(() => land(true, o.landLast));
   return { status, views };
 }
 

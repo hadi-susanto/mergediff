@@ -21,7 +21,7 @@ var errWrongMode = errors.New("not available in this window")
 // as returns the calling window's session as a T, or errWrongMode naming
 // method.
 func as[T session.Session](win *window, method string) (T, error) {
-	s, ok := win.sess.(T)
+	s, ok := win.session().(T)
 	if !ok {
 		var zero T
 		return zero, fmt.Errorf("%s: %w", method, errWrongMode)
@@ -39,7 +39,7 @@ func (w *Windows) LoadSession(ctx context.Context) (session.View, error) {
 	if err != nil {
 		return session.View{}, err
 	}
-	return win.sess.View(), nil
+	return win.session().View(), nil
 }
 
 // DirEntries waits for the calling window's directory comparison and

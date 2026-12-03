@@ -46,6 +46,8 @@ type Windows struct {
 	mu        sync.Mutex
 	wins      map[string]*winEntry
 	nextChild int
+	// navOrder is each list window's file order (SetNavOrder), by name.
+	navOrder map[string][]NavRow
 
 	// newWindow creates the window name showing sess. Set by Run;
 	// tests fake it.
@@ -54,8 +56,11 @@ type Windows struct {
 	quitApp func()
 	// settings are the effective settings, given to every child window.
 	settings map[string]string
-	// emit sends a custom event to the frontends. Set by Run.
-	emit func(event string)
+	// emit sends a custom event, with optional data, to the frontends.
+	// Set by Run.
+	emit func(event string, data ...any)
+	// setTitle sets window name's title. Set by Run.
+	setTitle func(name, title string)
 	// version is the build version, for the status bar.
 	version string
 	// pickFile shows the system file dialog over window name, starting in
@@ -66,9 +71,11 @@ type Windows struct {
 func newWindows() *Windows {
 	return &Windows{
 		wins:      map[string]*winEntry{},
+		navOrder:  map[string][]NavRow{},
 		newWindow: func(name string, _ session.Session, _ *window) windowHandle { return nopWindow(name) },
 		quitApp:   func() {},
-		emit:      func(string) {},
+		emit:      func(string, ...any) {},
+		setTitle:  func(string, string) {},
 		pickFile:  func(string, string, string) (string, error) { return "", nil },
 	}
 }
@@ -184,10 +191,10 @@ func (w *Windows) entrySaved(name string) {
 		return
 	}
 	// A pane switched to another file with Load: no longer the entry.
-	if u, ok := e.win.sess.(interface{ Untied() bool }); ok && u.Untied() {
+	if u, ok := e.win.session().(interface{ Untied() bool }); ok && u.Untied() {
 		return
 	}
-	dir, ok := parent.win.sess.(*session.DirDiffSession)
+	dir, ok := parent.win.session().(*session.DirDiffSession)
 	if !ok {
 		return
 	}
@@ -293,7 +300,7 @@ func (w *Windows) acceptSide(parent string, win *window, paths []string, side gi
 
 // create makes the window for the registered entry name.
 func (w *Windows) create(name string, win *window) windowHandle {
-	h := w.newWindow(name, win.sess, win)
+	h := w.newWindow(name, win.session(), win)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if e, ok := w.wins[name]; ok {
@@ -345,6 +352,7 @@ func (w *Windows) closed(name string) {
 	w.mu.Lock()
 	e := w.wins[name]
 	delete(w.wins, name)
+	delete(w.navOrder, name)
 	w.mu.Unlock()
 	for _, h := range kids {
 		h.Close()

@@ -103,7 +103,7 @@ func TestEntrySaved(t *testing.T) {
 	}
 	w, _, _ := fakeWindows()
 	var events []string
-	w.emit = func(e string) { events = append(events, e) }
+	w.emit = func(e string, _ ...any) { events = append(events, e) }
 	mainWin := newWindowState(sess)
 	w.openMain(mainWin)
 	if err := w.openEntry(mainWindowName, mainWin, "m.txt"); err != nil {
@@ -213,7 +213,7 @@ func TestEntrySavedUntied(t *testing.T) {
 	}
 	w, _, _ := fakeWindows()
 	var events []string
-	w.emit = func(e string) { events = append(events, e) }
+	w.emit = func(e string, _ ...any) { events = append(events, e) }
 	mainWin := newWindowState(sess)
 	w.openMain(mainWin)
 	if err := w.openEntry(mainWindowName, mainWin, "m.txt"); err != nil {

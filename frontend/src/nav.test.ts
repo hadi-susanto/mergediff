@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { initialResult } from "./chunks.ts";
 import type { MergeChunk } from "./model.ts";
-import { landing, step, targets } from "./nav.ts";
+import { landing, landingLast, step, targets } from "./nav.ts";
 
 describe("step", () => {
   const starts = [10, 20, 30];
@@ -80,5 +80,27 @@ describe("landing", () => {
   it("is -1 without changes", () => {
     assert.equal(landing(track([{ kind: "unchanged", base: r(0, 5), local: r(0, 5), remote: r(0, 5) }])), -1);
     assert.equal(landing([]), -1);
+  });
+});
+
+describe("landingLast", () => {
+  const r = (start: number, end: number) => ({ start, end });
+  const chunk = (kind: MergeChunk["kind"], line: number): MergeChunk => ({
+    kind,
+    base: r(line, line + 1),
+    local: r(line, line + 1),
+    remote: r(line, line + 1),
+  });
+  const track = (chunks: MergeChunk[]) =>
+    initialResult(chunks, "a\nb\nc\nd\ne\n", "A\nb\nC\nd\nE\n", "a\nB\nX\nd\nY\n", false).tracked;
+
+  it("is the last unresolved conflict, before non-conflicting chunks", () => {
+    assert.equal(landingLast(track([chunk("conflict", 0), chunk("conflict", 2), chunk("local", 4)])), 1);
+  });
+  it("is the last change without conflicts", () => {
+    assert.equal(landingLast(track([chunk("local", 0), chunk("remote", 2)])), 1);
+  });
+  it("is -1 without changes", () => {
+    assert.equal(landingLast([]), -1);
   });
 });

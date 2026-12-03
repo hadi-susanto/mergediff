@@ -96,6 +96,12 @@ XWayland is unverified. The app itself is not X11-specific.
   `git difftool -d`'s working-tree side, no control with two rows
   selected, and a conflicted file deleted on disk. The clipboard is checked
   by pasting into the filter box
+- `nextfile.sh` — F7 twice at a file's last change: in a directory-diff
+  file (the notice, the switch in the same window, back with Shift+F7
+  landing on the last change, the notice timing out, a key in between,
+  unsaved edits asked about, a file open elsewhere skipped, a filtered
+  list, a folded group) and in merge windows of the Conflicts window; no
+  notice in a plain diff
 - `scratch.sh` — `mergediff` without arguments: typing into both panes
   compares them, Refresh by F5, Ctrl+Enter and the button, Save refused (a
   dialog on a click, the status bar for Ctrl+S), Esc not closing, Close

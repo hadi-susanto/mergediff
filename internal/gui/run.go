@@ -71,7 +71,12 @@ func Run(sess session.Session, cfg config.Config, opts Options) int {
 	wins.quitApp = wails.Quit
 	wins.settings = win.settings
 	wins.version = opts.Version
-	wins.emit = func(event string) { wails.Event.Emit(event) }
+	wins.emit = func(event string, data ...any) { wails.Event.Emit(event, data...) }
+	wins.setTitle = func(name, title string) {
+		if wv, ok := wails.Window.GetByName(name); ok {
+			wv.SetTitle(title)
+		}
+	}
 	wins.pickFile = func(name, title, dir string) (string, error) {
 		d := wails.Dialog.OpenFile().SetTitle(title)
 		if wv, ok := wails.Window.GetByName(name); ok {

@@ -5,3 +5,8 @@ import * as Windows from "./windows.js";
 export {
     Windows
 };
+
+export type {
+    Adjacent,
+    NavRow
+} from "./models.js";

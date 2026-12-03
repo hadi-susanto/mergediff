@@ -12,7 +12,7 @@ import (
 // windowOptions configures a window from its session and the settings.
 func windowOptions(sess session.Session, cfg config.Config) application.WebviewWindowOptions {
 	opts := application.WebviewWindowOptions{
-		Title:  "mergediff — " + sess.View().Title,
+		Title:  windowTitle(sess.View()),
 		Width:  1400,
 		Height: 900,
 		// The theme is in the URL so index.html can apply it before the
@@ -37,3 +37,7 @@ func windowOptions(sess session.Session, cfg config.Config) application.WebviewW
 	}
 	return opts
 }
+
+// windowTitle is the title of a window showing v: "mergediff — " and its
+// file name(s).
+func windowTitle(v session.View) string { return "mergediff — " + v.Title }

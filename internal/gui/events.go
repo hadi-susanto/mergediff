@@ -23,6 +23,13 @@ func entrySavedEvent(parent string) string {
 	return "mergediff:entry-saved:" + parent
 }
 
+// childSwitchedEvent names the event that tells a list window (window
+// parent) one of its file windows switched to another of its files (the
+// event's data): the list selects that file's row.
+func childSwitchedEvent(parent string) string {
+	return "mergediff:child-switched:" + parent
+}
+
 // Error codes the frontend gets with a failed bound call, in the rejected
 // promise's error.cause.code (see marshalError).
 const (
