@@ -46,6 +46,10 @@ export interface MergeToolbar {
   update(tracked: readonly Tracked[]): void;
   /** Closes the "apply from one side" menu; returns whether it was open. */
   closeMenu(): boolean;
+  /** ↑ and ↓ (previous / next change). */
+  changeButtons: HTMLButtonElement[];
+  /** The window shows a file of a list: ↑ / ↓ also lead to its other files, so they stay enabled. */
+  setInList(on: boolean): void;
 }
 
 /** Builds the merge-mode toolbar into the left and right toolbar areas. */
@@ -101,8 +105,16 @@ export function createMergeToolbar(left: HTMLElement, right: HTMLElement, action
   const save = button("Save", "btn-primary", "Save the result (Ctrl+S)", () => actions.save());
   right.append(cancel, save);
 
+  let inList = false;
+  let changes = 0;
+  const changeNav = () => (prevChange.disabled = nextChange.disabled = changes === 0 && !inList);
   return {
     closeMenu,
+    changeButtons: [prevChange, nextChange],
+    setInList(on) {
+      inList = on;
+      changeNav();
+    },
     update(tracked) {
       const all = nonConflictingLeft(tracked, "both");
       const local = nonConflictingLeft(tracked, "local");
@@ -117,7 +129,8 @@ export function createMergeToolbar(left: HTMLElement, right: HTMLElement, action
       fromRemote.textContent = `From Remote only (${remote})`;
       if (all === 0) closeMenu();
 
-      prevChange.disabled = nextChange.disabled = tracked.length === 0;
+      changes = tracked.length;
+      changeNav();
       const conflicts = conflictsLeft(tracked);
       prevConflict.disabled = nextConflict.disabled = conflicts === 0;
       pill.textContent = conflicts === 0 ? "All conflicts resolved" : `${plural(conflicts, "conflict")} left`;

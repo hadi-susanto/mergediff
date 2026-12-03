@@ -257,6 +257,7 @@ async function main(): Promise<void> {
         localLabel: text.leftLabel,
         remoteLabel: text.rightLabel,
         editedOnDisk: merge.editedOnDisk,
+        landLast,
       },
       {
         save: (result) => Backend.Save(result),
@@ -266,6 +267,7 @@ async function main(): Promise<void> {
         setDirty: reportDirty,
         copyChoices: () => Backend.CopyChoices("result").then((c) => c ?? []),
         copy: (text) => Clipboard.SetText(text),
+        edge: edgeBackend,
       },
     );
   }

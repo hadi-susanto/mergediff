@@ -35,3 +35,12 @@ export function targets(tracked: readonly Tracked[], kind: "change" | "conflict"
 export function landing(tracked: readonly Tracked[]): number {
   return targets(tracked, "conflict")[0] ?? targets(tracked, "change")[0] ?? -1;
 }
+
+/**
+ * Index of the chunk a merge window opens on when coming back from the
+ * list's next file (Shift+F7): the last unresolved conflict, else the last
+ * change, or -1.
+ */
+export function landingLast(tracked: readonly Tracked[]): number {
+  return targets(tracked, "conflict").at(-1) ?? targets(tracked, "change").at(-1) ?? -1;
+}
