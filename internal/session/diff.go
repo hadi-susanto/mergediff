@@ -68,7 +68,11 @@ func sideIndex(side string) (int, error) {
 }
 
 // View returns what the frontend shows.
-func (s *DiffSession) View() View { return s.view }
+func (s *DiffSession) View() View {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.view
+}
 
 // ExitCode: closing a diff ends normally, unless Quit said otherwise.
 func (s *DiffSession) ExitCode(code int, quit bool) int { return code }

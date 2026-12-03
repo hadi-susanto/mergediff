@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/hadi-susanto/mergediff/internal/textio"
 )
@@ -80,10 +81,23 @@ func (s *DiffSession) OpenSide(side, path string) (PaneFile, error) {
 		return PaneFile{}, err
 	}
 	pf.Saveable = true
+	eol := textio.DetectEOL(f)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.sides[i] = &diffSide{path: path, eol: textio.DetectEOL(f), stamp: st}
+	s.sides[i] = &diffSide{path: path, eol: eol, stamp: st}
 	s.untied = true
+	// The view follows, so a reload shows the loaded file on this side
+	// (compared with the other side as it was loaded).
+	t := *s.view.Text
+	paths := slices.Clone(s.view.Paths)
+	paths[i] = path
+	if i == 0 {
+		t.Left, t.LeftEOL, t.LeftSaveable = f.Text, eol.Name(), true
+	} else {
+		t.Right, t.RightEOL, t.RightSaveable = f.Text, eol.Name(), true
+	}
+	t.Chunks = diffChunks(t.Left, t.Right)
+	s.view.Text, s.view.Paths = &t, paths
 	return pf, nil
 }
 
