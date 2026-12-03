@@ -1,0 +1,136 @@
+<!-- Moved from CLAUDE.md. -->
+
+# History: phases and features
+
+How mergediff was built, phase by phase, then one feature or refactor at a
+time (each with its spec in docs/specs/). Moved from CLAUDE.md; kept as a
+record, not as instructions. Each phase ended with its acceptance criteria
+met, tests green, and a summary.
+
+## Phase 1 — Merge engine (Go only, no GUI)
+
+- `internal/textio`, `internal/diff`, `internal/merge` with table-driven tests.
+- At least 15 test cases in `testdata/`: no changes, one-side edits, identical edits on both sides, overlapping conflicts, adjacent edits, insert at start/end, delete everything, empty base, CRLF input, no trailing newline.
+- A comparison test that runs `git merge-file -p --diff3` on each case and checks the conflict regions agree with our chunk classification (skip the test if `git` is not installed).
+- **Accept:** `go test ./...` and `go vet ./...` pass.
+
+## Phase 2 — Wails skeleton, CLI and 2-way diff
+
+- Wails v3 project in the root layout described in docs/architecture.md, "Wails v3 setup", with the vanilla-ts template's frontend setup; CLI parsing and exit codes as specified.
+- 2-way read-only diff view with line highlighting.
+- Basic Makefile (`help`, `deps`, `dev`, `build`, `test`, `vet`, `typecheck`, `check`, `version`, `clean`) and `version.go` with ldflags injection, so `--version` works from the start.
+- **Accept:** `mergediff a.txt b.txt` opens a window showing highlighted differences; bad arguments print usage and exit `2`; `make dev` and `make build` both work; `go test ./...` and `go vet ./...` pass from the repo root, including on a fresh clone before the frontend is built.
+
+## Phase 3 — 3-pane merge view
+
+- Three panes, chunk highlighting, gutter accept/ignore, chunk tracking through edits, conflict counter, save and cancel with correct exit codes, line ending preservation.
+- "Apply non-conflicting changes" button with its Local-only / Remote-only dropdown, and the `--auto-apply` flag.
+- **Accept:** works end-to-end as a Git mergetool on a real conflicting merge; the result file is correct and Git sees the right exit code. Clicking "Apply non-conflicting changes" produces the same text as the engine's helper, leaves conflicts as base text, and is fully reverted by a single undo — including after the user has edited the result first.
+
+## Phase 4 — Navigation and precision
+
+- Chunk-aligned scroll sync, character-level highlights, previous/next navigation, keyboard shortcuts.
+- Character spans are widened to whole words when they cut through a word (e.g. `[sampl]e` → `[sample]`, `[aft]er` → `[after]`), in `internal/diff`, with tests.
+- **Accept:** scrolling keeps matching chunks aligned on a file with chunks of very different heights; all shortcuts work.
+
+## Phase 5 — Polish
+
+- SVG connectors, light/dark themes, syntax highlighting by extension, confirmation dialogs, performance check on a 10,000-line file.
+- **Accept:** no visible lag when scrolling or editing the large file.
+
+## Phase 6 — Packaging and docs
+
+- `version.go` and ldflags injection as described in docs/release.md.
+- Makefile with all required targets, and the release workflow as specified.
+- README with installation, usage, Git configuration, the release process (`make release`), and a screenshots placeholder (the mockups can stand in until real screenshots exist). License: MIT (`LICENSE` at the repo root); mention it in the README.
+- **Accept:** `make build` produces a binary whose `--version` prints `YYYY-MM-DD (short-commit)`; `make release-dry-run` passes on a clean `main` and fails with clear messages on a dirty tree, another branch, or an existing tag; the workflow file passes `actionlint` (if available) and its tag filter matches `v2026-11-19` but not `v1.0.0`.
+
+Note: the Makefile's `build`, `test`, `check` and `version` targets are useful earlier, so create a basic Makefile in Phase 2 and extend it here.
+
+## Feature 1 — Directory diff (docs/specs/01-directory-diff.md, done)
+
+1. Per-window sessions (`Windows`, child windows), no visible change.
+2. `internal/dirdiff` and the CLI (`mergediff LEFTDIR RIGHTDIR`).
+3. Directory window (flat list), opening files in child windows, background
+   comparison with progress, line counts after the list.
+4. Filter, chips, Show unchanged, Group by directory, keys, virtual
+   scrolling, the 20,000-file budget.
+5. e2e (`scripts/e2e/dirdiff.sh`, including `git difftool -d`; the
+   20,000-file timing in `perf.sh`), README, GIT.md, this file.
+
+## Feature 2 — Resolve conflicts (docs/specs/02-resolve-conflicts.md, done)
+
+1. `internal/gitconflict`: repository, unmerged list, kinds and states,
+   stages, accept, operation and labels, the rebase swap.
+2. `mergediff resolve`, the resolve session and the Conflicts window (list,
+   filter, grouping, multi-select, Accept with confirmation), `make
+   dev-resolve`, `scripts/e2e/resolve.sh`.
+3. Merge… and Show changes in child windows, locks, the unsaved-edits
+   guard, "edited since Git stopped", the all-resolved banner.
+4. Full e2e, README / SCREENSHOT.md, GIT.md, this file.
+
+## Refactor 1 — Command line (docs/specs/03-refactor.md, done)
+
+1. `scripts/e2e/cli.sh` pinning the command line before the change;
+   `internal/cliargs` (tokenizer, immutable `Option`).
+2. `internal/command`: `Command`, `Env`, `UsageError`, exit codes; Help,
+   Version, Settings, Diff (files or directories), Scratch, Merge, Resolve;
+   `Select`. `internal/testrepo`.
+3. `main.go` runs through cliargs and command; `cli.go` and
+   `settings_cmd.go` removed; `help` / `version` subcommands and reserved
+   words in cli.sh, README, the usage text and this file.
+
+## Refactor 2 — GUI and typed sessions (docs/specs/04-refactor-gui.md, done)
+
+1. `app.go` / `windows.go` / `runGUI` moved to `internal/gui` (`Run`,
+   `Options` crash hooks, files by role); bound methods use the session
+   directly, the per-window state is the unexported `window`.
+2. `internal/session`: `View` (`Text`, `Merge` parts, general names), the
+   `Session` interface (`View`, `ExitCode`) and one type per kind of
+   window; `command` opens them, `gui` type-checks bound calls
+   (`errWrongMode`).
+3. This file. (Also: `settings.sh`'s startup-flash checks match the exact
+   toolbar colours, so they no longer depend on the GTK theme.)
+
+## Feature 3 — Editing and search (docs/specs/05-editing-and-search.md, done)
+
+1. Find / replace and go to line (`@codemirror/search`, per-OS keys in
+   `keys.ts`), `search.sh`.
+2. `session.DetectLanguage`, the status-bar language picker
+   (`langnames.ts`, `langmenu.ts`), `language.sh`.
+3. Editable diff panes: `textio.WriteFileAtomic` / `Stamp`, `SaveSide`
+   with error codes, per-pane Save and `●`, compare while typing
+   (`recompare.ts`), Save / Discard / Cancel on close, the directory list
+   row refreshed after a save (`DirRecheck`) and its close guard
+   (`UnsavedEntries`), `diffedit.sh`.
+4. Load per pane (`OpenSide`, `OpenFile` with the system dialog,
+   `docload.ts`), `load.sh`.
+5. README, GIT.md, this file.
+
+## Feature 4 — First change and copy path (docs/specs/06-first-change-and-copy-path.md, done)
+
+1. Windows open on their first change (`nav.ts` `landing`, `diffview.ts`
+   `land`, `merge.ts`), `firstchange.sh`.
+2. Copy path: `session.CopyChoices` (`copypath.go`), the bound
+   `CopyChoices`, `notice.ts`, `copymenu.ts` / `copypath.ts`, the copy
+   shortcuts in `keys.ts`, `copypath.sh`.
+3. README, SCREENSHOT.md (new copy-path screenshots), this file.
+
+## Feature 5 — Copy path in lists (docs/specs/07-copy-path-in-lists.md, done)
+
+1. `make dev-dirdiff`, `make dev-difftool` (`scripts/dev/difftool-repo.sh`),
+   `RowCopyChoices` (`copypath.go`: `entryChoices`, `conflictChoices`) and
+   its binding.
+2. `copymenu.ts` floating menu, `FileList` `afterName`, `rowcopy.ts` in
+   `dirview.ts` and `resolveview.ts`, `copylists.sh`.
+3. README, SCREENSHOT.md, this file.
+
+## Feature 6 — Next / previous file (docs/specs/08-next-file.md, done)
+
+1. `nav.go`: `SetNavOrder`, `adjacent`, `AdjacentFile`, `SwitchFile`
+   (directory entries and merges), the window's session behind a lock,
+   `child-switched`, events with data, bindings.
+2. `nextfile.ts`, `notice.ts` close on input, `listnav.ts` in both lists,
+   `fileedge.ts` in `diffview.ts` and `merge.ts` (`saveResult` without
+   quitting, `landingLast`), `nextfile.sh`.
+3. README, GIT.md, this file.
