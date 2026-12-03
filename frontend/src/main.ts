@@ -141,6 +141,8 @@ async function main(): Promise<void> {
         progress: () => Backend.DirProgress(),
         stats: () => Backend.DirStats(),
         open: (path) => Backend.OpenEntry(path),
+        rowCopyChoices: (path) => Backend.RowCopyChoices(path).then((c) => c ?? []),
+        copy: (text) => Clipboard.SetText(text),
         quit,
         recheck: () => Backend.DirRecheck().then((u) => u ?? []),
         unsavedEntries: () => Backend.UnsavedEntries().then((p) => p ?? []),

@@ -8,7 +8,7 @@ import type {
   Stat,
   StatsBatch,
 } from "../bindings/github.com/hadi-susanto/mergediff/internal/dirdiff/models";
-import type { EntryUpdate } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CopyChoice, EntryUpdate } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { confirmDialog, showError } from "./dialogs.ts";
 import { unsavedEntriesText } from "./diffedit.ts";
 import {
@@ -24,6 +24,7 @@ import {
 import { FileList, groupHeader, renderPath, type Column } from "./filelist.ts";
 import { makeFilterBar, num } from "./filterbar.ts";
 import { installShortcuts } from "./keys.ts";
+import { rowCopy } from "./rowcopy.ts";
 
 /** What the directory view needs from the backend and the window. */
 export interface DirBackend {
@@ -31,6 +32,9 @@ export interface DirBackend {
   progress(): Promise<Snapshot>;
   stats(): Promise<StatsBatch>;
   open(path: string): Promise<void>;
+  /** The ways to copy the path of the entry at path (Backend.RowCopyChoices). */
+  rowCopyChoices(path: string): Promise<CopyChoice[]>;
+  copy(text: string): Promise<void>;
   quit(code: number): void;
   /** Entries saved from their diff windows since the last call, compared again. */
   recheck(): Promise<EntryUpdate[]>;
@@ -273,6 +277,8 @@ export function renderDirView(o: DirViewOptions): void {
     else list.showMessage("No differences");
   };
 
+  const bar = makeDirFilterBar(filter, show);
+  const copy = rowCopy<DirRow>({ choices: o.backend.rowCopyChoices, copy: o.backend.copy, filter: bar.input });
   const list = new FileList<DirRow>({
     columns: COLUMNS,
     renderGroup,
@@ -289,9 +295,14 @@ export function renderDirView(o: DirViewOptions): void {
       o.backend.open(row.path).catch((err) => showError(`Could not open ${row.path}: ${err}`));
     },
     refused: (row, reason) => setHint(`${row.path} cannot be opened: ${reason}`),
-    selected: () => setHint(),
+    selected: () => {
+      setHint();
+      copy.close();
+    },
+    afterName: copy.afterName,
+    scrolled: copy.close,
   });
-  const bar = makeDirFilterBar(filter, show);
+  copy.attach(list);
   bar.input.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "Enter") {
       e.preventDefault();
@@ -328,6 +339,8 @@ export function renderDirView(o: DirViewOptions): void {
   o.backend.guardClose(() => void close());
 
   installShortcuts({
+    copyDefault: copy.copyDefault,
+    copyMenu: copy.copyMenu,
     next: () => step(1),
     prev: () => step(-1),
     find: () => {
