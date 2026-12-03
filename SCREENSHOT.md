@@ -4,10 +4,20 @@ Back to the [README](README.md).
 
 ## 3-way merge
 
-A merge with one conflict, in the light and dark themes:
+A merge with one conflict (`testdata/dev`), in the light and dark themes. The
+Result pane's header has the copy-path control (`⧉ ▾`):
 
 ![mergediff, light theme](docs/screenshots/mergediff-light.png)
 ![mergediff, dark theme](docs/screenshots/mergediff-dark.png)
+
+## Copy path
+
+A file opened from the directory diff (`testdata/dev/dirdiff`), with the right
+pane's copy menu open: the file name, its path in the comparison, from the
+repository root and in full. The window opened on the first change.
+
+![Copy path menu, light theme](docs/screenshots/mergediff-copy-path-light.png)
+![Copy path menu, dark theme](docs/screenshots/mergediff-copy-path-dark.png)
 
 ## Conflicts window (`mergediff resolve`)
 

@@ -4,9 +4,10 @@
 // user types (recompare.ts); files are saved per pane.
 
 import { Text } from "@codemirror/state";
-import type { PaneFile } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CopyChoice, PaneFile } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { EditorView, placeholder } from "@codemirror/view";
 import { diffSegments, lineIndexCount } from "./alignment.ts";
+import { copyControl, copyKeys, type CopyControl } from "./copymenu.ts";
 import { choiceDialog, confirmDialog, showError } from "./dialogs.ts";
 import {
   asksOnClose,
@@ -73,6 +74,13 @@ export interface DiffViewOptions {
   openFile?(side: DiffSide): Promise<PaneFile>;
   /** A file was loaded into a pane: its detected language ("" = plain text). */
   languageLoaded?(id: string): void;
+  /**
+   * The ways to copy the path of the file behind side (backend
+   * CopyChoices); with copy, the panes get a copy-path control (not scratch).
+   */
+  copyChoices?(side: DiffSide): Promise<CopyChoice[]>;
+  /** Puts text on the clipboard. */
+  copy?(text: string): Promise<void>;
   /** Sets the window title, "left ↔ right" after a file diff loads a file. */
   setTitle?(title: string): void;
   close(): void;
@@ -159,6 +167,22 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     return pane;
   }) as [Pane, Pane];
   const views = [left.view, right.view];
+
+  // Copy path, per pane (files and Show changes; scratch text has no file).
+  const copyControls: (CopyControl | null)[] = [null, null];
+  if (!scratch && o.copyChoices && o.copy) {
+    const { copyChoices, copy } = o;
+    [left, right].forEach((pane, i) => {
+      const c = copyControl({
+        choices: () => copyChoices(SIDES[i]),
+        copy,
+        restoreFocus: () => pane.view.focus(),
+        keys: copyKeys(),
+      });
+      pane.afterTitle.appendChild(c.root);
+      copyControls[i] = c;
+    });
+  }
 
   // Save, per pane: the backend writes the file, or refuses with a reason
   // (scratch text, a side missing in a directory comparison).
@@ -250,6 +274,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     o.languageLoaded?.(file.language);
     view.focus();
     await recompare.now();
+    if (compared && !scratch) land(false);
     o.status(compared ? `Loaded ${file.name} · ${diffSummary(chunks)}` : `Loaded ${file.name}`);
   };
   if (hasLoad(o.kind) && o.openFile) {
@@ -305,6 +330,19 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     visited = k;
     requestAnimationFrame(() => (visitedScroll = el.scrollTop));
   };
+  // Opening (and Load) lands on the first change: the caret goes to it in
+  // the right pane and it is scrolled to the centre, as F7 would; the next
+  // F7 goes to the second change. focus: also focus the right pane.
+  const land = (focus: boolean) => {
+    const view = right.view;
+    if (starts.length > 0) {
+      const pos = lineOffset(view.state.doc, starts[0]);
+      view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "center" }) });
+      visited = 0;
+      requestAnimationFrame(() => (visitedScroll = view.scrollDOM.scrollTop));
+    }
+    if (focus) view.focus();
+  };
 
   const toolbarLeft = document.getElementById("toolbar-left")!;
   const nav = document.createElement("div");
@@ -358,6 +396,8 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     cancel: scratch ? undefined : () => void close(),
     refresh: canEdit ? () => void refresh() : undefined,
     save: hasSave(o.kind) && o.saveSide ? () => void save(views.indexOf(targetView(views, right.view)), "key") : undefined,
+    copyDefault: () => void copyControls[views.indexOf(targetView(views, right.view))]?.copyDefault(),
+    copyMenu: () => void copyControls[views.indexOf(targetView(views, right.view))]?.open(),
   });
 
   function show(next: MergeChunk[]): string {
@@ -385,6 +425,8 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   setStarts([]);
   const status = scratch ? SCRATCH_HINT : show(o.chunks);
   if (scratch) left.view.focus();
+  // After the first layout, so the panes are measured and scroll sync aligns them.
+  else requestAnimationFrame(() => land(true));
   return { status, views };
 }
 

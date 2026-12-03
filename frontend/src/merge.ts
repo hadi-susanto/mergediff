@@ -1,5 +1,6 @@
 import { Compartment, type Extension } from "@codemirror/state";
 import { EditorView, type ViewUpdate } from "@codemirror/view";
+import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { mergeSegments } from "./alignment.ts";
 import {
   applyNonConflicting,
@@ -11,6 +12,7 @@ import {
   initialResult,
   type Tracked,
 } from "./chunks.ts";
+import { copyControl, copyKeys, type CopyControl } from "./copymenu.ts";
 import { confirmDialog, showError } from "./dialogs.ts";
 import { ButtonStrip, type ChunkAction } from "./gutter.ts";
 import {
@@ -26,7 +28,7 @@ import {
 } from "./highlight.ts";
 import { installShortcuts } from "./keys.ts";
 import { sliceLines, splitLines, type CharSpan, type MergeChunk, type Side, type Source } from "./model.ts";
-import { step, targets, type Direction } from "./nav.ts";
+import { landing, step, targets, type Direction } from "./nav.ts";
 import { createEditablePane, createReadOnlyPane, searchActions, type Pane } from "./panes.ts";
 import { ScrollSync } from "./scrollsync.ts";
 import { createMergeToolbar, type MergeToolbarActions } from "./toolbar.ts";
@@ -43,6 +45,10 @@ export interface MergeBackend {
   guardClose(handler: () => void): void;
   /** Tells the backend whether the result has unsaved edits (optional). */
   setDirty?(dirty: boolean): void;
+  /** The ways to copy the result file's path (backend CopyChoices "result"). */
+  copyChoices?(): Promise<CopyChoice[]>;
+  /** Puts text on the clipboard. */
+  copy?(text: string): Promise<void>;
 }
 
 export interface MergeInput {
@@ -245,6 +251,19 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     EditorView.updateListener.of(onResultUpdate),
   ]);
 
+  // Copy path: the result only, the real file (Local and Remote are Git's
+  // temporary files or stages).
+  let copyResult: CopyControl | null = null;
+  if (backend.copyChoices && backend.copy) {
+    copyResult = copyControl({
+      choices: backend.copyChoices,
+      copy: backend.copy,
+      restoreFocus: () => result.view.focus(),
+      keys: copyKeys(),
+    });
+    result.afterTitle.appendChild(copyResult.root);
+  }
+
   localStrip = new ButtonStrip("local", localPane.view, result.view, onAction);
   remoteStrip = new ButtonStrip("remote", remotePane.view, result.view, onAction);
 
@@ -268,6 +287,8 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     next: () => actions.change(1),
     prev: () => actions.change(-1),
     applyAll: () => actions.apply("both"),
+    copyDefault: () => void copyResult?.copyDefault(),
+    copyMenu: () => void copyResult?.open(),
     cancel: () => {
       if (!toolbar.closeMenu()) void actions.cancel();
     },
@@ -283,6 +304,16 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   paintCharMarks(localPane, "local", init.tracked, input.base, input.local, backend.charDiff).catch(logCharDiffError);
   paintCharMarks(remotePane, "remote", init.tracked, input.base, input.remote, backend.charDiff).catch(logCharDiffError);
   result.view.focus();
+  // Open on the first unresolved conflict (else the first change), as the
+  // conflict / change buttons would go to it. After the first layout, so
+  // scroll sync aligns the side panes.
+  requestAnimationFrame(() => {
+    const tracked = result.view.state.field(chunkField);
+    const k = landing(tracked);
+    if (k < 0) return;
+    const pos = tracked[k].from;
+    result.view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "center" }) });
+  });
 
   let local = 0;
   let remote = 0;

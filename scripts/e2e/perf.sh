@@ -31,6 +31,7 @@ ui dump >/dev/null
 t1=$(now)
 check "responsive after scrolling the Local pane back ($(secs "$t0" "$t1") s)" within "$t0" "$t1" 2
 
+ui key ctrl+Home # the window opened on the first conflict: type at the top
 t0=$(now)
 ui type "typing check " click "✦ Apply non-conflicting changes"
 STATE=$(state "✦ Apply non-conflicting changes")

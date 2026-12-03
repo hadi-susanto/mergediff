@@ -161,7 +161,12 @@ func (s *DirDiffSession) Entry(path string) (*DiffSession, error) {
 	case e.LeftSize > dirdiff.MaxOpenSize || e.RightSize > dirdiff.MaxOpenSize:
 		return nil, fmt.Errorf("%s %w: %s", path, ErrCannotOpen, dirdiff.ReasonTooLarge)
 	}
-	return LoadPair(e.Left, e.Right, path)
+	d, err := LoadPair(e.Left, e.Right, path)
+	if err != nil {
+		return nil, err
+	}
+	d.entry = path
+	return d, nil
 }
 
 // DirStats returns the line counts computed since the previous call, and

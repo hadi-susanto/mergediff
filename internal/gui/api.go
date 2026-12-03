@@ -292,6 +292,28 @@ func (w *Windows) SaveSide(ctx context.Context, side, text string, force bool) e
 	return nil
 }
 
+// copyChooser is a session whose panes have a copy-path menu: a diff
+// ("left", "right") or a merge ("result").
+type copyChooser interface {
+	session.Session
+	CopyChoices(pane string) ([]session.CopyChoice, error)
+}
+
+// CopyChoices lists the ways to copy the path of the file behind the
+// calling window's pane: file name, path from the common folder, from the
+// repository root, and full path (disabled ones with a reason).
+func (w *Windows) CopyChoices(ctx context.Context, pane string) ([]session.CopyChoice, error) {
+	win, err := w.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s, err := as[copyChooser](win, "CopyChoices")
+	if err != nil {
+		return nil, err
+	}
+	return s.CopyChoices(pane)
+}
+
 // DirRecheck compares again the calling directory window's entries saved
 // from their diff windows since the last call, and returns them.
 func (w *Windows) DirRecheck(ctx context.Context) ([]session.EntryUpdate, error) {

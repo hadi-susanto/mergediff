@@ -71,6 +71,15 @@ export function Conflicts(): $CancellablePromise<session$0.ConflictList> {
 }
 
 /**
+ * CopyChoices lists the ways to copy the path of the file behind the
+ * calling window's pane: file name, path from the common folder, from the
+ * repository root, and full path (disabled ones with a reason).
+ */
+export function CopyChoices(pane: string): $CancellablePromise<session$0.CopyChoice[] | null> {
+    return $Call.ByID(1559763050, pane);
+}
+
+/**
  * DirEntries waits for the calling window's directory comparison and
  * returns its entries. The frontend shows progress meanwhile.
  */

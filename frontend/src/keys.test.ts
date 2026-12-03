@@ -34,6 +34,8 @@ const table: Record<Platform, Record<string, Action>> = {
     F3: "findNext",
     "Shift+F3": "findPrevious",
     "Ctrl+g": "goToLine",
+    "Ctrl+Shift+c": "copyDefault",
+    "Ctrl+Alt+Shift+c": "copyMenu",
   },
   mac: {
     "Cmd+s": "save",
@@ -51,6 +53,8 @@ const table: Record<Platform, Record<string, Action>> = {
     "Cmd+g": "findNext",
     "Cmd+Shift+g": "findPrevious",
     "Cmd+l": "goToLine",
+    "Cmd+Shift+c": "copyDefault",
+    "Cmd+Alt+Shift+c": "copyMenu",
   },
 };
 
@@ -87,6 +91,14 @@ describe("keyAction", () => {
     assert.equal(keyAction(ev("Ctrl+Shift+g"), "other"), undefined);
     assert.equal(keyAction(ev("Ctrl+Shift+s"), "other"), undefined);
     assert.equal(keyAction(ev("Ctrl+x"), "other"), undefined);
+  });
+
+  it("leaves Ctrl/Cmd+C to the editor (copy the selection)", () => {
+    assert.equal(keyAction(ev("Ctrl+c"), "other"), undefined);
+    assert.equal(keyAction(ev("Cmd+c"), "mac"), undefined);
+    assert.equal(keyAction(ev("Ctrl+Alt+c"), "other"), undefined);
+    assert.equal(keyAction(ev("Cmd+Shift+c"), "other"), undefined, "Windows / Linux copy with Ctrl");
+    assert.equal(keyAction(ev("Ctrl+Shift+c"), "mac"), undefined, "macOS copies with Cmd");
   });
 
   it("keeps the older shortcuts working with either modifier", () => {
