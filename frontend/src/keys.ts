@@ -5,8 +5,8 @@
 /** Actions bound to the window-wide keyboard shortcuts. */
 export interface Shortcuts {
   save?(): void; // Ctrl/Cmd+S
-  next?(): void; // F7
-  prev?(): void; // Shift+F7
+  next?(repeat: boolean): void; // F7; repeat: the key is held down
+  prev?(repeat: boolean): void; // Shift+F7
   applyAll?(): void; // Ctrl/Cmd+Shift+A
   cancel?(): void; // Esc
   refresh?(): void; // F5, Ctrl/Cmd+Enter
@@ -82,6 +82,15 @@ export function keyAction(e: KeyLike, platform: Platform): Action | undefined {
   return undefined;
 }
 
+/**
+ * Whether holding the key down repeats action: moving through changes and
+ * search matches does. Other repeats are swallowed, so a held key saves,
+ * applies or accepts once.
+ */
+export function repeats(action: Action): boolean {
+  return action === "next" || action === "prev" || action === "findNext" || action === "findPrevious";
+}
+
 /** The keys shown in tooltips for an action on platform. */
 export function keyLabel(
   action: "find" | "replace" | "findNext" | "goToLine" | "copyDefault" | "copyMenu",
@@ -120,7 +129,8 @@ export const platform: Platform = typeof navigator === "undefined" ? "other" : d
  * whichever pane has focus and win over editor and webview defaults (e.g.
  * F7 caret browsing, Ctrl+R reload). While a dialog is open its own keys
  * apply instead. Esc leaves an open search panel, go-to-line dialog or
- * language menu to close itself.
+ * language menu to close itself. Held keys repeat only as repeats() says;
+ * next / prev are told whether the press is a repeat.
  */
 export function installShortcuts(s: Shortcuts, p: Platform = platform): void {
   window.addEventListener(
@@ -134,7 +144,8 @@ export function installShortcuts(s: Shortcuts, p: Platform = platform): void {
       if (!action) return;
       e.preventDefault();
       e.stopPropagation();
-      action();
+      if (e.repeat && !repeats(name)) return;
+      (action as (repeat: boolean) => void)(e.repeat);
     },
     true,
   );

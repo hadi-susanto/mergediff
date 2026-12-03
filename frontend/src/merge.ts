@@ -223,8 +223,9 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
       if (spec) result.view.dispatch(spec);
       result.view.focus();
     },
-    change: (dir) => {
-      if (!goTo("change", dir)) edge?.(dir);
+    change: (dir, repeat = false) => {
+      // A held F7 stops at the last change: only a fresh press offers the next file.
+      if (!goTo("change", dir) && !repeat) edge?.(dir);
     },
     conflict: (dir) => goTo("conflict", dir),
     async save() {
@@ -326,8 +327,8 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   installShortcuts({
     ...searchActions([localPane.view, result.view, remotePane.view], result.view),
     save: () => void actions.save(),
-    next: () => actions.change(1),
-    prev: () => actions.change(-1),
+    next: (repeat) => actions.change(1, repeat),
+    prev: (repeat) => actions.change(-1, repeat),
     applyAll: () => actions.apply("both"),
     copyDefault: () => void copyResult?.copyDefault(),
     copyMenu: () => void copyResult?.open(),

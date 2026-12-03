@@ -35,7 +35,7 @@ export function changeNavButtons(go: (dir: Direction) => void): HTMLButtonElemen
 
 export interface MergeToolbarActions {
   apply(source: Source): void;
-  change(dir: Direction): void;
+  change(dir: Direction, repeat?: boolean): void;
   conflict(dir: Direction): void;
   save(): void;
   cancel(): void;

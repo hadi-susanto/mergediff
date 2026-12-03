@@ -329,8 +329,9 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   // At the last / first change: the list's next / previous file (fileedge.ts).
   let edge: ((dir: Direction) => void) | null = null;
   let inList = false; // the window shows a file of a list (asked once)
-  const go = (dir: Direction) => {
-    if (!move(dir)) edge?.(dir);
+  // A held F7 stops at the last change: only a fresh press offers the next file.
+  const go = (dir: Direction, repeat = false) => {
+    if (!move(dir) && !repeat) edge?.(dir);
   };
   // Moves to the next / previous change; false when there is none.
   const move = (dir: Direction): boolean => {
@@ -433,8 +434,8 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   document.getElementById("toolbar-right")!.appendChild(closeButton);
   installShortcuts({
     ...searchActions(views, right.view),
-    next: () => go(1),
-    prev: () => go(-1),
+    next: (repeat) => go(1, repeat),
+    prev: (repeat) => go(-1, repeat),
     cancel: scratch ? undefined : () => void close(),
     refresh: canEdit ? () => void refresh() : undefined,
     save: hasSave(o.kind) && o.saveSide ? () => void save(views.indexOf(targetView(views, right.view)), "key") : undefined,
