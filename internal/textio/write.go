@@ -99,27 +99,51 @@ func (s Stamp) Unchanged(path string) (bool, error) {
 }
 
 // WriteFileAtomic writes LF text to the existing file path in the given
-// line-ending style, so that readers see either the old file or the new
-// one, never half of it: the bytes go to a temporary file in the same
-// directory, which is synced and renamed over the target. A symlink is
-// followed and its target written (the link stays a link). The file keeps
-// its permission bits; as a new file it gets a new inode and the current
-// user as owner, so other hard links keep the old content. A directory
-// that is not writable fails the write and leaves the file as it was.
-// It returns the stamp of what was written.
+// line-ending style through ReplaceFile: readers see either the old file
+// or the new one, a symlink's target is written and the file keeps its
+// permission bits. A missing file is an error. It returns the stamp of
+// what was written.
 func WriteFileAtomic(path, text string, eol EOL) (Stamp, error) {
-	target, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return Stamp{}, err
-	}
-	info, err := os.Stat(target)
-	if err != nil {
+	if _, err := os.Stat(path); err != nil {
 		return Stamp{}, err
 	}
 	data := Encode(text, eol)
+	if err := ReplaceFile(path, data, 0o644); err != nil {
+		return Stamp{}, err
+	}
+	return StampBytes(path, data)
+}
+
+// ReplaceFile writes data to path so that readers see either the old file
+// or the new one, never half of it: the bytes go to a temporary file in
+// the same directory, which is synced and renamed over the target. A
+// symlink is followed and its target written (the link stays a link); a
+// symlink to nothing is an error. An existing file keeps its permission
+// bits; as a new file it gets a new inode and the current user as owner,
+// so other hard links keep the old content. A missing file is created
+// directly with perm less the umask (its directory must exist). On
+// failure an existing file is left as it was and no temporary file
+// remains.
+func ReplaceFile(path string, data []byte, perm fs.FileMode) error {
+	target, err := filepath.EvalSymlinks(path)
+	switch {
+	case err == nil:
+		info, err := os.Stat(target)
+		if err != nil {
+			return err
+		}
+		perm = info.Mode().Perm()
+	case errors.Is(err, fs.ErrNotExist):
+		if _, lerr := os.Lstat(path); lerr == nil {
+			return err // a symlink to nothing: there is no file to replace
+		}
+		return createFile(path, data, perm)
+	default:
+		return err
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(target), "."+filepath.Base(target)+".mergediff-*")
 	if err != nil {
-		return Stamp{}, fmt.Errorf("write %s: %w", path, err)
+		return fmt.Errorf("write %s: %w", path, err)
 	}
 	done := false
 	defer func() {
@@ -129,22 +153,42 @@ func WriteFileAtomic(path, text string, eol EOL) (Stamp, error) {
 		}
 	}()
 	if _, err := tmp.Write(data); err != nil {
-		return Stamp{}, fmt.Errorf("write %s: %w", path, err)
+		return fmt.Errorf("write %s: %w", path, err)
 	}
-	if err := tmp.Chmod(info.Mode().Perm()); err != nil {
-		return Stamp{}, fmt.Errorf("write %s: %w", path, err)
+	if err := tmp.Chmod(perm); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
 	}
 	if err := tmp.Sync(); err != nil {
-		return Stamp{}, fmt.Errorf("write %s: %w", path, err)
+		return fmt.Errorf("write %s: %w", path, err)
 	}
 	if err := tmp.Close(); err != nil {
-		return Stamp{}, fmt.Errorf("write %s: %w", path, err)
-	}
-	if err := os.Rename(tmp.Name(), target); err != nil {
-		os.Remove(tmp.Name())
-		done = true
-		return Stamp{}, fmt.Errorf("write %s: %w", path, err)
+		return fmt.Errorf("write %s: %w", path, err)
 	}
 	done = true
-	return StampBytes(target, data)
+	if err := os.Rename(tmp.Name(), target); err != nil {
+		os.Remove(tmp.Name())
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	return nil
+}
+
+// createFile writes data to the new file path (an error if it exists by
+// now), with perm less the umask, and syncs it.
+func createFile(path string, data []byte, perm fs.FileMode) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	return nil
 }

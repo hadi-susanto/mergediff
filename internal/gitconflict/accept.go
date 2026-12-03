@@ -70,7 +70,7 @@ func (r *Repo) Accept(paths []string, side Side, sides Sides) error {
 // resolved with "git add".
 func (r *Repo) SaveMerged(path, text string, eol textio.EOL) error {
 	if err := textio.WriteFile(r.Abs(path), text, eol); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+		return err // names the file
 	}
 	if _, err := r.git("add", "--", path); err != nil {
 		return err

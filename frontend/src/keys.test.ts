@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { detectPlatform, keyAction, type Action, type KeyLike, type Platform } from "./keys.ts";
+import { detectPlatform, keyAction, repeats, type Action, type KeyLike, type Platform } from "./keys.ts";
 
 /** A key event from a spec like "Ctrl+Shift+a", "Cmd+Alt+f", "F3". */
 function ev(spec: string): KeyLike {
@@ -120,5 +120,26 @@ describe("detectPlatform", () => {
     assert.equal(detectPlatform({ platform: "Linux x86_64" }), "other");
     assert.equal(detectPlatform({ platform: "Win32" }), "other");
     assert.equal(detectPlatform({}), "other");
+  });
+});
+
+describe("repeats", () => {
+  it("a held key repeats moving on, nothing else", () => {
+    const moving: Action[] = ["next", "prev", "findNext", "findPrevious"];
+    for (const a of moving) assert.equal(repeats(a), true, a);
+    const once: Action[] = [
+      "save",
+      "applyAll",
+      "acceptYours",
+      "acceptTheirs",
+      "cancel",
+      "refresh",
+      "find",
+      "replace",
+      "goToLine",
+      "copyDefault",
+      "copyMenu",
+    ];
+    for (const a of once) assert.equal(repeats(a), false, a);
   });
 });

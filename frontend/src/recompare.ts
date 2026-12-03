@@ -27,7 +27,8 @@ export const TOO_SLOW = 1000;
 export class Recompare {
   private timer: unknown = null;
   private running = false;
-  private pending = false;
+  private pending = false; // edited during a comparison
+  private asked = false; // F5 during a comparison: compare again right after it
   private delay = DELAY;
   private stopped = false;
   private readonly run: () => Promise<void>;
@@ -61,7 +62,7 @@ export class Recompare {
     if (this.timer !== null) this.clock.clearTimeout(this.timer);
     this.timer = this.clock.setTimeout(() => {
       this.timer = null;
-      void this.start();
+      void this.start(false);
     }, this.delay);
   }
 
@@ -71,12 +72,14 @@ export class Recompare {
       this.clock.clearTimeout(this.timer);
       this.timer = null;
     }
-    await this.start();
+    await this.start(true);
   }
 
-  private async start(): Promise<void> {
+  /** now: asked for (F5), so one asked for during a run is never dropped. */
+  private async start(now: boolean): Promise<void> {
     if (this.running) {
-      this.pending = true; // edited during a comparison: compare again after it
+      if (now) this.asked = true;
+      else this.pending = true;
       return;
     }
     this.running = true;
@@ -91,10 +94,16 @@ export class Recompare {
       this.stopped = true;
       this.pending = false;
       this.onStop();
-      return;
+    } else if (!this.stopped) {
+      this.delay = took > SLOW ? Math.max(DELAY, 2 * took) : DELAY;
     }
-    this.delay = took > SLOW ? Math.max(DELAY, 2 * took) : DELAY;
-    if (this.pending) {
+    if (this.asked) {
+      // The text may have changed since this run started (its result was
+      // then thrown away): compare again now, even in manual mode.
+      this.asked = false;
+      this.pending = false;
+      await this.start(true);
+    } else if (this.pending) {
       this.pending = false;
       if (!this.stopped) this.edited();
     }

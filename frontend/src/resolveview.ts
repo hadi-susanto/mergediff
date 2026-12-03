@@ -22,6 +22,7 @@ import {
   describe,
   EDITED_NOTE,
   groupSummary,
+  Latest,
   mergeBlocked,
   pillText,
   RESOLVE_CHIPS,
@@ -166,6 +167,8 @@ export function renderResolveView(o: ResolveViewOptions): void {
   /** Sends the list's order to the backend (listnav.ts); set with the list. */
   let navChanged: (() => void) | null = null;
   let busy = false;
+  /** Conflicts() and Accept replies: only the newest request's is shown. */
+  const latest = new Latest();
 
   // Side panel.
   const side = el("aside", "resolve-side");
@@ -214,11 +217,15 @@ export function renderResolveView(o: ResolveViewOptions): void {
     desc.textContent = describe(sel, one ? counts.get(one.path) : undefined, locked);
     changesBtn.hidden = !canShowChanges(sel);
     warn.hidden = !(one && !one.resolved && edited.get(one.path));
+    // The maps are replaced on every refresh: a reply asked for before one
+    // describes older files and is dropped.
     if (one && !one.resolved && one.state !== "submodule" && !edited.has(one.path)) {
       const path = one.path;
+      const asked = edited;
       o.backend
         .edited([path])
         .then((e) => {
+          if (asked !== edited) return;
           edited.set(path, e.includes(path));
           const now = selected();
           if (now.length === 1 && now[0].path === path) warn.hidden = !edited.get(path);
@@ -227,9 +234,11 @@ export function renderResolveView(o: ResolveViewOptions): void {
     }
     if (one && !one.resolved && one.state === "conflict" && !counts.has(one.path)) {
       const path = one.path;
+      const asked = counts;
       o.backend
         .counts(path)
         .then((n) => {
+          if (asked !== counts) return;
           counts.set(path, n);
           const now = selected();
           if (now.length === 1 && now[0].path === path) desc.textContent = describe(now, n, locked);
@@ -302,10 +311,15 @@ export function renderResolveView(o: ResolveViewOptions): void {
   };
 
   const refresh = () => {
+    const ticket = latest.begin();
     o.backend
       .conflicts()
-      .then(apply)
-      .catch((err) => showError(`Could not read the conflicts: ${err}`));
+      .then((data) => {
+        if (latest.current(ticket)) apply(data);
+      })
+      .catch((err) => {
+        if (latest.current(ticket)) showError(`Could not read the conflicts: ${err}`);
+      });
   };
 
   const accept = async (s: Side) => {
@@ -322,7 +336,12 @@ export function renderResolveView(o: ResolveViewOptions): void {
       });
       const question = confirmText(paths.length, s, touched.length);
       if (question !== null && !(await confirmDialog(question, st.label, "Cancel"))) return;
-      apply(await o.backend.accept(paths, s));
+      const ticket = latest.begin();
+      const data = await o.backend.accept(paths, s);
+      // A refresh asked for meanwhile may have read Git before the accept
+      // finished: read it again rather than trust either reply.
+      if (latest.current(ticket)) apply(data);
+      else refresh();
     } catch (err) {
       showError(`Could not resolve ${paths.length === 1 ? paths[0] : `${paths.length} files`}: ${err}`);
       refresh();

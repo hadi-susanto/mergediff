@@ -389,6 +389,11 @@ Required targets (each with a one-line `## description` shown by `make help`):
   symlink is resolved first, so the link stays and its target changes. A
   file changed on disk since it was read or saved (size, mtime, then
   SHA-256: `textio.Stamp`) is not overwritten without `force`.
+- Every write of a user's file goes through `textio.ReplaceFile` (the
+  temporary-file-and-rename above): diff panes (`WriteFileAtomic`), MERGED
+  and a resolve merge's working-tree file (`WriteFile`, which also creates
+  a missing file) and `settings set` / `unset` (a symlinked `config.toml`
+  stays a link).
 - Files opened in a window (diff panes, Load) are limited to
   `textio.MaxOpenSize` (5 MB).
 - A missing BASE (Git passes an empty/nonexistent file for add/add conflicts) is treated as empty.
@@ -790,7 +795,7 @@ Toolbar:
 Keyboard shortcuts:
 
 - `Ctrl/Cmd+S` save (diff: the focused pane)
-- `F7` / `Shift+F7` next / previous change; at the last / first change of a file opened from a list, a notice names the list's next / previous file for 3 s, and pressing again while it is shown switches the window to it (below)
+- `F7` / `Shift+F7` next / previous change; at the last / first change of a file opened from a list, a notice names the list's next / previous file for 3 s, and pressing again while it is shown switches the window to it (below). A held key's repeats move through changes and search matches only: they never offer or switch to the next file, open list files, or repeat other shortcuts
 - `Ctrl/Cmd+Shift+A` apply all non-conflicting changes
 - `Esc` cancel (with confirmation if there are unsaved edits); not in scratch mode; yields to an open search bar, go-to-line dialog, language menu or copy-path menu
 - `F5` / `Ctrl/Cmd+Enter` compare again (diff, scratch)

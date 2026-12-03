@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/hadi-susanto/mergediff/internal/textio"
 )
 
 // Set writes key = value into the config file at path, creating the file
@@ -70,7 +72,8 @@ func keyLine(key string) *regexp.Regexp {
 }
 
 // edit applies change to the file's lines, validates the result with
-// Parse and replaces the file atomically. Line endings (LF or CRLF) are kept.
+// Parse and replaces the file atomically (textio.ReplaceFile). Line
+// endings (LF or CRLF) are kept.
 func edit(path string, change func([]string) []string) error {
 	data, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -94,35 +97,9 @@ func edit(path string, change func([]string) []string) error {
 	if _, err := Parse([]byte(out)); err != nil {
 		return fmt.Errorf("config %s: %w", path, err)
 	}
-	return writeAtomic(path, []byte(out))
-}
-
-// writeAtomic replaces path with data via a temporary file in the same
-// directory, keeping the existing file's permissions.
-func writeAtomic(path string, data []byte) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	mode := fs.FileMode(0o644)
-	if info, err := os.Stat(path); err == nil {
-		mode = info.Mode().Perm()
-	}
-	tmp, err := os.CreateTemp(dir, ".config-*.toml")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name()) // no-op after a successful rename
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Chmod(mode); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	// Atomic, and a symlinked config.toml (a dotfiles repository) stays a link.
+	return textio.ReplaceFile(path, []byte(out), 0o644)
 }

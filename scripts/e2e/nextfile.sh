@@ -19,10 +19,15 @@ window_appears() {
   done
   return 1
 }
+# titles: every window's title, one per line.
+titles() { wmctrl -l | awk '{ t = $0; for (i = 0; i < 3; i++) sub(/^[^ ]+ +/, "", t); print t }'; }
+# app_windows: how many windows are mergediff's (titled "mergediff — …";
+# a browser showing the GitHub repository has "…/mergediff — Firefox").
+app_windows() { titles | grep -c '^mergediff — '; }
 # titled TITLE: a window titled exactly TITLE exists (within 5 s).
 titled() {
   for _ in $(seq 1 25); do
-    wmctrl -l | awk '{ t = $0; for (i = 0; i < 3; i++) sub(/^[^ ]+ +/, "", t); print t }' | grep -qxF "$1" && return 0
+    titles | grep -qxF "$1" && return 0
     sleep 0.2
   done
   return 1
@@ -52,7 +57,7 @@ ui sleep 1 key F7
 check "F7 at the last change names the next file" notice "Press F7 again to go to the next file: b.txt"
 ui key F7
 check "a second F7 loads it into the same window" titled "mergediff — b.txt"
-check "no new window: still one file window" test "$(wmctrl -l | grep -cF 'mergediff — ' )" -eq 2
+check "no new window: still one file window" test "$(app_windows)" -eq 2
 focus "mergediff — b.txt"
 ui sleep 1 key shift+F7
 check "Shift+F7 at the first change names the previous file" notice "Press Shift+F7 again to go to the previous file: a.txt"

@@ -136,8 +136,10 @@ func Encode(text string, eol EOL) []byte {
 	return []byte(text)
 }
 
-// WriteFile writes LF text to path using the given line ending. An existing
-// file keeps its permissions.
+// WriteFile writes LF text to path using the given line ending, through
+// ReplaceFile: an existing file is replaced atomically (never left half
+// written), keeps its permissions and, when a symlink, stays one; a
+// missing file is created.
 func WriteFile(path, text string, eol EOL) error {
-	return os.WriteFile(path, Encode(text, eol), 0o644)
+	return ReplaceFile(path, Encode(text, eol), 0o644)
 }

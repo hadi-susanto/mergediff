@@ -7,6 +7,7 @@ import {
   confirmText,
   describe,
   groupSummary,
+  Latest,
   mergeBlocked,
   pillText,
   resolveItems,
@@ -197,5 +198,18 @@ suite("Show changes, banner, unsaved", () => {
   });
   it("a locked row says so", () => {
     assert.match(describe([row("a")], undefined, new Set(["a"])), /Open in a merge window/);
+  });
+});
+
+suite("Latest", () => {
+  it("only the newest request's reply is current", () => {
+    const l = new Latest();
+    const slow = l.begin();
+    const fast = l.begin();
+    assert.equal(l.current(fast), true);
+    assert.equal(l.current(slow), false, "an older reply arriving last is dropped");
+    const third = l.begin();
+    assert.equal(l.current(fast), false);
+    assert.equal(l.current(third), true);
   });
 });

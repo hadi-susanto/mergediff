@@ -96,7 +96,7 @@ func TestLoadMergeErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save("x\n"); err == nil || !strings.HasPrefix(err.Error(), "write MERGED: ") {
+	if err := s.Save("x\n"); err == nil || !strings.HasPrefix(err.Error(), "save MERGED: ") {
 		t.Fatalf("Save to missing dir: err = %v", err)
 	}
 }

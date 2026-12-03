@@ -197,7 +197,7 @@ on its first change; `Shift+F7` at the first change goes back, landing on
 the previous file's last change. Unsaved edits are asked about first. The
 list's order is the one you see (filter, chips, grouping, folded groups),
 and files already open in another window are skipped. Any other key or
-click cancels it. Show changes windows, plain diffs (`mergediff LEFT RIGHT`,
+click cancels it, and holding F7 down stops at the last change. Show changes windows, plain diffs (`mergediff LEFT RIGHT`,
 `git difftool` without `-d`) and a diff whose pane was switched with *Load*
 stay put.
 

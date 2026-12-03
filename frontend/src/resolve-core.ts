@@ -259,6 +259,25 @@ export function describe(selected: readonly ConflictRow[], counts?: MergeCounts,
   return "";
 }
 
+/**
+ * Orders replies to requests that replace the same state (the conflict
+ * list): begin() before a request, current(ticket) when its reply comes.
+ * Only the newest request's reply is current, so a slow older one never
+ * overwrites a newer one. (No parameter properties: node --test only
+ * strips types.)
+ */
+export class Latest {
+  private n = 0;
+
+  begin(): number {
+    return ++this.n;
+  }
+
+  current(ticket: number): boolean {
+    return ticket === this.n;
+  }
+}
+
 /** The side panel's warning for a file edited since Git stopped. */
 export const EDITED_NOTE = "Edited since Git stopped: accepting a side or saving a merge replaces your changes in the file.";
 

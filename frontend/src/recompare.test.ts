@@ -115,6 +115,37 @@ describe("Recompare", () => {
     assert.equal(stops, 1, "told once");
   });
 
+  it("manual mode: F5 during a comparison compares again after it", async () => {
+    const c = fakeClock();
+    const r = runner(c, 1200);
+    const rc = new Recompare(r.run, c.clock);
+    await Promise.all([rc.now(), r.finish()]);
+    assert.equal(rc.manual, true);
+    const first = rc.now(); // F5: running
+    await flush();
+    const second = rc.now(); // F5 again (the text changed): must not be lost
+    await r.finish();
+    await r.finish();
+    await Promise.all([first, second]);
+    assert.equal(r.calls(), 3);
+  });
+
+  it("F5 during an automatic comparison compares right after it", async () => {
+    const c = fakeClock();
+    const r = runner(c);
+    const rc = new Recompare(r.run, c.clock);
+    rc.edited();
+    await c.advance(DELAY);
+    assert.equal(r.calls(), 1);
+    const f5 = rc.now();
+    await r.finish();
+    assert.equal(r.calls(), 2, "no delay: F5 asked for it now");
+    await r.finish();
+    await f5;
+    await c.advance(DELAY * 3);
+    assert.equal(r.calls(), 2);
+  });
+
   it("F5 cancels a waiting automatic comparison", async () => {
     const c = fakeClock();
     const r = runner(c);

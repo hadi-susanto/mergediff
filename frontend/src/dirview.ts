@@ -350,8 +350,13 @@ export function renderDirView(o: DirViewOptions): void {
   installShortcuts({
     copyDefault: copy.copyDefault,
     copyMenu: copy.copyMenu,
-    next: () => step(1),
-    prev: () => step(-1),
+    // F7 opens a window: a held key opens one, not one per file.
+    next: (repeat) => {
+      if (!repeat) step(1);
+    },
+    prev: (repeat) => {
+      if (!repeat) step(-1);
+    },
     find: () => {
       bar.input.focus();
       bar.input.select();
