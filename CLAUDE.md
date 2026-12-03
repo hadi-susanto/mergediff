@@ -36,7 +36,7 @@ Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** 
 - **Editor:** CodeMirror 6 (`@codemirror/state`, `@codemirror/view`, `@codemirror/language`, `@codemirror/commands`, `@codemirror/search` for find / replace and go to line, plus language packages for syntax highlighting). `@codemirror/merge` may be used for the 2-way view or as reference, but the 3-pane merge view is custom.
 - **Frontend tests:** Node's built-in runner (`node --test`, Node 24 type stripping), no test framework dependency. Logic worth testing (chunk tracking, apply/undo) lives in DOM-free modules that import each other with explicit `.ts` extensions and use no TypeScript enums (Node only strips types); they may import types, not values, from `frontend/bindings/`. `@types/node` (pinned to Node 24's major) lets `tsc` type-check the test files.
 - **End-to-end tests:** `scripts/e2e/` drives the real window (Linux/X11 only) through AT-SPI (`python3-pyatspi`), XTest (`python3-xlib`) and `wmctrl`: Git mergetool runs, exit codes, file bytes, shortcuts and dialogs. Run with `make e2e`; not part of `make check` or CI (no display). See `scripts/e2e/README.md`.
-- **Line and character diff:** `github.com/sergi/go-diff` (diffmatchpatch). Line diff uses its line mode (`DiffLinesToRunes` + `DiffMainRunes`) with `DiffTimeout = 0` so results are exact (a timeout also enables a non-optimal "half-match" shortcut). `github.com/aymanbagabas/go-udiff` was evaluated and rejected: its LCS search is capped at ~50 edits, after which the rest of the file collapses into one huge hunk.
+- **Line and character diff:** `github.com/sergi/go-diff` (diffmatchpatch). Line diff uses its line mode (`DiffLinesToRunes` + `DiffMainRunes`) with `DiffTimeout = 0` so results are exact (a timeout also enables a non-optimal "half-match" shortcut), unless the estimated work, (N+M)·D after the common prefix and suffix, is over 10^8 (~0.15 s; a heavily rewritten large file): then a 250 ms timeout keeps it bounded, the hunks still correct but maybe coarser (`diff.Lines`, `exactBudget`). `github.com/aymanbagabas/go-udiff` was evaluated and rejected: its LCS search is capped at ~50 edits, after which the rest of the file collapses into one huge hunk.
 
 ## Repository layout
 
@@ -50,6 +50,7 @@ internal/
   command/      # Select + one file per command (help, version, settings, diff, scratch, merge, resolve), Env
   config/       # settings registry, TOML config file, flag/file/default layering
   textio/       # reading/writing files, line endings, binary detection, atomic writes
+  crash/        # panics in background goroutines → main's crash report
   diff/         # line diff wrapper + character-level diff
   merge/        # diff3 merge engine (testdata/: merge cases)
   dirdiff/      # directory comparison: walk, pair, compare, line stats, progress
@@ -197,8 +198,9 @@ Details (Makefile targets, `make release` steps, the release workflow):
   and a resolve merge's working-tree file (`WriteFile`, which also creates
   a missing file) and `settings set` / `unset` (a symlinked `config.toml`
   stays a link).
-- Files opened in a window (diff panes, Load) are limited to
-  `textio.MaxOpenSize` (5 MB).
+- Files opened in a diff window (the command line, a directory entry when
+  it opens, Load: `session.readText`) are limited to `textio.MaxOpenSize`
+  (5 MB). Merges are not, so a mergetool run never refuses a file.
 - A missing BASE (Git passes an empty/nonexistent file for add/add conflicts) is treated as empty.
 - `mergediff resolve` lists binary and invalid-UTF-8 files (and symlinks, submodules) instead of failing: they can only be accepted whole. Stage texts are read with `git cat-file --filters`, so they carry the checkout's line endings; a merge window writes the working-tree file in that style.
 
@@ -249,6 +251,9 @@ libraries; adding one needs approval like any other dependency.
   "cancelled" to Git.) They write the panic value and stack trace to stderr **and** to a
   crash log (`<os.UserCacheDir()>/mergediff/crash-<timestamp>.log`, because a
   GUI app may have no visible stderr), then exit `2`.
+- Goroutines we start (the directory comparison, worker pools) use
+  `crash.Go` or `defer crash.Guard()` (`internal/crash`): their panics go
+  to the handler `main` installs, with the same report and exit `2`.
 - Never recover a panic just to continue; it always ends the program after
   reporting.
 
