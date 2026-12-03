@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** and **2-way diff** GUI tool, inspired by the JetBrains merge tool. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3). Windows open on their first change, and a pane's file path can be copied in several forms (Feature 4), as can the selected file's in the directory diff and the Conflicts window (Feature 5).
+Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** and **2-way diff** GUI tool, inspired by the JetBrains merge tool. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3). Windows open on their first change, and a pane's file path can be copied in several forms (Feature 4), as can the selected file's in the directory diff and the Conflicts window (Feature 5). `F7` twice at a file's last change moves a window opened from a list to the list's next file (Feature 6).
 
 ## Working rules
 
@@ -104,7 +104,10 @@ mergediff/
       nav.ts              # DOM-free previous / next chunk lookup, the landing chunk on open
       keys.ts             # Window-wide keyboard shortcuts
       dialogs.ts          # Modal dialogs on <dialog>
-      notice.ts           # Floating notice under an element ("Copied: …"), closed by a timer
+      notice.ts           # Floating notice under an element ("Copied: …"), closed by a timer or input
+      nextfile.ts         # DOM-free two-press logic of F7 twice at a file's last change (next file)
+      fileedge.ts         # Next / previous file in a file window: notice, settle edits, SwitchFile, reload
+      listnav.ts          # A list window's order for next file (SetNavOrder), selecting the switched row
       copypath.ts         # DOM-free copy-path menu logic: preview shortening, default, row movement
       copymenu.ts         # Copy-path control after a pane's title (⧉ copies the name, ▾ the menu)
       rowcopy.ts          # The list windows' copy control: after the selected row's name, shortcuts
@@ -146,6 +149,7 @@ mergediff/
     05-editing-and-search.md  # Feature 3: editing, Load / Save, search, language (done)
     06-first-change-and-copy-path.md  # Feature 4: open on the first change, copy path (done)
     07-copy-path-in-lists.md          # Feature 5: copy path in the directory diff and Conflicts window (done)
+    08-next-file.md                   # Feature 6: next / previous file with F7 twice (done)
   .gitignore              # Must cover all build/dev output (see "Makefile")
   Makefile                # Dev, build, test and release automation
   LICENSE                 # MIT
@@ -538,7 +542,10 @@ reach another window's session.)
 - **Child windows** (`Windows.openChild(parent, key, sess)`) have their own
   state whose `Quit` closes only that window; their exit code is ignored.
   One child per `key` and parent: opening it again focuses the open window.
-  Closing a window closes the windows it opened.
+  Closing a window closes the windows it opened. A list's file window can
+  **switch** to another of the list's files (`SwitchFile`): its session is
+  replaced (`window.session()` / `switchTo`, under the window's lock) and
+  its key changes (`entry:a` → `entry:b`), so locks and saves follow.
 - Wails delivers custom events to **every** window, so per-window events
   carry the window name (`events.go`): `mergediff:close-requested:<name>`;
   the frontend gets its name with `Window.Name()`.
@@ -614,7 +621,22 @@ DirRecheck(ctx) ([]session.EntryUpdate, error) // dirdiff: entries saved from th
 UnsavedEntries(ctx) ([]string, error)     // dirdiff: diff windows with unsaved edits
 CopyChoices(ctx, pane string) ([]session.CopyChoice, error) // diff: "left" | "right"; merge: "result"
 RowCopyChoices(ctx, path string) ([]session.CopyChoice, error) // dirdiff, resolve: one listed file
+SetNavOrder(ctx, rows []NavRow) error      // dirdiff, resolve: the files in the order shown
+AdjacentFile(ctx, dir int) (Adjacent, error) // entry / merge child: next (1) / previous (-1) file
+SwitchFile(ctx, path string) error         // entry / merge child: show path instead (then reload)
 ```
+
+**Next file** (`internal/gui/nav.go`): a list window sends its file rows
+in the order shown (`NavRow{Path, Openable}`; filter, chips, grouping and
+folded groups applied), debounced, again after line counts. A child keyed
+`entry:` (not untied by Load) or `merge:` asks `AdjacentFile`: `InList`
+false elsewhere (no notice), `Path` the next openable file not open in
+another child (`adjacent`), `""` for none. `SwitchFile` re-checks, builds
+the session as the list would (`DirDiffSession.Entry`, `ResolveSession.
+Merge`), re-keys and retitles the window, resets its dirty flag and close
+guard, and emits `mergediff:child-switched:<parent>` with the path (the
+list selects the row) plus, for a merge, `conflicts-changed`. Show
+changes windows never take part.
 
 **Copy path** (`internal/session/copypath.go`): `CopyChoices` lists, in
 order, `name`, `common` (path below the deepest folder both panes' files
@@ -768,7 +790,7 @@ Toolbar:
 Keyboard shortcuts:
 
 - `Ctrl/Cmd+S` save (diff: the focused pane)
-- `F7` / `Shift+F7` next / previous change
+- `F7` / `Shift+F7` next / previous change; at the last / first change of a file opened from a list, a notice names the list's next / previous file for 3 s, and pressing again while it is shown switches the window to it (below)
 - `Ctrl/Cmd+Shift+A` apply all non-conflicting changes
 - `Esc` cancel (with confirmation if there are unsaved edits); not in scratch mode; yields to an open search bar, go-to-line dialog, language menu or copy-path menu
 - `F5` / `Ctrl/Cmd+Enter` compare again (diff, scratch)
@@ -783,6 +805,7 @@ Behavior:
 - Saving with unresolved conflicts asks for confirmation. Closing with unsaved changes asks for confirmation.
 - Syntax highlighting chosen by `session.DetectLanguage` (file name, names without extension such as `Dockerfile`, then the first line: shebang, `<?xml`, `<?php`, `<!DOCTYPE html`); plain text if unknown. The status bar's language picker overrides it for the window.
 - **Opening lands on the first change:** a diff (files, directory-diff child, Show changes) puts the caret and focus in the right pane at the first change, scrolled to the centre (also after Load, never after comparing again); a merge puts the caret in Result at the first unresolved conflict, else the first change (`nav.ts` `landing`). `F7` continues with the next change.
+- **Next / previous file** (`fileedge.ts`, `nextfile.ts`, `listnav.ts`): in a directory-diff child or a merge from the Conflicts window, `F7` / `↓` with no change left (`Shift+F7` / `↑` before the first) shows "Press F7 again to go to the next file: <name>" under the button (`notice.ts`, 3 s; any other key, click or edit closes it, a modifier alone does not). A second press while it is shown settles unsaved edits (Save / Discard / Cancel; a merge's Save keeps its confirmations), calls `SwitchFile` and reloads the page, landing on the first change (the last with `?land=last`, `nav.ts` `landingLast`). The ↑ / ↓ buttons stay enabled without changes in such a window.
 - **Copy path:** a `⧉` / `▾` control right after the title of both diff panes (not scratch) and of a merge's Result (`copymenu.ts`): `⧉` copies the file name, `▾` opens the menu of `CopyChoices`, each row with its label and the text it copies (shortened in the middle) or its reason. A copy shows a `Copied: …` notice for 1.5 s (`notice.ts`). Every pane header is at least 31 px tall (as one with buttons), so a merge's Result lines stay aligned with its sides.
 - Must stay responsive for files up to ~10,000 lines.
 
@@ -985,6 +1008,16 @@ Note: the Makefile's `build`, `test`, `check` and `version` targets are useful e
 2. `copymenu.ts` floating menu, `FileList` `afterName`, `rowcopy.ts` in
    `dirview.ts` and `resolveview.ts`, `copylists.sh`.
 3. README, SCREENSHOT.md, this file.
+
+### Feature 6 — Next / previous file (docs/specs/08-next-file.md, done)
+
+1. `nav.go`: `SetNavOrder`, `adjacent`, `AdjacentFile`, `SwitchFile`
+   (directory entries and merges), the window's session behind a lock,
+   `child-switched`, events with data, bindings.
+2. `nextfile.ts`, `notice.ts` close on input, `listnav.ts` in both lists,
+   `fileedge.ts` in `diffview.ts` and `merge.ts` (`saveResult` without
+   quitting, `landingLast`), `nextfile.sh`.
+3. README, GIT.md, this file.
 
 ## Useful commands
 
