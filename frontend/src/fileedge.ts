@@ -1,0 +1,87 @@
+// F7 / Shift+F7 at the last / first change of a file window opened from a
+// list: the first press shows a notice naming the list's next / previous
+// file, a second press while it is shown loads that file into this window
+// (nextfile.ts has the rules). Unsaved edits are settled first; the page
+// then reloads on the window's new file, landing on its first change (its
+// last one when going backwards: ?land=last).
+
+import type { Adjacent } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
+import { hideNotice, showNotice } from "./notice.ts";
+import { NextFile, SECOND_PRESS_MS, type Dir } from "./nextfile.ts";
+
+/** The URL parameter that makes the reloaded page land on the last change. */
+export const LAND_PARAM = "land";
+
+export interface FileEdgeBackend {
+  /** Backend.AdjacentFile. */
+  adjacent(dir: Dir): Promise<Adjacent>;
+  /** Backend.SwitchFile. */
+  switchTo(path: string): Promise<void>;
+}
+
+export interface FileEdgeOptions extends FileEdgeBackend {
+  /** Asks about unsaved edits (Save / Discard / Cancel); false: stay. */
+  settle(): Promise<boolean>;
+  /** The toolbar button the notice hangs from: ↓ for dir 1, ↑ for -1. */
+  anchor(dir: Dir): HTMLElement;
+  status(text: string): void;
+}
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** Reads (and removes from the URL) whether to land on the last change. */
+export function takeLandLast(): boolean {
+  const url = new URL(location.href);
+  const last = url.searchParams.get(LAND_PARAM) === "last";
+  if (url.searchParams.has(LAND_PARAM)) {
+    url.searchParams.delete(LAND_PARAM);
+    history.replaceState(null, "", url);
+  }
+  return last;
+}
+
+/** Returns edge(dir): call it when F7 / ↓ (1) or Shift+F7 / ↑ (-1) found no change to move to. */
+export function fileEdge(o: FileEdgeOptions): (dir: Dir) => void {
+  const nf = new NextFile();
+  let switching = false;
+
+  const switchTo = async (path: string, dir: Dir) => {
+    if (switching) return;
+    switching = true;
+    try {
+      if (!(await o.settle())) return;
+      await o.switchTo(path);
+    } catch (err) {
+      const text = `Could not open ${path}: ${errorText(err)}`;
+      o.status(text);
+      showNotice(o.anchor(dir), text, SECOND_PRESS_MS);
+      return;
+    } finally {
+      switching = false;
+    }
+    const url = new URL(location.href);
+    if (dir === -1) url.searchParams.set(LAND_PARAM, "last");
+    else url.searchParams.delete(LAND_PARAM);
+    history.replaceState(null, "", url);
+    location.reload();
+  };
+
+  return (dir: Dir) => {
+    if (switching || document.querySelector("dialog[open]")) return;
+    const path = nf.second(dir);
+    if (path) {
+      hideNotice();
+      void switchTo(path, dir);
+      return;
+    }
+    o.adjacent(dir)
+      .then((adj) => {
+        const first = nf.first(dir, adj);
+        if (!first) return;
+        showNotice(o.anchor(dir), first.text, SECOND_PRESS_MS, { closeOnInput: true, onClose: () => nf.cancel() });
+      })
+      .catch((err) => console.error("finding the next file failed", err));
+  };
+}

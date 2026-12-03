@@ -5,6 +5,7 @@ import { Mode, type Texts, type View } from "../bindings/github.com/hadi-susanto
 import { showError } from "./dialogs.ts";
 import { renderDiffView, type DiffPaneSpec } from "./diffview.ts";
 import { renderDirView } from "./dirview.ts";
+import { takeLandLast, type FileEdgeBackend } from "./fileedge.ts";
 import { renderMerge, type Rendered } from "./merge.ts";
 import { renderResolveView } from "./resolveview.ts";
 import type { CharSpan, MergeChunk } from "./model.ts";
@@ -128,7 +129,14 @@ const setTheme = installTheme(
   themeFromURL(location.search),
 );
 
+/** A file window's way to the list's next / previous file (fileedge.ts). */
+const edgeBackend: FileEdgeBackend = {
+  adjacent: (dir) => Backend.AdjacentFile(dir),
+  switchTo: (path) => Backend.SwitchFile(path),
+};
+
 async function main(): Promise<void> {
+  const landLast = takeLandLast();
   Backend.Settings()
     .then((settings) => setTheme(settings?.theme))
     .catch((err) => console.error("loading settings failed", err));
@@ -228,6 +236,8 @@ async function main(): Promise<void> {
       setDirty: reportDirty,
       status: (text) => (document.getElementById("status-left")!.textContent = text),
       setEol: (eol) => (eolText.textContent = eol),
+      edge: scratch ? undefined : edgeBackend,
+      landLast,
     });
   } else {
     const merge = session.merge;
