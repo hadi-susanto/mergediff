@@ -13,10 +13,12 @@ import (
 // close guard and unsaved-edits flag. The bound methods (api.go) find the
 // calling window's state in the registry and use its session directly.
 type window struct {
-	sess     session.Session
 	settings map[string]string // effective settings, keyed by config key
 
-	mu       sync.Mutex
+	mu sync.Mutex
+	// sess is what the window shows; a file window opened from a list
+	// switches it to the list's next file (SwitchFile). Use session().
+	sess     session.Session
 	exitCode int    // what Quit set; 0 until then
 	quitted  bool   // Quit was called
 	quit     func() // closes the application; set once Wails is created
@@ -118,5 +120,12 @@ func (win *window) code() int {
 	win.mu.Lock()
 	code, quitted := win.exitCode, win.quitted
 	win.mu.Unlock()
-	return win.sess.ExitCode(code, quitted)
+	return win.session().ExitCode(code, quitted)
+}
+
+// session returns what the window shows.
+func (win *window) session() session.Session {
+	win.mu.Lock()
+	defer win.mu.Unlock()
+	return win.sess
 }

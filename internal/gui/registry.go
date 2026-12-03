@@ -46,6 +46,8 @@ type Windows struct {
 	mu        sync.Mutex
 	wins      map[string]*winEntry
 	nextChild int
+	// navOrder is each list window's file order (SetNavOrder), by name.
+	navOrder map[string][]NavRow
 
 	// newWindow creates the window name showing sess. Set by Run;
 	// tests fake it.
@@ -66,6 +68,7 @@ type Windows struct {
 func newWindows() *Windows {
 	return &Windows{
 		wins:      map[string]*winEntry{},
+		navOrder:  map[string][]NavRow{},
 		newWindow: func(name string, _ session.Session, _ *window) windowHandle { return nopWindow(name) },
 		quitApp:   func() {},
 		emit:      func(string) {},
@@ -184,10 +187,10 @@ func (w *Windows) entrySaved(name string) {
 		return
 	}
 	// A pane switched to another file with Load: no longer the entry.
-	if u, ok := e.win.sess.(interface{ Untied() bool }); ok && u.Untied() {
+	if u, ok := e.win.session().(interface{ Untied() bool }); ok && u.Untied() {
 		return
 	}
-	dir, ok := parent.win.sess.(*session.DirDiffSession)
+	dir, ok := parent.win.session().(*session.DirDiffSession)
 	if !ok {
 		return
 	}
@@ -293,7 +296,7 @@ func (w *Windows) acceptSide(parent string, win *window, paths []string, side gi
 
 // create makes the window for the registered entry name.
 func (w *Windows) create(name string, win *window) windowHandle {
-	h := w.newWindow(name, win.sess, win)
+	h := w.newWindow(name, win.session(), win)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if e, ok := w.wins[name]; ok {
@@ -345,6 +348,7 @@ func (w *Windows) closed(name string) {
 	w.mu.Lock()
 	e := w.wins[name]
 	delete(w.wins, name)
+	delete(w.navOrder, name)
 	w.mu.Unlock()
 	for _, h := range kids {
 		h.Close()
