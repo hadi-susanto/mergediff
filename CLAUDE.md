@@ -137,6 +137,7 @@ mergediff/
     mergediff-{light,dark}.png                        # testdata/dev merge, 1280×400
     mergediff-resolve{,-grouped}-{light,dark}.png     # conflict-repo.sh, 1400×860
     mergediff-copy-path-{light,dark}.png              # testdata/dev/dirdiff file, menu open, 1280×400
+    mergediff-dirdiff-{light,dark}.png                # difftool-repo.sh via git difftool -d, row menu open, 1280×680
   docs/specs/             # Instructions for each feature / refactor, NN-name.md (next number for a new one)
     01-directory-diff.md      # Feature 1 (done)
     02-resolve-conflicts.md   # Feature 2 (done)
