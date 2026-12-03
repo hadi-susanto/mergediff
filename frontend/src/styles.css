@@ -597,6 +597,19 @@ body {
   display: none;
 }
 
+/* A list row's menu (copymenu.ts floating): placed by script, above the list. */
+.copy-menu.copy-floating {
+  position: fixed;
+  z-index: 30;
+}
+
+/* The control after the selected row's file name (filelist.ts afterName). */
+.fl-path .copy-ctl {
+  flex: 0 0 auto;
+  align-self: center;
+  margin-left: 8px;
+}
+
 .copy-item {
   font: inherit;
   display: flex;
