@@ -102,7 +102,7 @@ Rules:
 
 - **Target pane:** the focused pane, or the last one clicked (`targetView` in `panes.ts`, as the search keys); in a merge window always Result. In a window without the control (scratch, lists) the keys do nothing.
 - **The menu opened by key** opens under the target pane's `▾` with the first row (File name) highlighted. Opened by a click it behaves the same.
-- **Keys in the menu:** `↑` / `↓` move (skipping disabled rows), `Home` / `End` the first / last enabled row, `Enter` copies the highlighted row and closes, `1`–`4` copy that row directly (by position among the shown rows; a disabled row does nothing), `Esc` closes the menu only and returns focus to the pane (never closes or cancels the window: the menu counts as an open popup, like the language menu). Clicking outside closes it.
+- **Keys in the menu:** `↑` / `↓` move (skipping disabled rows), `Home` / `End` the first / last enabled row, `Enter` copies the highlighted row and closes, `1`–`9` copy that row directly (by position among the shown rows; a disabled row does nothing), `Esc` closes the menu only and returns focus to the pane (never closes or cancels the window: the menu counts as an open popup, like the language menu). Clicking outside closes it.
 - **Checks during implementation** (Phase 2, step 11), each with a fallback:
   - If `Ctrl+Alt+Shift+C` does not reach the window on a common Linux desktop (GNOME / KDE global bindings), use `Alt+Shift+C` on Linux and Windows instead, and say so in the commit and README.
   - If WebKitGTK takes `Ctrl+Shift+C` (its inspector), it is expected only in dev builds (`wails3 dev`); `make e2e` runs the production build and must see the copy. If the production build loses it too, stop and report.

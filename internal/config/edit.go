@@ -77,11 +77,17 @@ func keyLine(key string) *regexp.Regexp {
 func edit(path string, change func([]string) []string) error {
 	data, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+		return fmt.Errorf("edit config: %w", err)
 	}
 	eol := "\n"
 	if bytes.Contains(data, []byte("\r\n")) {
 		eol = "\r\n"
+	}
+	// A byte-order mark (some Windows editors write one) is kept, but not
+	// part of the first line, so that line still matches keyLine.
+	bom := ""
+	if rest, ok := bytes.CutPrefix(data, []byte(utf8BOM)); ok {
+		bom, data = utf8BOM, rest
 	}
 	text := strings.ReplaceAll(string(data), "\r\n", "\n")
 	text = strings.TrimSuffix(text, "\n")
@@ -92,14 +98,20 @@ func edit(path string, change func([]string) []string) error {
 	lines = change(lines)
 	out := ""
 	if len(lines) > 0 {
-		out = strings.Join(lines, eol) + eol
+		out = bom + strings.Join(lines, eol) + eol
 	}
 	if _, err := Parse([]byte(out)); err != nil {
 		return fmt.Errorf("config %s: %w", path, err)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
+		return fmt.Errorf("edit config: %w", err)
 	}
 	// Atomic, and a symlinked config.toml (a dotfiles repository) stays a link.
-	return textio.ReplaceFile(path, []byte(out), 0o644)
+	if err := textio.ReplaceFile(path, []byte(out), 0o644); err != nil {
+		return fmt.Errorf("edit config: %w", err)
+	}
+	return nil
 }
+
+// utf8BOM is the UTF-8 byte-order mark.
+const utf8BOM = "\uFEFF"

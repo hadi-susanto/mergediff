@@ -100,7 +100,7 @@ func TestWindowsOpenMerge(t *testing.T) {
 	if got := w.openMerges(mainWindowName, true); len(got) != 1 {
 		t.Errorf("unsaved after an edit = %v", got)
 	}
-	if err := child.sess.(*session.MergeSession).Save("merged\n"); err != nil {
+	if err := child.sess.(*session.MergeSession).Save("merged\n", false); err != nil {
 		t.Fatal(err)
 	}
 	created["child-1"].Close()

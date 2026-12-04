@@ -32,12 +32,18 @@ import { landing, landingLast, step, targets, type Direction } from "./nav.ts";
 import { fileEdge, type FileEdgeBackend } from "./fileedge.ts";
 import { createEditablePane, createReadOnlyPane, searchActions, type Pane } from "./panes.ts";
 import { ScrollSync } from "./scrollsync.ts";
+import { CODE_CHANGED_ON_DISK, errorCode } from "./diffedit.ts";
 import { createMergeToolbar, type MergeToolbarActions } from "./toolbar.ts";
 import { baseName, EXIT_CANCEL, EXIT_OK, plural } from "./util.ts";
 
 /** What the merge view needs from the backend. */
 export interface MergeBackend {
-  save(result: string): Promise<void>;
+  /**
+   * Saves the result; a Conflicts-window file changed on disk since the
+   * window opened (or last saved) is refused with code changedOnDisk
+   * unless force is set.
+   */
+  save(result: string, force: boolean): Promise<void>;
   quit(code: number): void;
   charDiff(left: string, right: string): Promise<CharSpan[]>;
   /**
@@ -117,8 +123,10 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   // The result as it opened, to tell whether it was edited: Text.eq is
   // cheap, where turning the document into a string on every keystroke
   // is not (10,000-line files).
-  const initText = Text.of(init.doc.split("\n"));
-  const edited = (doc: Text): boolean => !doc.eq(initText);
+  // After a save that leaves the window open (a failed switch to the next
+  // file), the saved text.
+  let savedText = Text.of(init.doc.split("\n"));
+  const edited = (doc: Text): boolean => !doc.eq(savedText);
 
   // Side panes: their line highlights depend on chunk states (resolved
   // chunks fade), so they sit in a compartment repainted when states change.
@@ -175,8 +183,29 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
    * conflicts left); returns whether it was saved and how many conflicts
    * are left.
    */
+  let editedOnDisk = input.editedOnDisk;
+  let closing = false;
+  // Whether the backend was told the result has unsaved edits.
+  let dirty = false;
+  const markDirty = (now: boolean): void => {
+    if (now === dirty || !backend.setDirty) return;
+    dirty = now;
+    backend.setDirty(now);
+  };
+  // A save (or save and close) in progress: a second click or Ctrl+S waits
+  // for nothing and does nothing.
+  let saving = false;
   const saveResult = async (): Promise<{ saved: boolean; left: number }> => {
-    if (input.editedOnDisk) {
+    if (saving) return { saved: false, left: 0 };
+    saving = true;
+    try {
+      return await saveResultOnce();
+    } finally {
+      saving = false;
+    }
+  };
+  const saveResultOnce = async (): Promise<{ saved: boolean; left: number }> => {
+    if (editedOnDisk) {
       const ok = await confirmDialog(
         "This file was edited since Git stopped.\n\nSave the result and replace those edits?",
         "Save",
@@ -193,12 +222,30 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
       );
       if (!ok) return { saved: false, left };
     }
-    try {
-      await backend.save(result.view.state.doc.toString());
-    } catch (err) {
-      showError(`Could not save the result:\n${err}`);
-      return { saved: false, left };
+    const doc = result.view.state.doc;
+    let force = false;
+    for (;;) {
+      try {
+        await backend.save(doc.toString(), force);
+        break;
+      } catch (err) {
+        if (errorCode(err) === CODE_CHANGED_ON_DISK && !force) {
+          const ok = await confirmDialog(
+            `${baseName(mergedPath)} changed on disk since this window opened. Overwrite it?`,
+            "Overwrite",
+            "Keep editing",
+          );
+          if (!ok) return { saved: false, left };
+          force = true;
+          continue;
+        }
+        showError(`Could not save the result:\n${err}`);
+        return { saved: false, left };
+      }
     }
+    savedText = doc;
+    editedOnDisk = false;
+    markDirty(edited(result.view.state.doc)); // typed into while saving
     return { saved: true, left };
   };
 
@@ -223,8 +270,12 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     },
     conflict: (dir) => goTo("conflict", dir),
     async save() {
+      if (closing) return;
       const { saved, left } = await saveResult();
-      if (saved) backend.quit(left === 0 ? EXIT_OK : EXIT_CANCEL);
+      if (saved) {
+        closing = true; // the window is closing: later clicks do nothing
+        backend.quit(left === 0 ? EXIT_OK : EXIT_CANCEL);
+      }
     },
     async cancel() {
       if (edited(result.view.state.doc)) {
@@ -256,15 +307,8 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   };
 
   let sync: ScrollSync | null = null;
-  let dirty = false;
   const onResultUpdate = (u: ViewUpdate) => {
-    if (u.docChanged && backend.setDirty) {
-      const now = edited(u.state.doc);
-      if (now !== dirty) {
-        dirty = now;
-        backend.setDirty(now);
-      }
-    }
+    if (u.docChanged) markDirty(edited(u.state.doc));
     const before = u.startState.field(chunkField);
     const after = u.state.field(chunkField);
     if (u.docChanged || u.geometryChanged || u.viewportChanged) {

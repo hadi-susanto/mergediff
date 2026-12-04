@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { detectPlatform, keyAction, repeats, type Action, type KeyLike, type Platform } from "./keys.ts";
+import {
+  detectPlatform,
+  escYields,
+  keyAction,
+  repeats,
+  type Action,
+  type KeyLike,
+  type Platform,
+  type PopupTarget,
+} from "./keys.ts";
 
 /** A key event from a spec like "Ctrl+Shift+a", "Cmd+Alt+f", "F3". */
 function ev(spec: string): KeyLike {
@@ -141,5 +150,30 @@ describe("repeats", () => {
       "copyMenu",
     ];
     for (const a of once) assert.equal(repeats(a), false, a);
+  });
+});
+
+describe("escYields", () => {
+  // A fake element: the selectors it is inside of, and what its pane holds.
+  const at = (inside: string[], paneHolds: string[] = []): PopupTarget => ({
+    closest: (sel) => {
+      if (!inside.some((c) => sel.includes(c))) return null;
+      return { querySelector: (q: string) => (paneHolds.some((c) => q.includes(c)) ? {} : null) };
+    },
+  });
+
+  it("yields in an open menu", () => {
+    assert.equal(escYields(at([".lang-menu"])), true);
+    assert.equal(escYields(at([".copy-menu"])), true);
+  });
+  it("yields in a pane whose search panel or go-to-line dialog is open", () => {
+    assert.equal(escYields(at([".cm-editor"], [".cm-search"])), true);
+    assert.equal(escYields(at([".cm-editor"], [".cm-dialog"])), true);
+  });
+  it("does not yield in another pane, or outside the panes", () => {
+    assert.equal(escYields(at([".cm-editor"])), false);
+    assert.equal(escYields(at([])), false);
+    assert.equal(escYields(null), false);
+    assert.equal(escYields({} as PopupTarget), false); // e.g. the window itself
   });
 });

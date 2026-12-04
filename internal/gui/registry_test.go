@@ -170,7 +170,7 @@ func TestWindowsChildDoesNotAffectMainExitCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := child.sess.(*session.MergeSession).Save("merged\n"); err != nil {
+	if err := child.sess.(*session.MergeSession).Save("merged\n", false); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := os.ReadFile(filepath.Join(dir, "child1.out")); err != nil || string(got) != "merged\n" {

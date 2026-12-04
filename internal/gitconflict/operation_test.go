@@ -1,6 +1,8 @@
 package gitconflict
 
 import (
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -122,4 +124,52 @@ func TestOperationWithoutConflicts(t *testing.T) {
 	// No commit yet: HEAD names an unborn branch.
 	op := tr.open("").Operation()
 	checkOp(t, op, OpNone, "Resolving conflicts", "main", "", "git commit")
+}
+
+// A cherry-pick run while an interactive rebase is stopped at "edit" is
+// what stopped: its sides are not swapped, and both continues are named.
+func TestOperationCherryPickDuringRebase(t *testing.T) {
+	tr := simpleConflict(t)
+	// Stop at "edit" on main's commit (the helpers' GIT_SEQUENCE_EDITOR
+	// would keep the todo list as it is).
+	edit := exec.Command("git", "-C", tr.dir, "rebase", "-q", "-i", "HEAD~1")
+	edit.Env = append(os.Environ(), "GIT_SEQUENCE_EDITOR=sed -i s/^pick/edit/")
+	if out, err := edit.CombinedOutput(); err != nil {
+		t.Fatalf("rebase -i: %v\n%s", err, out)
+	}
+	head := strings.TrimSpace(tr.git("rev-parse", "--short", "HEAD"))
+	short := strings.TrimSpace(tr.git("rev-parse", "--short", "feature"))
+	tr.gitConflict("cherry-pick", "feature")
+	op := tr.open("").Operation()
+	checkOp(t, op, OpCherryPick, "Cherry-picking "+short+" feature change", head, short,
+		"git cherry-pick --continue, then git rebase --continue")
+	if op.Sides().Swapped {
+		t.Error("a cherry-pick must not swap the sides")
+	}
+}
+
+// A merge step of "rebase --rebase-merges" is a merge: HEAD (the branch
+// being rebuilt) is yours, the merged branch theirs.
+func TestOperationMergeDuringRebase(t *testing.T) {
+	tr := newTestRepo(t)
+	tr.write("a.txt", "base\n")
+	tr.commit("base")
+	tr.git("checkout", "-q", "-b", "side")
+	tr.write("a.txt", "side\n")
+	tr.commit("side")
+	tr.git("checkout", "-q", "main")
+	tr.write("a.txt", "main\n")
+	tr.commit("main")
+	tr.gitConflict("merge", "--no-edit", "side")
+	tr.write("a.txt", "resolved\n")
+	tr.commit("merge side")
+	tr.git("checkout", "-q", "-b", "up", "HEAD~2")
+	tr.write("b.txt", "up\n")
+	tr.commit("up")
+	tr.git("checkout", "-q", "main")
+	tr.gitConflict("rebase", "--rebase-merges", "up")
+	op := tr.open("").Operation()
+	if op.Kind != OpMerge || op.Sides().Swapped || op.Next != "git merge --continue, then git rebase --continue" {
+		t.Errorf("Operation = %+v", op)
+	}
 }

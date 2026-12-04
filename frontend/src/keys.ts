@@ -113,13 +113,27 @@ export function keyLabel(
   }
 }
 
+/** A pane's popups that close on Esc themselves: search panel, go-to-line dialog. */
+const PANE_POPUP = ".cm-panel.cm-search, .cm-panel.cm-dialog";
+/** Menus that close on Esc themselves: the language menu, a copy-path menu. */
+const MENU_POPUP = ".lang-menu:not([hidden]), .copy-menu:not([hidden])";
+
+/** The part of a DOM element escYields needs (tests pass a fake). */
+export interface PopupTarget {
+  closest(selector: string): { querySelector(selector: string): unknown } | null;
+}
+
 /**
- * Open popups that close on Esc themselves: a search panel (`.cm-search`),
- * a go-to-line dialog (`.cm-dialog`), the status bar's language menu or a
- * pane's copy-path menu.
+ * Whether Esc pressed at target belongs to an open popup, which closes
+ * itself: target is in an open menu, or in a pane whose search panel or
+ * go-to-line dialog is open. A popup left open in another pane does not
+ * swallow Esc (it only closes from its own pane).
  */
-export const OPEN_POPUP =
-  ".cm-panel.cm-search, .cm-panel.cm-dialog, .lang-menu:not([hidden]), .copy-menu:not([hidden])";
+export function escYields(target: PopupTarget | null): boolean {
+  if (!target || typeof target.closest !== "function") return false;
+  if (target.closest(MENU_POPUP)) return true;
+  return Boolean(target.closest(".cm-editor")?.querySelector(PANE_POPUP));
+}
 
 /** The running platform, detected once. */
 export const platform: Platform = typeof navigator === "undefined" ? "other" : detectPlatform(navigator);
@@ -128,8 +142,8 @@ export const platform: Platform = typeof navigator === "undefined" ? "other" : d
  * Installs the shortcuts on the window, in the capture phase so they work
  * whichever pane has focus and win over editor and webview defaults (e.g.
  * F7 caret browsing, Ctrl+R reload). While a dialog is open its own keys
- * apply instead. Esc leaves an open search panel, go-to-line dialog or
- * language menu to close itself. Held keys repeat only as repeats() says;
+ * apply instead. Esc pressed in an open search panel, go-to-line dialog
+ * or menu (or in the pane holding it) leaves it to close itself. Held keys repeat only as repeats() says;
  * next / prev are told whether the press is a repeat.
  */
 export function installShortcuts(s: Shortcuts, p: Platform = platform): void {
@@ -141,7 +155,7 @@ export function installShortcuts(s: Shortcuts, p: Platform = platform): void {
       if (e.isComposing || document.querySelector("dialog[open]")) return;
       const name = keyAction(e, p);
       if (!name) return;
-      if (name === "cancel" && document.querySelector(OPEN_POPUP)) return;
+      if (name === "cancel" && escYields(e.target as PopupTarget | null)) return;
       const action = s[name];
       if (!action) return;
       e.preventDefault();
