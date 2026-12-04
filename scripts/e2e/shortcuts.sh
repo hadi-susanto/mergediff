@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Keyboard shortcuts, undo of "apply all", and the diff window, in the real UI.
+# Keyboard shortcuts, undo of "apply all", keyboard focus in read-only panes,
+# and the diff window, in the real UI.
 set -u
 source "$(dirname "$0")/lib.sh"
 cd "$ROOT" || exit 1
@@ -63,6 +64,21 @@ finish_app
 check "exit 0" test $RC -eq 0
 EXPECT=$(sed -e 's/builds/returns/' -e 's/"Hello, "/"Hi, "/' -e 's/"world"/"Go"/' testdata/dev/base.go)
 check "saved result" test "$(cat "$WORK/saved.go")" = "$EXPECT"
+
+section "merge window: a read-only pane takes focus (select and copy with the keyboard)"
+start_app testdata/dev/base.go testdata/dev/local.go testdata/dev/remote.go -o "$WORK/copied.go"
+ui wait sleep 1
+focus "mergediff — copied.go"
+read -r X Y W H <<<"$(geometry "mergediff — copied.go")"
+# Ctrl+A / Ctrl+C in Local, then replace Result with it: without focus,
+# Ctrl+A would select the whole page and the paste would not be Local.
+ui clickat $((X + W / 6)) $((Y + H / 2)) key ctrl+a key ctrl+c
+ui clickat $((X + W / 2)) $((Y + H / 2)) key ctrl+a key ctrl+v key ctrl+s
+check "saving asks (the conflicts are not resolved)" eventually has "Save anyway"
+ui click "Save anyway"
+finish_app
+check "exit 1 (conflicts left)" test $RC -eq 1
+check "Result is Local's text, copied from the read-only pane" cmp -s "$WORK/copied.go" testdata/dev/local.go
 
 section "window close button"
 start_app testdata/dev/base.go testdata/dev/local.go testdata/dev/remote.go -o "$WORK/close.go"
