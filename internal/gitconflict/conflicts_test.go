@@ -294,6 +294,16 @@ func TestListPathLimits(t *testing.T) {
 			t.Errorf("../lit*.txt = %q, want only the literal name", got)
 		}
 	}
+	// One path per command: overlapping pathspecs list each file once.
+	old := pathsPerCommand
+	pathsPerCommand = 1
+	t.Cleanup(func() { pathsPerCommand = old })
+	if got := paths("b.txt", "..", "a.txt"); len(got) != len(names) {
+		t.Errorf("chunked b.txt .. a.txt = %q, want all %d once", got, len(names))
+	}
+	if got := paths("b.txt", "../docs"); !reflect.DeepEqual(got, []string{"docs/c.txt", "src/b.txt"}) {
+		t.Errorf("chunked b.txt ../docs = %q", got)
+	}
 }
 
 func TestListRebaseSwapsSides(t *testing.T) {

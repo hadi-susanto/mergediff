@@ -87,8 +87,9 @@ func Stats(e Entry) Stat {
 			return Stat{Label: message(err), Reason: message(err)}
 		}
 	}
-	if l.Text == r.Text {
-		// Bytes differ but the LF-normalised texts are equal.
+	if e.Status == Modified && l.Text == r.Text {
+		// Bytes differ but the LF-normalised texts are equal. (An empty
+		// file on one side only equals the missing side's "": +0 / −0.)
 		return Stat{Label: LabelLineEndings}
 	}
 	var s Stat

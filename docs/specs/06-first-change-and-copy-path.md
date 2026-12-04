@@ -51,7 +51,7 @@ Moving to the next / previous file with `F7` / `Shift+F7` is a separate feature 
 - "Lands on" means what `F7` does today: the chunk is scrolled to the vertical centre (a chunk near the top cannot be centred and stays where it is), and the other panes follow through scroll sync, so the chunk is aligned in every pane.
 - Done once, after the first layout (the editors are measured and scroll sync is installed), so the alignment is right. With no changes, the window stays at line 1 (the caret and focus rules still apply).
 - The next `F7` goes to the **second** change, and `Shift+F7` finds nothing before the first (the landing counts as a visit, like `F7` does: `visited` in `diffview.ts`, the caret position in `merge.ts`).
-- **Load** in a file pane lands on the first change of the new comparison, like opening. Comparing again while typing, `F5` and Refresh never move the view.
+- **Load** in a file pane lands on the first change of the new comparison, like opening, but focus stays in the loaded pane (so `Ctrl+S` and the copy keys still act on it). Comparing again while typing, `F5` and Refresh never move the view.
 
 ### 2. Copy the file path
 
@@ -125,7 +125,7 @@ CopyChoices(ctx, pane string) ([]session.CopyChoice, error) // diff: "left" | "r
 ### Frontend
 
 - `nav.ts`: `landing(tracked)` — the index of the first unresolved conflict, else the first chunk, else `-1` (uses `targets`); tests in `nav.test.ts`.
-- `diffview.ts`: `land()` beside `go()`: caret in the right pane at the first change, scrolled to the centre, right pane focused, `visited = 0`. Called once after the first layout and after Load; never from a recompare.
+- `diffview.ts`: `land(focus)` beside `go()`: caret in the right pane at the first change, scrolled to the centre, `visited = 0`, and on opening the right pane focused. Called once after the first layout and after Load, where focus stays in the loaded pane; never from a recompare.
 - `merge.ts`: after the first layout, the same caret + scroll dispatch as `goTo` at `landing(tracked)`.
 - `keys.ts`: actions `copyDefault` (`cmd && shift && !alt && key === "c"`) and `copyMenu` (`cmd && shift && alt && key === "c"`; `keyName` already uses the physical key with Option held); `OPEN_POPUP` includes `.copy-menu:not([hidden])`. Table tests for both platforms and no collisions.
 - `notice.ts` (new): `showNotice(anchor, text, ms)` — one floating `role="status"` element under `anchor` (replacing a previous one), removed after `ms`. 07 reuses it (and may add "close on the next key / click").
@@ -140,7 +140,7 @@ CopyChoices(ctx, pane string) ([]session.CopyChoice, error) // diff: "left" | "r
 
 0. `docs: spec 06 and the copy-path mockups` (this file, `docs/mockups/mergediff-copy-path-*.png`).
 1. `nav: landing target` (+ tests: a conflict after non-conflicting chunks, a chunk at line 0, only resolved conflicts → the first change, no chunks → -1).
-2. `diffview: open on the first change` (also after Load; never after a recompare; right pane focused).
+2. `diffview: open on the first change` (right pane focused; also after Load, where the loaded pane keeps focus; never after a recompare).
 3. `merge: open on the first unresolved conflict`.
 4. e2e (`scripts/e2e/firstchange.sh`, added to `run.sh`; generated files whose first change is around line 200 of 400). The caret proves where the window landed: type `X`, save, check the file bytes.
    - merge: the `X` is at the first conflict's start;

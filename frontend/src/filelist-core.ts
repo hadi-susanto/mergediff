@@ -59,12 +59,24 @@ export class Selection {
     this.multi = multi;
   }
 
-  /** Resets for a new list of rows, keeping the current row if it still exists. */
-  reset(count: number, selectable: (i: number) => boolean = this.selectable, current = this.current): void {
+  /**
+   * Resets for a new list of rows, keeping the current row if it still
+   * exists, and (multi-select) the rows in also that still exist.
+   */
+  reset(
+    count: number,
+    selectable: (i: number) => boolean = this.selectable,
+    current = this.current,
+    also: Iterable<number> = [],
+  ): void {
     this.count = count;
     this.selectable = selectable;
+    const ok = (i: number) => i >= 0 && i < count && selectable(i);
     this.extra.clear();
-    this.current = current >= 0 && current < count && selectable(current) ? current : -1;
+    if (this.multi) for (const i of also) if (ok(i)) this.extra.add(i);
+    this.current = ok(current) ? current : -1;
+    if (this.current < 0 && this.extra.size > 0) this.current = Math.min(...this.extra);
+    this.extra.delete(this.current);
     this.anchor = this.current;
   }
 
@@ -95,7 +107,10 @@ export class Selection {
     if (i < 0 || i >= this.count || !this.selectable(i)) return false;
     if (this.has(i) && this.rows().length > 1) {
       this.extra.delete(i);
-      if (this.current === i) this.current = this.rows()[0];
+      if (this.current === i) {
+        this.current = Math.min(...this.extra);
+        this.extra.delete(this.current);
+      }
     } else {
       if (this.current >= 0) this.extra.add(this.current);
       this.current = i;

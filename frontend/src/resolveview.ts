@@ -391,13 +391,18 @@ export function renderResolveView(o: ResolveViewOptions): void {
   o.backend.onChanged(refresh);
   o.backend.guardClose(() => void close());
 
+  // The first load takes a ticket too: an F5 or a child's save answered
+  // first must not be overwritten by this older reply.
+  const first = latest.begin();
   o.backend
     .conflicts()
     .then((data) => {
-      apply(data);
+      if (latest.current(first)) apply(data);
       list?.focus();
     })
-    .catch((err) => showError(`Could not read the conflicts: ${err}`, () => o.backend.quit(EXIT_ERROR)));
+    .catch((err) => {
+      if (latest.current(first)) showError(`Could not read the conflicts: ${err}`, () => o.backend.quit(EXIT_ERROR));
+    });
 
   // The repository path in the status bar, shortened in the middle when long.
   const fitRepo = () => {

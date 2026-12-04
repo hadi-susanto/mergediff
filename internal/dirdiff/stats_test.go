@@ -25,6 +25,7 @@ func TestStats(t *testing.T) {
 		"new.bin":   "\x00",
 		"latin.txt": "caf\xe8\n",
 		"eol.txt":   "no newline\n",
+		"empty.txt": "",
 	})
 	entries, err := Compare(l, r, nil)
 	if err != nil {
@@ -39,6 +40,7 @@ func TestStats(t *testing.T) {
 		"new.bin":   {Label: LabelBinary, Reason: ReasonBinary},
 		"latin.txt": {Label: LabelNotUTF8, Reason: ReasonNotUTF8},
 		"eol.txt":   {Added: 1, Deleted: 1},
+		"empty.txt": {}, // added, empty: +0, not "line endings"
 	}
 	for _, e := range entries {
 		if got := Stats(e); got != want[e.Path] {

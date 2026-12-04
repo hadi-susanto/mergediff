@@ -132,6 +132,34 @@ describe("Selection", () => {
     assert.equal(s.current, 5);
   });
 
+  it("multi-select: toggle drops the current row when it is the lowest", () => {
+    const s = new Selection(6, selectable, true);
+    s.select(5);
+    s.toggle(2);
+    assert.deepEqual(s.rows(), [2, 5]);
+    s.toggle(2);
+    assert.deepEqual(s.rows(), [5]);
+    assert.equal(s.current, 5);
+    s.toggle(1);
+    s.toggle(4);
+    s.toggle(4); // current again, with 1 and 5 left
+    assert.deepEqual(s.rows(), [1, 5]);
+    assert.equal(s.current, 1);
+  });
+
+  it("reset keeps the other selected rows that still exist", () => {
+    const s = new Selection(6, selectable, true);
+    s.reset(6, selectable, 4, [1, 2, 3, 9]);
+    assert.equal(s.current, 4);
+    assert.deepEqual(s.rows(), [1, 2, 4]); // header 3 and missing 9 dropped
+    s.reset(6, selectable, -1, [5, 2]);
+    assert.equal(s.current, 2);
+    assert.deepEqual(s.rows(), [2, 5]);
+    const single = new Selection(6, selectable);
+    single.reset(6, selectable, 4, [1, 2]);
+    assert.deepEqual(single.rows(), [4]);
+  });
+
   it("reset keeps the current row when it still exists", () => {
     const s = new Selection(6, selectable, true);
     s.select(4);

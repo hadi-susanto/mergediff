@@ -183,14 +183,20 @@ export class FileList<T extends { path: string }> {
     this.canvas.addEventListener("mousedown", (e) => this.onMouseDown(e));
   }
 
-  /** Shows items (in the given order), keeping the selected item if it is still listed. */
+  /** Shows items (in the given order), keeping the selected items that are still listed. */
   setItems(items: ListItem<T>[]): void {
     const keep = itemKey(this.items[this.sel.current]);
+    const others = new Set(this.sel.rows().map((i) => itemKey(this.items[i])));
     this.items = items;
     this.message?.remove();
     this.message = null;
     const again = keep === undefined ? -1 : items.findIndex((it) => itemKey(it) === keep);
-    this.sel.reset(items.length, () => true, again);
+    const also: number[] = [];
+    items.forEach((it, i) => {
+      const k = itemKey(it);
+      if (k !== undefined && others.has(k)) also.push(i);
+    });
+    this.sel.reset(items.length, () => true, again, also);
     if (this.sel.current < 0) this.sel.edge(1);
     this.canvas.style.height = `${items.length * ROW_HEIGHT}px`;
     this.dirty = true;
@@ -443,7 +449,8 @@ export class FileList<T extends { path: string }> {
         if (it?.kind === "group" && it.collapsed) this.o.toggleGroup(it.dir, false);
         break;
       case "Enter":
-        this.openCurrent();
+        // A held Enter opens (or folds) once, not at the key-repeat rate.
+        if (!e.repeat) this.openCurrent();
         break;
       default:
         return;
