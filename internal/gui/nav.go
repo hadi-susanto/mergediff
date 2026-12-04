@@ -183,6 +183,11 @@ func (w *Windows) switchFile(name string, win *window, path string) error {
 	if err != nil {
 		return err
 	}
+	release, err := w.reserve(parent, prefix+path)
+	if err != nil {
+		return err
+	}
+	defer release()
 	sess, err := w.navSession(list, prefix, path)
 	if err != nil {
 		return err

@@ -68,6 +68,33 @@ func TestWriteFileAtomic(t *testing.T) {
 	if same, err := st.Unchanged(path); err != nil || !same {
 		t.Errorf("returned stamp does not match the file: %v %v", same, err)
 	}
+	// Taken from the temporary file before the rename, which keeps it.
+	if info, _ := os.Stat(path); !st.ModTime.Equal(info.ModTime()) || st.Size != info.Size() {
+		t.Errorf("stamp %v/%d, file %v/%d", st.ModTime, st.Size, info.ModTime(), info.Size())
+	}
+}
+
+func TestReadFileStamp(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.txt")
+	writeRaw(t, path, "one\r\ntwo", 0o644)
+	f, st, err := ReadFileStamp(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Text != "one\ntwo" || f.EOL != CRLF {
+		t.Errorf("file %+v", f)
+	}
+	want, err := StampOf(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st != want {
+		t.Errorf("stamp %+v, want %+v", st, want)
+	}
+	writeRaw(t, path, "\x00", 0o644)
+	if _, _, err := ReadFileStamp(path); !errors.Is(err, ErrBinary) {
+		t.Errorf("binary: %v", err)
+	}
 }
 
 func TestWriteFileAtomicFollowsSymlinks(t *testing.T) {

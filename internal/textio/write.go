@@ -45,32 +45,35 @@ func StampOf(path string) (Stamp, error) {
 	return s, nil
 }
 
-// StampBytes is the stamp of data as written to path: size and checksum
-// from data, modification time from the file.
-func StampBytes(path string, data []byte) (Stamp, error) {
-	info, err := os.Stat(path)
-	if err != nil {
-		return Stamp{}, err
-	}
-	return Stamp{Size: int64(len(data)), ModTime: info.ModTime(), Sum: sha256.Sum256(data)}, nil
+// stampFrom is the stamp of data, which is what the file info was taken
+// from: size and checksum from data, modification time from info.
+func stampFrom(info fs.FileInfo, data []byte) Stamp {
+	return Stamp{Size: int64(len(data)), ModTime: info.ModTime(), Sum: sha256.Sum256(data)}
 }
 
-// ReadFileStamp is ReadFile that also returns the stamp of the bytes read,
-// taken from the same read so a change in between cannot be missed.
+// ReadFileStamp is ReadFile that also returns the stamp of the bytes read.
+// The modification time is taken from the open file before reading, so a
+// write landing during or after the read gives a newer time and Unchanged
+// compares checksums: the change cannot be missed.
 func ReadFileStamp(path string) (File, Stamp, error) {
-	data, err := os.ReadFile(path)
+	fh, err := os.Open(path)
 	if err != nil {
 		return File{}, Stamp{}, err
+	}
+	defer fh.Close()
+	info, err := fh.Stat()
+	if err != nil {
+		return File{}, Stamp{}, err
+	}
+	data, err := io.ReadAll(fh)
+	if err != nil {
+		return File{}, Stamp{}, fmt.Errorf("read %s: %w", path, err)
 	}
 	f, err := Decode(data)
 	if err != nil {
 		return File{}, Stamp{}, fmt.Errorf("%s: %w", path, err)
 	}
-	st, err := StampBytes(path, data)
-	if err != nil {
-		return File{}, Stamp{}, err
-	}
-	return f, st, nil
+	return f, stampFrom(info, data), nil
 }
 
 // Unchanged reports whether path still has the content s was taken from.
@@ -108,10 +111,11 @@ func WriteFileAtomic(path, text string, eol EOL) (Stamp, error) {
 		return Stamp{}, err
 	}
 	data := Encode(text, eol)
-	if err := ReplaceFile(path, data, 0o644); err != nil {
+	info, err := replaceFile(path, data, 0o644)
+	if err != nil {
 		return Stamp{}, err
 	}
-	return StampBytes(path, data)
+	return stampFrom(info, data), nil
 }
 
 // ReplaceFile writes data to path so that readers see either the old file
@@ -125,25 +129,34 @@ func WriteFileAtomic(path, text string, eol EOL) (Stamp, error) {
 // failure an existing file is left as it was and no temporary file
 // remains.
 func ReplaceFile(path string, data []byte, perm fs.FileMode) error {
+	_, err := replaceFile(path, data, perm)
+	return err
+}
+
+// replaceFile is ReplaceFile, returning the written file's info as taken
+// from the file before it was renamed into place (a rename keeps the
+// modification time), so a write by someone else just after it cannot
+// lend the stamp its time.
+func replaceFile(path string, data []byte, perm fs.FileMode) (fs.FileInfo, error) {
 	target, err := filepath.EvalSymlinks(path)
 	switch {
 	case err == nil:
 		info, err := os.Stat(target)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		perm = info.Mode().Perm()
 	case errors.Is(err, fs.ErrNotExist):
 		if _, lerr := os.Lstat(path); lerr == nil {
-			return err // a symlink to nothing: there is no file to replace
+			return nil, err // a symlink to nothing: there is no file to replace
 		}
 		return createFile(path, data, perm)
 	default:
-		return err
+		return nil, err
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(target), "."+filepath.Base(target)+".mergediff-*")
 	if err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	done := false
 	defer func() {
@@ -153,42 +166,49 @@ func ReplaceFile(path string, data []byte, perm fs.FileMode) error {
 		}
 	}()
 	if _, err := tmp.Write(data); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	if err := tmp.Chmod(perm); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	if err := tmp.Sync(); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+		return nil, fmt.Errorf("write %s: %w", path, err)
+	}
+	// After Close (Windows may set the time when the handle closes), by
+	// the temporary name: nobody else writes that file.
+	info, err := os.Stat(tmp.Name())
+	if err != nil {
+		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	done = true
 	if err := os.Rename(tmp.Name(), target); err != nil {
 		os.Remove(tmp.Name())
-		return fmt.Errorf("write %s: %w", path, err)
+		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
-	return nil
+	return info, nil
 }
 
 // createFile writes data to the new file path (an error if it exists by
-// now), with perm less the umask, and syncs it.
-func createFile(path string, data []byte, perm fs.FileMode) error {
+// now), with perm less the umask, and syncs it. It returns the file's
+// info as written.
+func createFile(path string, data []byte, perm fs.FileMode) (fs.FileInfo, error) {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if _, err := f.Write(data); err != nil {
 		f.Close()
-		return fmt.Errorf("write %s: %w", path, err)
+		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	if err := f.Sync(); err != nil {
 		f.Close()
-		return fmt.Errorf("write %s: %w", path, err)
+		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	if err := f.Close(); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
-	return nil
+	return os.Stat(path)
 }
