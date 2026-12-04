@@ -418,7 +418,8 @@ the existing theme tokens (deleted is gray, as everywhere), not the mockups.
   counts (`All changes`, `Modified`, `Added`, `Deleted`; one active; counts
   follow the text filter), `Show unchanged (N)` (hidden when N is 0; with it,
   "All changes" includes the unchanged files), `Group by directory`. The
-  filter state lasts for the window only (no setting).
+  filter state lasts for the window only (no setting). The chips are a
+  radiogroup: one tab stop (the checked chip), arrows check the neighbour.
 - Columns: status badge (`M` / `A` / `D`, `!` for Error), File (muted
   directory part truncated first with `…`, bold file name never truncated
   unless alone too wide, full path in a tooltip), Lines (`+N −N` in the added
@@ -453,7 +454,10 @@ the existing theme tokens (deleted is gray, as everywhere), not the mockups.
 - The list (`filelist.ts`) renders only the rows in view (fixed 32 px rows on
   a canvas as tall as the list) and keeps row elements in place while the
   selection changes: replacing the element under the mouse would stop the
-  click from focusing the list.
+  click from focusing the list. The focus stays on the grid: rows carry
+  ids and `aria-rowindex`, the grid `aria-rowcount` and
+  `aria-activedescendant` (the current row), and the focused list's cue is
+  a `--focus-ring` bar on the selected row.
 
 ### Conflicts window (`resolveview.ts`)
 
