@@ -339,7 +339,9 @@ Allowed write commands: `checkout --ours|--theirs`, `add`, `rm`, and writing
 a merged file; nothing else changes the repository. `Accept` and
 `SaveMerged` run one at a time (`Repo.writes`: index.lock). An absolute
 PATH has only its directory resolved, so a symlink in the tree is the
-link (as a relative PATH is). `Sides` is the only
+link (as a relative PATH is). Commands given many paths (`ls-files`,
+`checkout`, `add`, `rm`) take them `pathsPerCommand` (100) at a time, for
+Windows' command-line limit. `Sides` is the only
 place that knows the rebase swap. `Repo.Edited` re-merges the stages with
 `git merge-file -p` in temporary files (never the working tree) and compares
 with the file, marker labels and CRs ignored; a file equal to a stage is
@@ -471,7 +473,8 @@ reference; docs/specs/02-resolve-conflicts.md has the full behaviour.
   Unresolved / Resolved, Group by directory (headers `N files · N
   unresolved` / `all resolved`).
 - Columns File / Yours / Theirs (branch label under the heading) / State;
-  multi-select (`Ctrl`/`Shift`+click); resolved rows faded, rows open in a
+  multi-select (`Ctrl`/`Shift`+click; a refresh keeps the selected rows
+  still listed); resolved rows faded, rows open in a
   merge window italic and locked.
 - Side panel: Merge… / Accept Yours / Accept Theirs (modify/delete with one
   row: "Keep modified (yours)", "Delete (theirs)", "Keep added (…)"), the
