@@ -116,6 +116,8 @@ ui sleep 1 key F7
 check "a folded group's file is skipped: none after c" notice "No next file in the list"
 focus "$LIST"
 ui key Escape
+check "closing the list asks about c.txt's window" ui find "c.txt is still open in another window"
+ui click "Close"
 finish_app
 check "closing the list: exit 0" test $RC -eq 0
 
