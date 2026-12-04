@@ -151,8 +151,10 @@ export function createReadOnlyPane(title: string, tooltip: string, text: string,
         EditorState.readOnly.of(true),
         EditorView.editable.of(false),
         // Not editable, so not focusable by default: Tab and a click still
-        // reach it, to select, copy and search with the keyboard.
+        // reach it, to select, copy and search with the keyboard (arrows,
+        // Ctrl+A; the editing commands do nothing in a read-only state).
         EditorView.contentAttributes.of({ tabindex: "0", "aria-readonly": "true" }),
+        keymap.of(defaultKeymap),
         ...extensions,
       ],
     }),
