@@ -162,3 +162,21 @@ func TestSetKeepsSymlink(t *testing.T) {
 		t.Errorf("target mode %v, want 0600 kept", fi.Mode().Perm())
 	}
 }
+
+// Some Windows editors start the file with a byte-order mark: it is kept,
+// and the first line still counts as the setting it holds.
+func TestEditWithBOM(t *testing.T) {
+	path := write(t, "\uFEFFtheme = \"light\"\r\nwindow-state = \"maximized\"\r\n")
+	if err := Set(path, KeyTheme, "dark"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := read(t, path), "\uFEFFtheme = \"dark\"\r\nwindow-state = \"maximized\"\r\n"; got != want {
+		t.Errorf("after set: %q, want %q", got, want)
+	}
+	if err := Unset(path, KeyTheme); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := read(t, path), "\uFEFFwindow-state = \"maximized\"\r\n"; got != want {
+		t.Errorf("after unset: %q, want %q", got, want)
+	}
+}
