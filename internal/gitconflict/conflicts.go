@@ -98,15 +98,24 @@ func (c *Conflict) Side(side Side) Status {
 // List returns the unmerged paths under pathspecs (all when empty), sorted
 // by path, with each side's status mapped through sides. It reads the
 // stages' content once to tell text from binary files; nothing is written.
+// Many pathspecs are listed in several commands (chunks), to stay under
+// Windows' command-line limit.
 func (r *Repo) List(pathspecs []string, sides Sides) ([]Conflict, error) {
-	args := append([]string{"ls-files", "--unmerged", "-z", "--"}, pathspecs...)
-	out, err := r.git(args...)
-	if err != nil {
-		return nil, err
+	batches := chunks(pathspecs)
+	if len(batches) == 0 {
+		batches = [][]string{nil}
+	}
+	var recs []string
+	for _, b := range batches {
+		out, err := r.git(append([]string{"ls-files", "--unmerged", "-z", "--"}, b...)...)
+		if err != nil {
+			return nil, err
+		}
+		recs = append(recs, splitNUL(out)...)
 	}
 	byPath := map[string]*Conflict{}
 	var order []string
-	for _, rec := range splitNUL(out) {
+	for _, rec := range recs {
 		meta, path, ok := strings.Cut(rec, "\t")
 		f := strings.Fields(meta)
 		if !ok || len(f) != 3 {
