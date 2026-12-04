@@ -65,7 +65,10 @@ def find_app():
 
 # Clickable controls: buttons, and the directory view's filter chips (radio
 # buttons) and checkboxes.
-CONTROL_ROLES = ("push button", "button", "radio button", "toggle button", "check box", "combo box")
+CONTROL_ROLES = (
+    "push button", "button", "radio button", "toggle button", "check box", "combo box",
+    "menu item", "radio menu item",
+)
 
 
 def buttons(app):
