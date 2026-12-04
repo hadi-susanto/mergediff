@@ -56,13 +56,57 @@ func (o Operation) Sides() Sides { return SidesFor(o.Kind) }
 // names its sides. It is best effort: a label that cannot be determined
 // falls back to a short hash or "HEAD", and it never fails.
 func (r *Repo) Operation() Operation {
-	names := []string{"rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"}
+	names := []string{"rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD"}
 	paths, err := r.gitPaths(names...)
 	if err != nil {
 		paths = map[string]string{}
 	}
 	current := r.currentBranch()
+	mergeHead := readLine(paths["MERGE_HEAD"])
+	pickHead := readLine(paths["CHERRY_PICK_HEAD"])
+	revertHead := readLine(paths["REVERT_HEAD"])
 
+	if op, ok := r.rebase(paths); ok {
+		// A merge, cherry-pick or revert inside the rebase (a merge step of
+		// --rebase-merges, or one run at an "edit" stop) is what stopped:
+		// its sides are not swapped. A rebase's own picks never write
+		// MERGE_HEAD, and CHERRY_PICK_HEAD (older Git) only for the commit
+		// being rebased; without REBASE_HEAD (Git < 2.17) it stays a rebase.
+		then := ", then " + op.Next
+		switch rebaseHead := readLine(paths["REBASE_HEAD"]); {
+		case mergeHead != "":
+			inner := r.mergeOp(mergeHead, current)
+			inner.Next += then
+			return inner
+		case pickHead != "" && rebaseHead != "" && pickHead != rebaseHead:
+			inner := r.pickOp(OpCherryPick, pickHead, current)
+			inner.Next += then
+			return inner
+		case revertHead != "":
+			inner := r.pickOp(OpRevert, revertHead, current)
+			inner.Next += then
+			return inner
+		}
+		return op
+	}
+	switch {
+	case mergeHead != "":
+		return r.mergeOp(mergeHead, current)
+	case pickHead != "":
+		return r.pickOp(OpCherryPick, pickHead, current)
+	case revertHead != "":
+		return r.pickOp(OpRevert, revertHead, current)
+	}
+	return Operation{
+		Kind:       OpNone,
+		Sentence:   []Phrase{{"Resolving conflicts", false}},
+		YoursLabel: current,
+		Next:       "git commit",
+	}
+}
+
+// rebase is the rebase in progress, if any ("git am" does not count).
+func (r *Repo) rebase(paths map[string]string) (Operation, bool) {
 	for _, dir := range []string{paths["rebase-merge"], paths["rebase-apply"]} {
 		if dir == "" || !isDir(dir) {
 			continue
@@ -82,43 +126,36 @@ func (r *Repo) Operation() Operation {
 			YoursLabel:  branch,
 			TheirsLabel: upstream,
 			Next:        "git rebase --continue",
-		}
+		}, true
 	}
-	if head := readLine(paths["MERGE_HEAD"]); head != "" {
-		theirs := r.label(head)
-		return Operation{
-			Kind:        OpMerge,
-			Sentence:    []Phrase{{"Merging ", false}, {theirs, true}, {" into ", false}, {current, true}},
-			YoursLabel:  current,
-			TheirsLabel: theirs,
-			Next:        "git merge --continue",
-		}
+	return Operation{}, false
+}
+
+// mergeOp is a merge of head into current.
+func (r *Repo) mergeOp(head, current string) Operation {
+	theirs := r.label(head)
+	return Operation{
+		Kind:        OpMerge,
+		Sentence:    []Phrase{{"Merging ", false}, {theirs, true}, {" into ", false}, {current, true}},
+		YoursLabel:  current,
+		TheirsLabel: theirs,
+		Next:        "git merge --continue",
 	}
-	if head := readLine(paths["CHERRY_PICK_HEAD"]); head != "" {
-		short, subject := r.commitSummary(head)
-		return Operation{
-			Kind:        OpCherryPick,
-			Sentence:    []Phrase{{"Cherry-picking ", false}, {short, true}, {" " + subject, false}},
-			YoursLabel:  current,
-			TheirsLabel: short,
-			Next:        "git cherry-pick --continue",
-		}
-	}
-	if head := readLine(paths["REVERT_HEAD"]); head != "" {
-		short, subject := r.commitSummary(head)
-		return Operation{
-			Kind:        OpRevert,
-			Sentence:    []Phrase{{"Reverting ", false}, {short, true}, {" " + subject, false}},
-			YoursLabel:  current,
-			TheirsLabel: short,
-			Next:        "git revert --continue",
-		}
+}
+
+// pickOp is a cherry-pick or revert of commit head onto current.
+func (r *Repo) pickOp(kind OpKind, head, current string) Operation {
+	short, subject := r.commitSummary(head)
+	verb, next := "Cherry-picking ", "git cherry-pick --continue"
+	if kind == OpRevert {
+		verb, next = "Reverting ", "git revert --continue"
 	}
 	return Operation{
-		Kind:       OpNone,
-		Sentence:   []Phrase{{"Resolving conflicts", false}},
-		YoursLabel: current,
-		Next:       "git commit",
+		Kind:        kind,
+		Sentence:    []Phrase{{verb, false}, {short, true}, {" " + subject, false}},
+		YoursLabel:  current,
+		TheirsLabel: short,
+		Next:        next,
 	}
 }
 

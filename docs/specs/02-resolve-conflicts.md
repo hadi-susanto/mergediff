@@ -96,7 +96,7 @@ mergediff resolve [--auto-apply] [--] [PATH...]
 
 ### Labels and the rebase swap
 
-- **Operation** from state files: `MERGE_HEAD` → merge; `rebase-merge/` or `rebase-apply/` → rebase; `CHERRY_PICK_HEAD` → cherry-pick; `REVERT_HEAD` → revert; none of these → "Resolving conflicts" (e.g. after `stash pop`).
+- **Operation** from state files: `MERGE_HEAD` → merge; `rebase-merge/` or `rebase-apply/` → rebase; `CHERRY_PICK_HEAD` → cherry-pick; `REVERT_HEAD` → revert; none of these → "Resolving conflicts" (e.g. after `stash pop`). Inside a rebase, a merge (`MERGE_HEAD`: a `--rebase-merges` merge step, or a merge run at an `edit` stop), a cherry-pick (`CHERRY_PICK_HEAD` other than `REBASE_HEAD`) or a revert is what stopped: it is reported as that operation (sides not swapped), with "…, then git rebase --continue" as the next step.
 - **Sentence:** `Merging <theirs> into <current branch>`, `Rebasing <branch> onto <upstream>`, `Cherry-picking <short hash> <subject>`, `Reverting <short hash> <subject>`. Use the branch name where one exists (`git symbolic-ref --short HEAD`, `git name-rev --name-only`, `rebase-merge/head-name`, `rebase-merge/onto`), else the short hash. Best effort: a label that cannot be determined falls back to `HEAD` / the short hash, never an error.
 - **Rebase swap:** while rebasing, Git's stage 2 ("ours") is the upstream and stage 3 ("theirs") is the user's own commit. Like JetBrains, **show the user's commit as Yours** and the upstream as Theirs, and swap `--ours`/`--theirs` (and the merge window's Local/Remote) accordingly. Keep this mapping in one place in `internal/gitconflict` with tests.
 
