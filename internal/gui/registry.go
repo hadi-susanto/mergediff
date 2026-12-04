@@ -226,9 +226,12 @@ func (w *Windows) entrySaved(name string, saved session.Session) {
 type untier interface{ Untied() bool }
 
 // mergeKey is the child-window key of a conflicted file's merge window.
-func mergeKey(path string) string { return "merge:" + path }
+func mergeKey(path string) string { return mergeKeyPrefix + path }
 
 const mergeKeyPrefix = "merge:"
+
+// changesKeyPrefix keys a Show changes window: never part of next file.
+const changesKeyPrefix = "changes:"
 
 // openMerge opens the text conflict at path, from Conflicts window parent,
 // in a merge window, or focuses the one already open. The Conflicts window
@@ -255,7 +258,7 @@ func (w *Windows) openMerge(parent string, win *window, path string) error {
 // showChanges opens a modify/delete conflict's changes (base against the
 // side that kept the file) in a diff window, or focuses the one open.
 func (w *Windows) showChanges(parent string, win *window, path string) error {
-	key := "changes:" + path
+	key := changesKeyPrefix + path
 	if w.focusChild(parent, key) {
 		return nil
 	}
