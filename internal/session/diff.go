@@ -80,34 +80,19 @@ func (s *DiffSession) ExitCode(code int, quit bool) int { return code }
 // LoadDiff loads LEFT and RIGHT for a two-way diff whose panes can be
 // edited and saved.
 func LoadDiff(left, right string) (*DiffSession, error) {
-	l, ls, err := readText(left)
-	if err != nil {
-		return nil, fmt.Errorf("read LEFT: %w", err)
-	}
-	r, rs, err := readText(right)
-	if err != nil {
-		return nil, fmt.Errorf("read RIGHT: %w", err)
-	}
-	s := &DiffSession{
-		view: View{
-			Mode:  Diff,
-			Paths: []string{left, right},
-			Title: diffTitle(left, right),
-			Text:  diffTexts(l.Text, r.Text, detect(right, r.Text, l.Text), textio.DetectEOL(r, l)),
-		},
-		sides: [2]*diffSide{
-			{path: left, eol: textio.DetectEOL(l, r), stamp: ls},
-			{path: right, eol: textio.DetectEOL(r, l), stamp: rs},
-		},
-	}
-	s.describeSides()
-	return s, nil
+	return loadPair(left, right, diffTitle(left, right), right)
 }
 
 // LoadPair loads two files for a diff opened from a directory comparison.
 // An empty path is a file missing on that side: it shows as empty text and
 // cannot be saved. title names the window, e.g. the file's relative path.
 func LoadPair(left, right, title string) (*DiffSession, error) {
+	return loadPair(left, right, title, title)
+}
+
+// loadPair reads both sides (readText; "" is a missing side) into an
+// editable diff titled title; the language is detected from name.
+func loadPair(left, right, title, name string) (*DiffSession, error) {
 	var files [2]textio.File
 	var sides [2]*diffSide
 	for i, path := range []string{left, right} {
@@ -130,7 +115,7 @@ func LoadPair(left, right, title string) (*DiffSession, error) {
 			Mode:  Diff,
 			Paths: []string{left, right},
 			Title: title,
-			Text:  diffTexts(l.Text, r.Text, detect(title, r.Text, l.Text), textio.DetectEOL(r, l)),
+			Text:  diffTexts(l.Text, r.Text, detect(name, r.Text, l.Text), textio.DetectEOL(r, l)),
 		},
 		sides: sides,
 	}
