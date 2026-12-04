@@ -73,7 +73,9 @@ mergediff/
       toolbar.ts          # Toolbar, navigation, conflict counter, shortcuts
       nav.ts              # DOM-free previous / next chunk lookup, the landing chunk on open
       keys.ts             # Window-wide keyboard shortcuts
-      dialogs.ts          # Modal dialogs on <dialog>
+      dialogs.ts          # Modal dialogs on <dialog>; askSave (Save / Discard / Cancel)
+      util.ts             # DOM-free helpers: exit codes, baseName, plural, errorMessage
+      dom.ts              # el(): element with class and text
       notice.ts           # Floating notice under an element ("Copied: …"), closed by a timer or input
       nextfile.ts         # DOM-free two-press logic of F7 twice at a file's last change (next file)
       fileedge.ts         # Next / previous file in a file window: notice, settle edits, SwitchFile, reload
@@ -90,6 +92,7 @@ mergediff/
       filelist.ts         # Generic file list renderer (columns, group headers, keys, virtual rows)
       dirview.ts          # Directory diff window
       filterbar.ts        # Filter bar (text, chips, checkboxes) shared by dirview and resolveview
+      listwindow.ts       # The list windows' close flow, Esc order, filter-box keys
       resolve-core.ts     # DOM-free Conflicts window logic: chips, texts, actions, confirmations
       resolveview.ts      # Conflicts window (mergediff resolve)
       styles.css
