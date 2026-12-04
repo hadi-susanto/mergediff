@@ -1,10 +1,15 @@
 // Modal dialogs built on <dialog>, so they look the same on every webview.
 
+let dialogCount = 0;
+
+/** A modal whose message is its accessible name (aria-labelledby). */
 function makeDialog(message: string): HTMLDialogElement {
   const dialog = document.createElement("dialog");
   dialog.className = "md-dialog";
   const text = document.createElement("p");
+  text.id = `md-dialog-${++dialogCount}`;
   text.textContent = message;
+  dialog.setAttribute("aria-labelledby", text.id);
   dialog.appendChild(text);
   return dialog;
 }
