@@ -199,10 +199,12 @@ export function RowCopyChoices(path: string): $CancellablePromise<session$0.Copy
 }
 
 /**
- * Save writes the calling window's merge result.
+ * Save writes the calling window's merge result. A Conflicts-window merge
+ * whose file changed on disk since it opened fails with
+ * session.ErrChangedOnDisk (error code changedOnDisk) unless force is set.
  */
-export function Save(result: string): $CancellablePromise<void> {
-    return $Call.ByID(414164346, result);
+export function Save(result: string, force: boolean): $CancellablePromise<void> {
+    return $Call.ByID(414164346, result, force);
 }
 
 /**

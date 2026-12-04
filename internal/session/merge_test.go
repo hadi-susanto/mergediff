@@ -31,7 +31,7 @@ func TestLoadMergeAndSave(t *testing.T) {
 	if got := kinds(s.view.Text.Chunks); got != "local unchanged remote unchanged remote" {
 		t.Fatalf("kinds = %q", got)
 	}
-	if err := s.Save("A\nb\nC\nd\nE\n"); err != nil {
+	if err := s.Save("A\nb\nC\nd\nE\n", false); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(out)
@@ -96,7 +96,7 @@ func TestLoadMergeErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save("x\n"); err == nil || !strings.HasPrefix(err.Error(), "save MERGED: ") {
+	if err := s.Save("x\n", false); err == nil || !strings.HasPrefix(err.Error(), "save MERGED: ") {
 		t.Fatalf("Save to missing dir: err = %v", err)
 	}
 }

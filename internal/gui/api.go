@@ -196,8 +196,10 @@ func (w *Windows) Edited(ctx context.Context, paths []string) ([]string, error) 
 	return res.Edited(paths)
 }
 
-// Save writes the calling window's merge result.
-func (w *Windows) Save(ctx context.Context, result string) error {
+// Save writes the calling window's merge result. A Conflicts-window merge
+// whose file changed on disk since it opened fails with
+// session.ErrChangedOnDisk (error code changedOnDisk) unless force is set.
+func (w *Windows) Save(ctx context.Context, result string, force bool) error {
 	win, err := w.caller(ctx)
 	if err != nil {
 		return err
@@ -206,7 +208,7 @@ func (w *Windows) Save(ctx context.Context, result string) error {
 	if err != nil {
 		return err
 	}
-	return m.Save(result)
+	return m.Save(result, force)
 }
 
 // sideSaver is a session whose panes Save writes per side: a diff (its

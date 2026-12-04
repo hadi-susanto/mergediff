@@ -3,6 +3,8 @@ package session
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"sort"
 	"sync"
 
@@ -250,18 +252,75 @@ func (s *ResolveSession) Merge(path string) (*MergeSession, error) {
 	if err != nil {
 		return nil, err
 	}
+	abs := rs.repo.Abs(path)
+	// Before Edited reads the file, so an edit in between is not missed.
+	disk, err := stampIfExists(abs)
+	if err != nil {
+		return nil, err
+	}
 	edited, err := rs.repo.Edited(c)
 	if err != nil {
 		return nil, err
 	}
-	abs := rs.repo.Abs(path)
 	m := newMerge(base, yours, theirs, []string{abs, abs, abs, abs}, path, abs, rs.autoApply)
 	m.view.Text.LeftLabel = label(op.YoursLabel, "yours")
 	m.view.Text.RightLabel = label(op.TheirsLabel, "theirs")
 	m.view.Merge.EditedOnDisk = edited
 	repo := rs.repo
-	m.saveTo = func(text string, eol textio.EOL) error { return repo.SaveMerged(path, text, eol) }
+	var mu sync.Mutex
+	m.saveTo = func(text string, eol textio.EOL, force bool) error {
+		mu.Lock()
+		defer mu.Unlock()
+		if !force {
+			same, err := disk.unchanged(abs)
+			if err != nil {
+				return fmt.Errorf("check %s: %w", abs, err)
+			}
+			if !same {
+				return fmt.Errorf("%s %w", abs, ErrChangedOnDisk)
+			}
+		}
+		if err := repo.SaveMerged(path, text, eol); err != nil {
+			return err
+		}
+		// The window may stay open (a failed switch to the next file).
+		if now, err := stampIfExists(abs); err == nil {
+			disk = now
+		}
+		return nil
+	}
 	return m, nil
+}
+
+// diskStamp is a file's stamp, or that it did not exist.
+type diskStamp struct {
+	stamp  textio.Stamp
+	exists bool
+}
+
+// stampIfExists stamps path; a missing file is not an error.
+func stampIfExists(path string) (diskStamp, error) {
+	st, err := textio.StampOf(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return diskStamp{}, nil
+	}
+	if err != nil {
+		return diskStamp{}, err
+	}
+	return diskStamp{st, true}, nil
+}
+
+// unchanged reports whether path is still as stamped (still missing, for
+// a file that did not exist).
+func (d diskStamp) unchanged(path string) (bool, error) {
+	if d.exists {
+		return d.stamp.Unchanged(path)
+	}
+	_, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return true, nil
+	}
+	return false, err
 }
 
 // Changes opens a modify/delete conflict at path as a read-only

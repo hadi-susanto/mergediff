@@ -17,7 +17,7 @@ type MergeSession struct {
 	// saveTo, when set, saves the result instead of writing output: a
 	// merge opened from the Conflicts window writes the working-tree file
 	// and runs git add.
-	saveTo func(text string, eol textio.EOL) error
+	saveTo func(text string, eol textio.EOL, force bool) error
 }
 
 // View returns what the frontend shows.
@@ -80,10 +80,13 @@ func newMerge(b, l, r textio.File, paths []string, title, output string, autoApp
 }
 
 // Save writes the merge result (LF text, as the editor produces it) to
-// MERGED in the detected line-ending style.
-func (s *MergeSession) Save(result string) error {
+// MERGED in the detected line-ending style. A merge from the Conflicts
+// window whose working-tree file changed on disk since the window opened
+// (or last saved) fails with ErrChangedOnDisk unless force is set; MERGED
+// is mergediff's own output, so force does not matter there.
+func (s *MergeSession) Save(result string, force bool) error {
 	if s.saveTo != nil {
-		return s.saveTo(result, s.eol)
+		return s.saveTo(result, s.eol, force)
 	}
 	if err := textio.WriteFile(s.output, result, s.eol); err != nil {
 		return fmt.Errorf("save MERGED: %w", err)

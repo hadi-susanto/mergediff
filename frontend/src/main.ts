@@ -249,7 +249,7 @@ async function main(): Promise<void> {
         landLast,
       },
       {
-        save: (result) => Backend.Save(result),
+        save: (result, force) => Backend.Save(result, force),
         quit,
         charDiff,
         guardClose,

@@ -255,7 +255,7 @@ func TestMerge(t *testing.T) {
 	if m.view.Title != "a.txt" || m.view.Text.Language != "" {
 		t.Errorf("title %q language %q", m.view.Title, m.view.Text.Language)
 	}
-	if err := m.Save("one\nmerged\nthree\n"); err != nil {
+	if err := m.Save("one\nmerged\nthree\n", false); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(filepath.Join(dir, "a.txt")); string(got) != "one\nmerged\nthree\n" {
@@ -279,7 +279,7 @@ func TestMerge(t *testing.T) {
 	if c.view.Text.EOL != "CRLF" || strings.Contains(c.view.Text.Left, "\r") {
 		t.Errorf("EOL %s, local %q", c.view.Text.EOL, c.view.Text.Left)
 	}
-	if err := c.Save("a merged\nb\n"); err != nil {
+	if err := c.Save("a merged\nb\n", false); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(filepath.Join(dir, "crlf.txt")); string(got) != "a merged\r\nb\r\n" {
@@ -390,5 +390,45 @@ func TestResolveExitCode(t *testing.T) {
 	}
 	if got := s.ExitCode(1, true); got != 0 {
 		t.Errorf("none left: ExitCode(1, true) = %d, want 0", got)
+	}
+}
+
+// A merge window's Save does not replace edits made to the working-tree
+// file (in an editor) after the window opened, unless forced; after a
+// save, the saved file is the new reference.
+func TestResolveMergeChangedOnDisk(t *testing.T) {
+	dir := conflictRepo(t, map[string][3]string{
+		"a.txt": {"one\ntwo\n", "one\nTWO main\n", "one\nTWO feature\n"},
+	})
+	s, err := StartResolve(dir, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := s.Merge("a.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "a.txt")
+	if err := os.WriteFile(file, []byte("edited in an IDE\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Save("merged\n", false); !errors.Is(err, ErrChangedOnDisk) {
+		t.Fatalf("save over an edit = %v, want ErrChangedOnDisk", err)
+	}
+	if got, _ := os.ReadFile(file); string(got) != "edited in an IDE\n" {
+		t.Errorf("refused save wrote %q", got)
+	}
+	if out := gitIn(t, dir, "ls-files", "-u", "--", "a.txt"); out == "" {
+		t.Error("refused save ran git add")
+	}
+	if err := m.Save("merged\n", true); err != nil {
+		t.Fatalf("forced save: %v", err)
+	}
+	if got, _ := os.ReadFile(file); string(got) != "merged\n" {
+		t.Errorf("forced save wrote %q", got)
+	}
+	// Saving again needs no force: the file is as the last save left it.
+	if err := m.Save("merged again\n", false); err != nil {
+		t.Errorf("second save: %v", err)
 	}
 }

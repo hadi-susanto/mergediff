@@ -252,7 +252,7 @@ its paths, `1` some, `2` when Git fails; a `Quit(2)` stays `2`).
 // All on *Windows; ctx is the calling window.
 LoadSession(ctx) (session.View, error)
 CharDiff(left, right string) []Span       // Span is defined in internal/diff
-Save(ctx, result string) error            // merge: writes MERGED with original line endings
+Save(ctx, result string, force bool) error // merge: writes MERGED with original line endings; resolve: refuses a file changed on disk since the window opened or last saved (ErrChangedOnDisk, code changedOnDisk) unless force
 Quit(ctx, code int) error                 // closes the window; the main window exits with code
 Version() string                          // build version for the status bar
 GuardClose(ctx, on bool) error            // merge mode: route the window's close button to the frontend
