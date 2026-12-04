@@ -107,9 +107,9 @@ check "Keep open keeps both windows" test "$(app_windows)" -eq 2
 focus "$LIST"
 ui key Escape
 check "Esc asks again" eventually has "Keep open"
-# The dialog focuses Keep open; Tab moves to Close (the file's own window
-# has a "Close" button too, so ui click "Close" would be ambiguous).
-ui key Tab key Return
+# The list's buttons come first, so this is the dialog's Close, not the
+# file window's.
+ui click "Close"
 finish_app
 check "Close closes the list: exit 0" test $RC -eq 0
 check "the files' windows closed with it" test "$(app_windows)" -eq 0
@@ -141,9 +141,9 @@ check "opening a file from it works" window_appears "mergediff — c.txt"
 focus "$LIST"
 ui key Escape
 check "closing the list asks about the open window" eventually has "Keep open"
-# The dialog focuses Keep open; Tab moves to Close (the file's own window
-# has a "Close" button too, so ui click "Close" would be ambiguous).
-ui key Tab key Return
+# The list's buttons come first, so this is the dialog's Close, not the
+# file window's.
+ui click "Close"
 finish_app
 check "closing the list: git difftool exits 0" test $RC -eq 0
 check "no window left" test "$(app_windows)" -eq 0

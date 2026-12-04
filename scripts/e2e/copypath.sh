@@ -122,7 +122,9 @@ ui click "Copy path#1" key 4
 check "the left side is Git's temporary copy" ui find "Copied: /"
 ui click "Copy path#1"
 check "which is not in a repository" ui find "not in a Git repository"
-ui key Escape
+# Esc closes the menu, then the file's window (else closing the list asks).
+ui key Escape sleep 0.3 key Escape
+eventually bash -c "! wmctrl -l | grep -qF '$CHILD'"
 focus "$LIST"
 ui key Escape
 finish_app
