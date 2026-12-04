@@ -33,6 +33,7 @@ import { fileEdge, type FileEdgeBackend } from "./fileedge.ts";
 import { createEditablePane, createReadOnlyPane, searchActions, type Pane } from "./panes.ts";
 import { ScrollSync } from "./scrollsync.ts";
 import { createMergeToolbar, type MergeToolbarActions } from "./toolbar.ts";
+import { baseName, EXIT_CANCEL, EXIT_OK, plural } from "./util.ts";
 
 /** What the merge view needs from the backend. */
 export interface MergeBackend {
@@ -69,18 +70,6 @@ export interface MergeInput {
   editedOnDisk?: boolean;
   /** Open on the last change instead of the first (came back with Shift+F7). */
   landLast?: boolean;
-}
-
-/** Process exit codes, mirroring internal/command/command.go. */
-const EXIT_OK = 0;
-const EXIT_CANCEL = 1;
-
-function baseName(path: string): string {
-  return path.split(/[\\/]/).pop() || path;
-}
-
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
 /**

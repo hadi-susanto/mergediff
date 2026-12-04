@@ -27,6 +27,8 @@ import { makeFilterBar, num } from "./filterbar.ts";
 import { installShortcuts } from "./keys.ts";
 import { listNav, selectPath } from "./listnav.ts";
 import { rowCopy } from "./rowcopy.ts";
+import { el } from "./dom.ts";
+import { EXIT_ERROR, EXIT_OK } from "./util.ts";
 
 /** What the directory view needs from the backend and the window. */
 export interface DirBackend {
@@ -67,8 +69,6 @@ export interface DirRow {
   stat?: Stat;
 }
 
-const EXIT_OK = 0;
-const EXIT_ERROR = 2;
 const HINT = "Double-click or Enter to open the file diff · F7 / Shift+F7 next / previous file";
 /** "Comparing…" shows only if the comparison takes longer than this, so a fast one never flashes it. */
 const COMPARING_DELAY_MS = 150;
@@ -128,13 +128,6 @@ export function progressText(p: Snapshot): string {
   return `Comparing… ${num(p.found)} files found, ${num(p.compared)} compared`;
 }
 
-function span(cls: string, text: string): HTMLSpanElement {
-  const s = document.createElement("span");
-  s.className = cls;
-  s.textContent = text;
-  return s;
-}
-
 const COLUMNS: Column<DirRow>[] = [
   {
     key: "badge",
@@ -142,7 +135,7 @@ const COLUMNS: Column<DirRow>[] = [
     width: "44px",
     render(row, cell) {
       const letter = BADGES[row.entry.status] ?? "";
-      cell.replaceChildren(letter ? span(`badge st-${row.entry.status}`, letter) : "");
+      cell.replaceChildren(letter ? el("span", `badge st-${row.entry.status}`, letter) : "");
     },
   },
   {
@@ -161,12 +154,12 @@ const COLUMNS: Column<DirRow>[] = [
       const c = linesCell(row.entry, row.stat);
       cell.title = "label" in c ? c.label : "";
       if ("label" in c) {
-        cell.replaceChildren(span("lines-label mono", c.label));
+        cell.replaceChildren(el("span", "lines-label mono", c.label));
         return;
       }
       const parts: HTMLElement[] = [];
-      if (c.added !== undefined) parts.push(span("lines-added mono", `+${c.added}`));
-      if (c.deleted !== undefined) parts.push(span("lines-deleted mono", `−${c.deleted}`));
+      if (c.added !== undefined) parts.push(el("span", "lines-added mono", `+${c.added}`));
+      if (c.deleted !== undefined) parts.push(el("span", "lines-deleted mono", `−${c.deleted}`));
       cell.replaceChildren(...parts);
     },
   },
@@ -176,7 +169,7 @@ const COLUMNS: Column<DirRow>[] = [
     width: "120px",
     render(row, cell) {
       const s = row.entry.status;
-      cell.replaceChildren(span(`tag st-${s}`, STATUS_NAMES[s] ?? s));
+      cell.replaceChildren(el("span", `tag st-${s}`, STATUS_NAMES[s] ?? s));
     },
   },
 ];
@@ -234,7 +227,7 @@ export function groupTags(counts: ReadonlyMap<string, number>): { status: string
 }
 
 function renderGroup(g: GroupItem, cell: HTMLElement): void {
-  cell.replaceChildren(...groupHeader(g), ...groupTags(g.counts).map((t) => span(`tag st-${t.status}`, t.text)));
+  cell.replaceChildren(...groupHeader(g), ...groupTags(g.counts).map((t) => el("span", `tag st-${t.status}`, t.text)));
 }
 
 /** The filter bar: text filter, chips, Show unchanged and Group by directory. */
@@ -479,11 +472,11 @@ async function loadStats(o: DirViewOptions, list: FileList<DirRow>, rows: DirRow
 function renderPathBar(host: HTMLElement, left: string, right: string): void {
   const bar = document.createElement("div");
   bar.className = "path-bar";
-  const l = span("path-bar-path mono", left);
-  const r = span("path-bar-path mono", right);
+  const l = el("span", "path-bar-path mono", left);
+  const r = el("span", "path-bar-path mono", right);
   l.title = left;
   r.title = right;
-  bar.append(span("path-bar-label", "Left"), l, span("path-bar-arrow", "↔"), span("path-bar-label", "Right"), r);
+  bar.append(el("span", "path-bar-label", "Left"), l, el("span", "path-bar-arrow", "↔"), el("span", "path-bar-label", "Right"), r);
   host.appendChild(bar);
   host.parentElement?.classList.add("toolbar-paths");
 

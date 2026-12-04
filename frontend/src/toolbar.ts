@@ -1,13 +1,8 @@
 import { conflictsLeft, nonConflictingLeft, type Tracked } from "./chunks.ts";
 import type { Source } from "./model.ts";
 import type { Direction } from "./nav.ts";
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ""): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  e.className = cls;
-  if (text) e.textContent = text;
-  return e;
-}
+import { el } from "./dom.ts";
+import { plural } from "./util.ts";
 
 /**
  * A toolbar button. Its accessible name is the visible label; only buttons
@@ -19,10 +14,6 @@ function button(label: string, cls: string, title: string, onClick: () => void):
   if (!/[A-Za-z]/.test(label)) b.setAttribute("aria-label", title);
   b.addEventListener("click", onClick);
   return b;
-}
-
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
 /** ↑ / ↓ buttons for previous / next change. */

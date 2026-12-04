@@ -35,6 +35,8 @@ import {
   type Side,
   unsavedText,
 } from "./resolve-core.ts";
+import { el } from "./dom.ts";
+import { EXIT_ERROR, EXIT_OK } from "./util.ts";
 
 /** The rows and operation the backend reports (session.ConflictList). */
 export interface ConflictListData {
@@ -77,16 +79,7 @@ export interface ResolveViewOptions {
   backend: ResolveBackend;
 }
 
-const EXIT_OK = 0;
-const EXIT_ERROR = 2;
 const HINT = "Double-click or Enter to merge · Ctrl+Shift+Y yours · Ctrl+Shift+T theirs";
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text) e.textContent = text;
-  return e;
-}
 
 function tag(cls: string, text: string): HTMLSpanElement {
   return el("span", `tag ${cls}`, text);

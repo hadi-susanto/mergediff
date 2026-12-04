@@ -14,7 +14,6 @@ import {
   CODE_CHANGED_ON_DISK,
   editable,
   errorCode,
-  errorMessage,
   hasLoad,
   hasSave,
   Modified,
@@ -47,6 +46,7 @@ import { createEditablePane, createReadOnlyPane, searchActions, targetView, type
 import { browserClock, Recompare } from "./recompare.ts";
 import { ScrollSync } from "./scrollsync.ts";
 import { changeNavButtons } from "./toolbar.ts";
+import { errorMessage } from "./util.ts";
 
 export interface DiffPaneSpec {
   title: string;

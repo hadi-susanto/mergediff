@@ -10,6 +10,7 @@ import { defaultChoice, digitRow, enabled, moveTo, shorten } from "./copypath.ts
 import { showError } from "./dialogs.ts";
 import { keyLabel, platform } from "./keys.ts";
 import { showNotice } from "./notice.ts";
+import { errorMessage } from "./util.ts";
 
 /** Longest preview in the menu, in characters; the full text is the tooltip. */
 const PREVIEW_MAX = 60;
@@ -53,10 +54,6 @@ export function copyKeys(): { copyDefault: string; copyMenu: string } {
   return { copyDefault: keyLabel("copyDefault", platform), copyMenu: keyLabel("copyMenu", platform) };
 }
 
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
 export function copyControl(o: CopyMenuOptions): CopyControl {
   const root = document.createElement("span");
   root.className = "copy-ctl";
@@ -94,7 +91,7 @@ export function copyControl(o: CopyMenuOptions): CopyControl {
     try {
       await o.copy(text);
     } catch (err) {
-      showError(`Could not copy to the clipboard: ${errorText(err)}`);
+      showError(`Could not copy to the clipboard: ${errorMessage(err)}`);
       return;
     }
     showNotice(main, `Copied: ${text}`, NOTICE_MS);
@@ -104,7 +101,7 @@ export function copyControl(o: CopyMenuOptions): CopyControl {
     try {
       return await o.choices();
     } catch (err) {
-      showError(`Could not get the file's path: ${errorText(err)}`);
+      showError(`Could not get the file's path: ${errorMessage(err)}`);
       return null;
     }
   };

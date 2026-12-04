@@ -4,6 +4,8 @@
 // while the notice is shown switches to it. Shift+F7 at the first change
 // does the same backwards. DOM-free; the clock is injected for tests.
 
+import { baseName } from "./util.ts";
+
 /** How long the notice waits for the second press (the notice's duration). */
 export const SECOND_PRESS_MS = 3000;
 
@@ -21,10 +23,6 @@ export interface Adjacent {
 export interface FirstPress {
   text: string;
   path: string;
-}
-
-function baseName(path: string): string {
-  return path.slice(path.lastIndexOf("/") + 1);
 }
 
 /** The notice's text after a first press in direction dir. */
