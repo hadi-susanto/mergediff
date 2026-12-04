@@ -21,9 +21,6 @@ window_appears() {
 }
 # titles: every window's title, one per line.
 titles() { wmctrl -l | awk '{ t = $0; for (i = 0; i < 3; i++) sub(/^[^ ]+ +/, "", t); print t }'; }
-# app_windows: how many windows are mergediff's (titled "mergediff — …";
-# a browser showing the GitHub repository has "…/mergediff — Firefox").
-app_windows() { titles | grep -c '^mergediff — '; }
 # titled TITLE: a window titled exactly TITLE exists (within 5 s).
 titled() {
   for _ in $(seq 1 25); do
