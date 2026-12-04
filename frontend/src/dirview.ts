@@ -10,12 +10,13 @@ import type {
 } from "../bindings/github.com/hadi-susanto/mergediff/internal/dirdiff/models";
 import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
 import type { CopyChoice, EntryUpdate } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
-import { confirmDialog, showError } from "./dialogs.ts";
+import { showError } from "./dialogs.ts";
 import { unsavedEntriesText } from "./diffedit.ts";
 import {
   chipCounts,
   filterRows,
   flatItems,
+  foldGroup,
   groupItems,
   middleEllipsis,
   type Chip,
@@ -29,6 +30,7 @@ import { listNav, selectPath } from "./listnav.ts";
 import { rowCopy } from "./rowcopy.ts";
 import { el } from "./dom.ts";
 import { EXIT_ERROR, EXIT_OK } from "./util.ts";
+import { filterToList, listClose, listEsc } from "./listwindow.ts";
 
 /** What the directory view needs from the backend and the window. */
 export interface DirBackend {
@@ -283,10 +285,7 @@ export function renderDirView(o: DirViewOptions): void {
     columns: COLUMNS,
     renderGroup,
     toggleGroup(dir, collapse) {
-      const c = new Set(filter.collapsed);
-      if (collapse) c.add(dir);
-      else c.delete(dir);
-      filter.collapsed = c;
+      filter.collapsed = foldGroup(filter.collapsed, dir, collapse);
       show();
     },
     blocked: (row) => blockedReason(row.entry, row.stat),
@@ -305,12 +304,7 @@ export function renderDirView(o: DirViewOptions): void {
   copy.attach(list);
   const navChanged = listNav(list, { blocked: (row) => blockedReason(row.entry, row.stat), send: o.backend.setNavOrder });
   o.backend.onChildSwitched((path) => selectPath(list, path));
-  bar.input.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown" || e.key === "Enter") {
-      e.preventDefault();
-      list.focus();
-    }
-  });
+  filterToList(bar.input, () => list.focus());
 
   const panes = document.getElementById("panes")!;
   panes.classList.add("panes-dir");
@@ -323,21 +317,12 @@ export function renderDirView(o: DirViewOptions): void {
   };
   // Closing the list closes the diff windows opened from it: ask first
   // when one has unsaved edits (Esc, and the window's close button).
-  let closing = false;
-  const close = async () => {
-    if (closing || document.querySelector("dialog[open]")) return;
-    closing = true;
-    try {
-      const unsaved = await o.backend.unsavedEntries().catch(() => [] as string[]);
-      if (unsaved.length > 0 && !(await confirmDialog(unsavedEntriesText(unsaved), "Close", "Keep open"))) {
-        list.focus();
-        return;
-      }
-      o.backend.quit(EXIT_OK);
-    } finally {
-      closing = false;
-    }
-  };
+  const close = listClose({
+    unsaved: o.backend.unsavedEntries,
+    question: unsavedEntriesText,
+    focus: () => list.focus(),
+    quit: () => o.backend.quit(EXIT_OK),
+  });
   o.backend.guardClose(() => void close());
 
   installShortcuts({
@@ -355,16 +340,7 @@ export function renderDirView(o: DirViewOptions): void {
       bar.input.select();
     },
     // Esc clears the filter first; with an empty filter it closes the window.
-    cancel: () => {
-      if (filter.text) {
-        bar.input.value = "";
-        filter.text = "";
-        show();
-        list.focus();
-      } else {
-        void close();
-      }
-    },
+    cancel: listEsc({ input: bar.input, filter, show, focus: () => list.focus(), close: () => void close() }),
   });
 
   void load(o, list, statusRight, navChanged, (loaded) => {
