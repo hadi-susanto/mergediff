@@ -8,7 +8,7 @@ import type { CopyChoice, PaneFile } from "../bindings/github.com/hadi-susanto/m
 import { EditorView, placeholder } from "@codemirror/view";
 import { diffSegments, lineIndexCount } from "./alignment.ts";
 import { copyControl, copyKeys, type CopyControl } from "./copymenu.ts";
-import { choiceDialog, confirmDialog, showError } from "./dialogs.ts";
+import { askSave, confirmDialog, showError } from "./dialogs.ts";
 import {
   asksOnClose,
   CODE_CHANGED_ON_DISK,
@@ -231,7 +231,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     for (const i of [0, 1]) {
       if (!modified[i].modified) continue;
       const name = (i === 0 ? left : right).title.textContent;
-      const choice = await choiceDialog(`Save changes to ${name}?`, ["Cancel", "Discard", "Save"]);
+      const choice = await askSave(name ?? "");
       if (choice === "Save" && (await save(i, "click"))) continue;
       if (choice !== "Discard") return false;
     }
@@ -259,8 +259,8 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     const pane = i === 0 ? left : right;
     const spec = i === 0 ? o.left : o.right;
     if (asksOnClose(o.kind) && modified[i].modified) {
-      const choice = await choiceDialog(`Save changes to ${pane.title.textContent}?`, ["Cancel", "Discard", "Save"]);
-      if (choice === "Cancel" || choice === null) return;
+      const choice = await askSave(pane.title.textContent ?? "");
+      if (choice === null) return;
       if (choice === "Save" && !(await save(i, "click"))) return;
     }
     let file: PaneFile;

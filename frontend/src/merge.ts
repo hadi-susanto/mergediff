@@ -13,7 +13,7 @@ import {
   type Tracked,
 } from "./chunks.ts";
 import { copyControl, copyKeys, type CopyControl } from "./copymenu.ts";
-import { choiceDialog, confirmDialog, showError } from "./dialogs.ts";
+import { askSave, confirmDialog, showError } from "./dialogs.ts";
 import { ButtonStrip, type ChunkAction } from "./gutter.ts";
 import {
   changedOn,
@@ -206,7 +206,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   // Discard or Cancel. False: stay.
   const settleUnsaved = async (): Promise<boolean> => {
     if (!edited(result.view.state.doc)) return true;
-    const choice = await choiceDialog(`Save changes to ${baseName(mergedPath)}?`, ["Cancel", "Discard", "Save"]);
+    const choice = await askSave(baseName(mergedPath));
     if (choice === "Discard") return true;
     return choice === "Save" && (await saveResult()).saved;
   };
