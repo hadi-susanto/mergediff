@@ -185,8 +185,8 @@ In the window:
   previous one), in the order the list shows.
 - Filter by typing part of a path (`Ctrl+F`), pick a status with the chips,
   or tick **Group by directory**.
-- Closing the list closes the files opened from it (asking first if one has
-  unsaved edits). mergediff exits `0`; Git then deletes the temporary
+- Closing the list closes the files opened from it, asking first while one
+  is open (about its unsaved edits, if it has any). mergediff exits `0`; Git then deletes the temporary
   directories.
 
 The list itself changes nothing, but a file opened from it can be edited

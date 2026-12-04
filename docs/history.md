@@ -134,3 +134,17 @@ Note: the Makefile's `build`, `test`, `check` and `version` targets are useful e
    `fileedge.ts` in `diffview.ts` and `merge.ts` (`saveResult` without
    quitting, `landingLast`), `nextfile.sh`.
 3. README, GIT.md, this file.
+
+## Closing a list asks while its windows are open (no spec)
+
+Closing the directory diff or the Conflicts window (Close, `Esc`, the
+window's close button) used to ask only when a child window had unsaved
+edits, so one stray `Esc` closed every open file. It now also asks while
+any child window is open.
+
+1. `OpenChildren` (`api.go`, `Windows.openWindows`) and its binding.
+2. `listClose` (`listwindow.ts`) asks with `openWindowsText` (`util.ts`)
+   when nothing is unsaved but a child is open; `dirview.ts`,
+   `resolveview.ts`, `main.ts` wiring.
+3. `dirdiff.sh`, `nextfile.sh`; this file, docs/architecture.md, README,
+   GIT.md.

@@ -275,6 +275,7 @@ SaveSide(ctx, side, text string, force bool) error // diff: write one pane's fil
 OpenFile(ctx, side string) (session.PaneFile, error) // diff, scratch: file dialog + OpenSide; Path "" = cancelled
 DirRecheck(ctx) ([]session.EntryUpdate, error) // dirdiff: entries saved from their windows, compared again
 UnsavedEntries(ctx) ([]string, error)     // dirdiff: diff windows with unsaved edits
+OpenChildren(ctx) ([]string, error)       // dirdiff, resolve: files open in child windows (entry, merge, changes)
 CopyChoices(ctx, pane string) ([]session.CopyChoice, error) // diff: "left" | "right"; merge: "result"
 RowCopyChoices(ctx, path string) ([]session.CopyChoice, error) // dirdiff, resolve: one listed file
 SetNavOrder(ctx, rows []NavRow) error      // dirdiff, resolve: the files in the order shown
@@ -353,7 +354,7 @@ listens for its `mergediff:close-requested:<name>` event. The window's close but
 then cancels the close and emits that event, and the frontend runs its
 close flow (merge: Cancel; diff: Save / Discard / Cancel per modified pane;
 directory diff and Conflicts window: confirm when a child has unsaved
-edits). If a request is not
+edits, else when a child is open at all). If a request is not
 acknowledged within 2 s, the next close goes through, so the window can never
 get stuck behind a broken frontend.
 
@@ -440,7 +441,7 @@ the existing theme tokens (deleted is gray, as everywhere), not the mockups.
   `Enter`; a file that cannot be opened says why in the status bar. The
   file's diff window can be edited and saved; a save refreshes its row.
   Closing the list asks first while one of its diff windows has unsaved
-  edits.
+  edits, else while one is open (`listClose`: Close / Keep open).
 - Keys: `↑`/`↓`, `Home`/`End`, `Enter`, `←`/`→` (fold / unfold; `←` on a file
   goes to its header), `F7` / `Shift+F7` (next / previous file that can be
   opened, and open it), `Ctrl/Cmd+F` (filter), `Esc` (clear the filter, or
@@ -484,8 +485,9 @@ reference; docs/specs/02-resolve-conflicts.md has the full behaviour.
   Saving a merge of an edited file asks too.
 - All resolved: a banner with the next command and Copy (Wails clipboard).
 - Close, `Esc` (empty filter) and the window's close button (close guard)
-  ask first when a merge window has unsaved edits (`SetDirty`), then close
-  all children.
+  ask first when a merge window has unsaved edits (`SetDirty`), else when
+  a merge or Show changes window is open (`OpenChildren`), then close all
+  children.
 - Keys: `Enter` / double-click merge, `Ctrl/Cmd+Shift+Y` / `+T` accept,
   `F5` refresh, `Ctrl/Cmd+F` filter, `Esc`, the copy shortcuts (one row
   selected; see the directory diff's Copy path).

@@ -150,8 +150,8 @@ are not affected.
   5 MB are listed but cannot be opened. Large directories show a
   "Comparing…" count while they are read. Files opened from the list can be
   edited and saved like any diff; saving updates the file's row. Closing the
-  list closes the files opened from it, asking first if one has unsaved
-  edits. A directory and a file together are a usage error.
+  list closes the files opened from it, asking first while one is open
+  (about its unsaved edits, if it has any). A directory and a file together are a usage error.
 - **Resolve:** run inside a Git working tree stopped by conflicts (a merge,
   rebase, cherry-pick, revert or `git stash pop`). The window names the
   operation ("Merging origin/main into feature/checkout") and lists every
