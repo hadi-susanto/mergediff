@@ -51,6 +51,10 @@ type Windows struct {
 	// accepting are the merge windows that may not open while AcceptSide
 	// resolves their files.
 	accepting map[childKey]bool
+	// opening counts the windows being opened or switched to for a key
+	// whose session is still being built: AcceptSide refuses their files,
+	// so a merge window never shows stages read before an accept.
+	opening map[childKey]int
 
 	// newWindow creates the window name showing sess. Set by Run;
 	// tests fake it.
@@ -76,6 +80,7 @@ func newWindows() *Windows {
 		wins:      map[string]*winEntry{},
 		navOrder:  map[string][]NavRow{},
 		accepting: map[childKey]bool{},
+		opening:   map[childKey]int{},
 		newWindow: func(name string, _ session.Session, _ *window) windowHandle { return nopWindow(name) },
 		quitApp:   func() {},
 		emit:      func(string, ...any) {},
@@ -143,6 +148,27 @@ type childKey struct{ parent, key string }
 // errAccepting is returned when opening a merge window for a file that
 // AcceptSide is resolving.
 var errAccepting = errors.New("a side is being accepted for it")
+
+// reserve marks parent's child window for key as being opened, before its
+// session is built, until release is called (after the window is
+// registered or switched, or on failure). It fails with errAccepting
+// while AcceptSide resolves that file.
+func (w *Windows) reserve(parent, key string) (release func(), err error) {
+	k := childKey{parent, key}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.accepting[k] {
+		return nil, fmt.Errorf("open window for %s: %w", key, errAccepting)
+	}
+	w.opening[k]++
+	return func() {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		if w.opening[k]--; w.opening[k] <= 0 {
+			delete(w.opening, k)
+		}
+	}, nil
+}
 
 // childLocked returns parent's child entry for key, or nil. w.mu is held.
 func (w *Windows) childLocked(parent, key string) *winEntry {
@@ -244,6 +270,11 @@ func (w *Windows) openMerge(parent string, win *window, path string) error {
 	if err != nil {
 		return err
 	}
+	release, err := w.reserve(parent, mergeKey(path))
+	if err != nil {
+		return err
+	}
+	defer release()
 	sess, err := res.Merge(path)
 	if err != nil {
 		return err
@@ -307,13 +338,13 @@ func (w *Windows) openChildren(parent, prefix string, dirtyOnly bool) []string {
 var errMergeOpen = errors.New("its merge window is open; save or cancel it first")
 
 // acceptSide resolves paths from window parent's resolve session, unless
-// one of them is open in a merge window.
+// one of them is open (or opening) in a merge window.
 // While it runs, those files' merge windows cannot open (errAccepting).
 func (w *Windows) acceptSide(parent string, win *window, paths []string, side gitconflict.Side) (session.ConflictList, error) {
 	w.mu.Lock()
 	for _, p := range paths {
 		k := childKey{parent, mergeKey(p)}
-		if w.childLocked(parent, k.key) != nil {
+		if w.childLocked(parent, k.key) != nil || w.opening[k] > 0 {
 			w.mu.Unlock()
 			return session.ConflictList{}, fmt.Errorf("%s: %w", p, errMergeOpen)
 		}

@@ -264,7 +264,7 @@ DirProgress(ctx) (dirdiff.Snapshot, error) // dirdiff: files found / compared so
 DirStats(ctx) (dirdiff.StatsBatch, error) // dirdiff: line counts computed since the last call
 OpenEntry(ctx, path string) error         // dirdiff: open a file in a child diff window
 Conflicts(ctx) (session.ConflictList, error) // resolve: re-read Git; Open = files in merge windows
-AcceptSide(ctx, paths, side) (session.ConflictList, error) // resolve: refused for files in merge windows; while it runs their merge windows cannot open (errAccepting)
+AcceptSide(ctx, paths, side) (session.ConflictList, error) // resolve: refused for files in merge windows, open or still opening (reserve); while it runs their merge windows cannot open (errAccepting)
 MergeCounts(ctx, path) (session.MergeCounts, error) // resolve: conflicts / non-conflicting, for the panel
 Edited(ctx, paths) ([]string, error)      // resolve: those edited since Git stopped
 OpenMerge(ctx, path) error                // resolve: merge window (child key "merge:"+path), or focus it

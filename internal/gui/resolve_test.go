@@ -119,6 +119,9 @@ func TestWindowsOpenMerge(t *testing.T) {
 	if err := w.openMerge(mainWindowName, win, "a.txt"); !errors.Is(err, session.ErrNotConflicted) {
 		t.Errorf("opening a resolved file = %v, want ErrNotConflicted", err)
 	}
+	if len(w.opening) != 0 {
+		t.Errorf("reservations left after opening: %v", w.opening)
+	}
 	// Show changes refuses a text conflict.
 	if err := w.showChanges(mainWindowName, win, "sub/b.txt"); !errors.Is(err, session.ErrCannotOpen) {
 		t.Errorf("show changes of a text conflict = %v, want ErrCannotOpen", err)
@@ -150,5 +153,36 @@ func TestWindowsAcceptingBlocksMergeWindows(t *testing.T) {
 	}
 	if len(w.accepting) != 0 {
 		t.Errorf("marks left after the accept: %v", w.accepting)
+	}
+}
+
+// A merge window whose session is still being built (reserved) blocks an
+// accept of its file, and an accept in progress blocks the reservation:
+// the window never shows stages read before the accept replaced them.
+func TestWindowsOpeningBlocksAccept(t *testing.T) {
+	w, _, _ := fakeWindows()
+	win := newWindowState(diffSession())
+	w.openMain(win)
+	release, err := w.reserve(mainWindowName, mergeKey("a.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.acceptSide(mainWindowName, win, []string{"a.txt"}, gitconflict.Yours); !errors.Is(err, errMergeOpen) {
+		t.Errorf("accept while opening = %v, want errMergeOpen", err)
+	}
+	release()
+	if len(w.opening) != 0 {
+		t.Errorf("reservations left: %v", w.opening)
+	}
+	if _, err := w.acceptSide(mainWindowName, win, []string{"a.txt"}, gitconflict.Yours); !errors.Is(err, errWrongMode) {
+		t.Errorf("accept after release = %v, want errWrongMode (a diff window)", err)
+	}
+
+	w.accepting[childKey{mainWindowName, mergeKey("a.txt")}] = true
+	if _, err := w.reserve(mainWindowName, mergeKey("a.txt")); !errors.Is(err, errAccepting) {
+		t.Errorf("reserve while accepting = %v, want errAccepting", err)
+	}
+	if len(w.opening) != 0 {
+		t.Errorf("a refused reservation was kept: %v", w.opening)
 	}
 }
