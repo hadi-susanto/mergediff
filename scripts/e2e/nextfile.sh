@@ -117,7 +117,9 @@ check "a folded group's file is skipped: none after c" notice "No next file in t
 focus "$LIST"
 ui key Escape
 check "closing the list asks about c.txt's window" ui find "c.txt is still open in another window"
-ui click "Close"
+# The dialog focuses Keep open; Tab moves to Close (the file's own window
+# has a "Close" button too, so ui click "Close" would be ambiguous).
+ui key Tab key Return
 finish_app
 check "closing the list: exit 0" test $RC -eq 0
 
