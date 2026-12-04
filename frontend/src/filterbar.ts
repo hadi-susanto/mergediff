@@ -56,6 +56,7 @@ export function makeFilterBar<T>(f: FilterState, chips: readonly Chip<T>[], chan
   const chipBox = document.createElement("div");
   chipBox.className = "chips";
   chipBox.setAttribute("role", "radiogroup");
+  chipBox.setAttribute("aria-label", "Show");
   const chipButtons = chips.map((c) => {
     const b = document.createElement("button");
     b.className = "chip";
@@ -66,6 +67,19 @@ export function makeFilterBar<T>(f: FilterState, chips: readonly Chip<T>[], chan
     });
     chipBox.appendChild(b);
     return b;
+  });
+  // A radio group is one tab stop (the checked chip); ← / → (and ↑ / ↓)
+  // check the neighbour, as radio buttons do.
+  chipBox.addEventListener("keydown", (e) => {
+    const at = chipButtons.indexOf(document.activeElement as HTMLButtonElement);
+    if (at < 0) return;
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = (at + step + chips.length) % chips.length;
+    f.chip = chips[next].id;
+    changed();
+    chipButtons[next].focus();
   });
 
   const makeCheckbox = (text: string, on: boolean, set: (v: boolean) => void): FilterCheckbox => {
@@ -98,6 +112,7 @@ export function makeFilterBar<T>(f: FilterState, chips: readonly Chip<T>[], chan
         chipButtons[i].textContent = chipText(c.label, counts.get(c.id) ?? 0);
         chipButtons[i].classList.toggle("chip-active", on);
         chipButtons[i].setAttribute("aria-checked", String(on));
+        chipButtons[i].tabIndex = on ? 0 : -1;
       });
     },
     checkbox(text, on, set) {

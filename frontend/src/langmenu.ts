@@ -20,6 +20,7 @@ export function languageMenu(current: string, onChange: (id: string) => void): L
   button.className = "lang-button";
   button.title = "Change syntax highlighting";
   button.setAttribute("aria-haspopup", "menu");
+  button.setAttribute("aria-expanded", "false");
 
   const menu = document.createElement("div");
   menu.className = "lang-menu";
@@ -29,6 +30,7 @@ export function languageMenu(current: string, onChange: (id: string) => void): L
   const items = languageOptions().map(({ id, name }) => {
     const item = document.createElement("button");
     item.className = "lang-item";
+    item.setAttribute("role", "menuitemradio");
     item.textContent = name;
     item.dataset.id = id;
     item.tabIndex = -1;
@@ -50,8 +52,7 @@ export function languageMenu(current: string, onChange: (id: string) => void): L
     for (const item of items) {
       const on = item.dataset.id === current;
       item.classList.toggle("lang-current", on);
-      if (on) item.setAttribute("aria-current", "true");
-      else item.removeAttribute("aria-current");
+      item.setAttribute("aria-checked", String(on));
     }
   }
 

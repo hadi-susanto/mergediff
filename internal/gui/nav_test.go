@@ -117,6 +117,7 @@ func TestSwitchEntry(t *testing.T) {
 	}
 
 	child.SetDirty(true)
+	before := child.session()
 	if err := w.switchFile("child-1", child, "b"); err != nil {
 		t.Fatal(err)
 	}
@@ -151,8 +152,13 @@ func TestSwitchEntry(t *testing.T) {
 		t.Errorf("switching to x (not listed) = %v, want errNotAdjacent", err)
 	}
 
-	// A save after the switch marks the new entry.
-	w.entrySaved("child-1")
+	// A save that finished after the switch, by the old file's session,
+	// is not credited to the new entry; a save of the new one is.
+	w.entrySaved("child-1", before)
+	if len(events) != 1 {
+		t.Errorf("events after the old session's save: %v", events)
+	}
+	w.entrySaved("child-1", child.session())
 	if len(events) != 2 || events[1] != entrySavedEvent(mainWindowName) {
 		t.Errorf("events after a save: %v", events)
 	}

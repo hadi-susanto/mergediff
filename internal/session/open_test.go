@@ -22,6 +22,7 @@ func TestDiffOpenSideSwitchesTheFile(t *testing.T) {
 	if s.Untied() {
 		t.Fatal("untied before a load")
 	}
+	before := s.View().Text
 	pf, err := s.OpenSide(SideLeft, other)
 	if err != nil {
 		t.Fatal(err)
@@ -32,6 +33,18 @@ func TestDiffOpenSideSwitchesTheFile(t *testing.T) {
 	}
 	if !s.Untied() || s.SidePath(SideLeft) != other || s.SidePath(SideRight) != right {
 		t.Errorf("untied %v, paths %q %q", s.Untied(), s.SidePath(SideLeft), s.SidePath(SideRight))
+	}
+	// The view follows, for a reload; a view handed out earlier is not
+	// changed in place.
+	v := s.View()
+	if v.Text.Left != "#!/bin/sh\necho hi\n" || v.Text.LeftEOL != "CRLF" || v.Paths[0] != other || v.Paths[1] != right {
+		t.Errorf("view after load: left %q %s, paths %q", v.Text.Left, v.Text.LeftEOL, v.Paths)
+	}
+	if len(v.Text.Chunks) == 0 || v.Text.Chunks[0].Kind == "unchanged" && len(v.Text.Chunks) == 1 {
+		t.Errorf("chunks not recomputed: %+v", v.Text.Chunks)
+	}
+	if before.Left != "one\n" {
+		t.Errorf("the earlier view changed: %q", before.Left)
 	}
 	// Save writes the new file in its own style; the old one is untouched.
 	if err := s.SaveSide(SideLeft, "edited\n", false); err != nil {

@@ -7,7 +7,6 @@ import {
   CODE_NOT_SAVEABLE,
   editable,
   errorCode,
-  errorMessage,
   hasLoad,
   hasSave,
   Modified,
@@ -15,6 +14,7 @@ import {
   saveErrorDisplay,
   unsavedEntriesText,
 } from "./diffedit.ts";
+import { errorMessage } from "./util.ts";
 
 describe("pane buttons per window kind", () => {
   it("files: editable, Save while modified, asks on close", () => {

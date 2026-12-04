@@ -8,7 +8,7 @@ import type { Operation } from "../bindings/github.com/hadi-susanto/mergediff/in
 import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
 import type { CopyChoice, MergeCounts } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { confirmDialog, showError } from "./dialogs.ts";
-import { middleEllipsis, type GroupItem } from "./filelist-core.ts";
+import { foldGroup, middleEllipsis, type GroupItem } from "./filelist-core.ts";
 import { FileList, groupHeader, renderPath, type Column } from "./filelist.ts";
 import { makeFilterBar } from "./filterbar.ts";
 import { installShortcuts } from "./keys.ts";
@@ -35,6 +35,9 @@ import {
   type Side,
   unsavedText,
 } from "./resolve-core.ts";
+import { el } from "./dom.ts";
+import { EXIT_ERROR, EXIT_OK } from "./util.ts";
+import { filterToList, listClose, listEsc } from "./listwindow.ts";
 
 /** The rows and operation the backend reports (session.ConflictList). */
 export interface ConflictListData {
@@ -77,16 +80,7 @@ export interface ResolveViewOptions {
   backend: ResolveBackend;
 }
 
-const EXIT_OK = 0;
-const EXIT_ERROR = 2;
 const HINT = "Double-click or Enter to merge · Ctrl+Shift+Y yours · Ctrl+Shift+T theirs";
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text) e.textContent = text;
-  return e;
-}
 
 function tag(cls: string, text: string): HTMLSpanElement {
   return el("span", `tag ${cls}`, text);
@@ -278,10 +272,7 @@ export function renderResolveView(o: ResolveViewOptions): void {
       columns: columns(op),
       renderGroup,
       toggleGroup(dir, collapse) {
-        const c = new Set(filter.collapsed);
-        if (collapse) c.add(dir);
-        else c.delete(dir);
-        filter.collapsed = c;
+        filter.collapsed = foldGroup(filter.collapsed, dir, collapse);
         show();
       },
       blocked: mergeBlocked,
@@ -368,31 +359,17 @@ export function renderResolveView(o: ResolveViewOptions): void {
   });
 
   /** Closes the window, asking first when merge windows have unsaved edits. */
-  let closing = false;
-  const close = async () => {
-    if (closing || document.querySelector("dialog[open]")) return;
-    closing = true;
-    try {
-      const unsaved = await o.backend.unsavedMerges().catch(() => [] as string[]);
-      if (unsaved.length > 0 && !(await confirmDialog(unsavedText(unsaved), "Close", "Keep open"))) {
-        list?.focus();
-        return;
-      }
-      o.backend.quit(EXIT_OK);
-    } finally {
-      closing = false;
-    }
-  };
+  const close = listClose({
+    unsaved: o.backend.unsavedMerges,
+    question: unsavedText,
+    focus: () => list?.focus(),
+    quit: () => o.backend.quit(EXIT_OK),
+  });
   closeBtn.addEventListener("click", () => void close());
 
   const bar = makeFilterBar(filter, RESOLVE_CHIPS, show);
   const copy = rowCopy<ConflictRow>({ choices: o.backend.rowCopyChoices, copy: o.backend.copy, filter: bar.input });
-  bar.input.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown" || e.key === "Enter") {
-      e.preventDefault();
-      list?.focus();
-    }
-  });
+  filterToList(bar.input, () => list?.focus());
 
   const panes = document.getElementById("panes")!;
   panes.classList.add("panes-resolve");
@@ -409,16 +386,7 @@ export function renderResolveView(o: ResolveViewOptions): void {
       bar.input.select();
     },
     // Esc clears the filter first; with an empty filter it closes the window.
-    cancel: () => {
-      if (filter.text) {
-        bar.input.value = "";
-        filter.text = "";
-        show();
-        list?.focus();
-      } else {
-        void close();
-      }
-    },
+    cancel: listEsc({ input: bar.input, filter, show, focus: () => list?.focus(), close: () => void close() }),
   });
   o.backend.onChanged(refresh);
   o.backend.guardClose(() => void close());

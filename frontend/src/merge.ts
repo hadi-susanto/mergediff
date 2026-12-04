@@ -1,4 +1,4 @@
-import { Compartment, type Extension } from "@codemirror/state";
+import { Compartment, Text, type Extension } from "@codemirror/state";
 import { EditorView, type ViewUpdate } from "@codemirror/view";
 import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { mergeSegments } from "./alignment.ts";
@@ -13,7 +13,7 @@ import {
   type Tracked,
 } from "./chunks.ts";
 import { copyControl, copyKeys, type CopyControl } from "./copymenu.ts";
-import { choiceDialog, confirmDialog, showError } from "./dialogs.ts";
+import { askSave, confirmDialog, showError } from "./dialogs.ts";
 import { ButtonStrip, type ChunkAction } from "./gutter.ts";
 import {
   changedOn,
@@ -33,6 +33,7 @@ import { fileEdge, type FileEdgeBackend } from "./fileedge.ts";
 import { createEditablePane, createReadOnlyPane, searchActions, type Pane } from "./panes.ts";
 import { ScrollSync } from "./scrollsync.ts";
 import { createMergeToolbar, type MergeToolbarActions } from "./toolbar.ts";
+import { baseName, EXIT_CANCEL, EXIT_OK, plural } from "./util.ts";
 
 /** What the merge view needs from the backend. */
 export interface MergeBackend {
@@ -69,18 +70,6 @@ export interface MergeInput {
   editedOnDisk?: boolean;
   /** Open on the last change instead of the first (came back with Shift+F7). */
   landLast?: boolean;
-}
-
-/** Process exit codes, mirroring internal/command/command.go. */
-const EXIT_OK = 0;
-const EXIT_CANCEL = 1;
-
-function baseName(path: string): string {
-  return path.split(/[\\/]/).pop() || path;
-}
-
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
 /**
@@ -125,6 +114,11 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     // Both sides implement the same layout; a mismatch is a bug.
     console.error("initial result differs from the backend's", { frontend: init.doc, backend: input.initialResult });
   }
+  // The result as it opened, to tell whether it was edited: Text.eq is
+  // cheap, where turning the document into a string on every keystroke
+  // is not (10,000-line files).
+  const initText = Text.of(init.doc.split("\n"));
+  const edited = (doc: Text): boolean => !doc.eq(initText);
 
   // Side panes: their line highlights depend on chunk states (resolved
   // chunks fade), so they sit in a compartment repainted when states change.
@@ -211,8 +205,8 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   // Before moving to the list's next file: unsaved result edits ask Save,
   // Discard or Cancel. False: stay.
   const settleUnsaved = async (): Promise<boolean> => {
-    if (result.view.state.doc.toString() === init.doc) return true;
-    const choice = await choiceDialog(`Save changes to ${baseName(mergedPath)}?`, ["Cancel", "Discard", "Save"]);
+    if (!edited(result.view.state.doc)) return true;
+    const choice = await askSave(baseName(mergedPath));
     if (choice === "Discard") return true;
     return choice === "Save" && (await saveResult()).saved;
   };
@@ -233,7 +227,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
       if (saved) backend.quit(left === 0 ? EXIT_OK : EXIT_CANCEL);
     },
     async cancel() {
-      if (result.view.state.doc.toString() !== init.doc) {
+      if (edited(result.view.state.doc)) {
         const ok = await confirmDialog("Discard your changes to the result?", "Discard", "Keep editing");
         if (!ok) return;
       }
@@ -265,7 +259,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   let dirty = false;
   const onResultUpdate = (u: ViewUpdate) => {
     if (u.docChanged && backend.setDirty) {
-      const now = u.state.doc.toString() !== init.doc;
+      const now = edited(u.state.doc);
       if (now !== dirty) {
         dirty = now;
         backend.setDirty(now);

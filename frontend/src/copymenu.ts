@@ -10,6 +10,7 @@ import { defaultChoice, digitRow, enabled, moveTo, shorten } from "./copypath.ts
 import { showError } from "./dialogs.ts";
 import { keyLabel, platform } from "./keys.ts";
 import { showNotice } from "./notice.ts";
+import { errorMessage } from "./util.ts";
 
 /** Longest preview in the menu, in characters; the full text is the tooltip. */
 const PREVIEW_MAX = 60;
@@ -17,8 +18,12 @@ const PREVIEW_MAX = 60;
 const NOTICE_MS = 1500;
 
 export interface CopyMenuOptions {
-  /** The pane's choices, asked each time (Load switches the file). */
-  choices(): Promise<CopyChoice[]>;
+  /**
+   * The pane's choices, asked each time (Load switches the file); null
+   * when they are no longer wanted (the list's selection moved on while
+   * they were asked for).
+   */
+  choices(): Promise<CopyChoice[] | null>;
   /** Puts text on the clipboard. */
   copy(text: string): Promise<void>;
   /** Gives focus back to the pane when the menu closes. */
@@ -47,10 +52,6 @@ export interface CopyControl {
 /** The copy shortcuts on this platform, for the tooltips. */
 export function copyKeys(): { copyDefault: string; copyMenu: string } {
   return { copyDefault: keyLabel("copyDefault", platform), copyMenu: keyLabel("copyMenu", platform) };
-}
-
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }
 
 export function copyControl(o: CopyMenuOptions): CopyControl {
@@ -90,7 +91,7 @@ export function copyControl(o: CopyMenuOptions): CopyControl {
     try {
       await o.copy(text);
     } catch (err) {
-      showError(`Could not copy to the clipboard: ${errorText(err)}`);
+      showError(`Could not copy to the clipboard: ${errorMessage(err)}`);
       return;
     }
     showNotice(main, `Copied: ${text}`, NOTICE_MS);
@@ -100,7 +101,7 @@ export function copyControl(o: CopyMenuOptions): CopyControl {
     try {
       return await o.choices();
     } catch (err) {
-      showError(`Could not get the file's path: ${errorText(err)}`);
+      showError(`Could not get the file's path: ${errorMessage(err)}`);
       return null;
     }
   };

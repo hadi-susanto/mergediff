@@ -1,10 +1,15 @@
 // Modal dialogs built on <dialog>, so they look the same on every webview.
 
+let dialogCount = 0;
+
+/** A modal whose message is its accessible name (aria-labelledby). */
 function makeDialog(message: string): HTMLDialogElement {
   const dialog = document.createElement("dialog");
   dialog.className = "md-dialog";
   const text = document.createElement("p");
+  text.id = `md-dialog-${++dialogCount}`;
   text.textContent = message;
+  dialog.setAttribute("aria-labelledby", text.id);
   dialog.appendChild(text);
   return dialog;
 }
@@ -63,6 +68,15 @@ export function confirmDialog(message: string, confirmLabel: string, cancelLabel
  * Asks a question with several answers, laid out left to right (the last
  * is the primary button). Resolves the chosen label, or null for Escape.
  */
+/**
+ * Asks about a file's unsaved edits: "Save", "Discard", or null (Cancel,
+ * Esc). The question every editable window asks before letting a file go.
+ */
+export async function askSave(name: string): Promise<"Save" | "Discard" | null> {
+  const choice = await choiceDialog(`Save changes to ${name}?`, ["Cancel", "Discard", "Save"]);
+  return choice === "Save" || choice === "Discard" ? choice : null;
+}
+
 export function choiceDialog(message: string, labels: readonly string[]): Promise<string | null> {
   return new Promise((resolve) => {
     const dialog = makeDialog(message);

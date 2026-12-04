@@ -13,6 +13,7 @@ import { languageMenu } from "./langmenu.ts";
 import { setLanguage } from "./panes.ts";
 import { installTheme, themeFromURL } from "./theme.ts";
 import "./styles.css";
+import { baseName, EXIT_ERROR, EXIT_OK } from "./util.ts";
 
 /**
  * Prefix of the event the backend emits when a window's close button is
@@ -27,14 +28,6 @@ const CHILD_SWITCHED = "mergediff:child-switched:";
 
 /** Prefix of the event telling a Conflicts window to refresh (internal/gui/events.go). */
 const CONFLICTS_CHANGED = "mergediff:conflicts-changed:";
-
-/** Process exit codes, mirroring internal/command/command.go. */
-const EXIT_OK = 0;
-const EXIT_ERROR = 2;
-
-function baseName(path: string): string {
-  return path.split(/[\\/]/).pop() || path;
-}
 
 /**
  * A diff pane for a file. An empty path is a file missing on that side
@@ -63,12 +56,12 @@ function onChildSwitched(handler: (path: string) => void): void {
   }).catch((err) => console.error("listening for switched files failed", err));
 }
 
-/** Routes this window's close button to handler (the backend's close guard). */
 /** Tells the backend whether this window has unsaved edits. */
 function reportDirty(dirty: boolean): void {
   Backend.SetDirty(dirty).catch((err) => console.error("reporting edits failed", err));
 }
 
+/** Routes this window's close button to handler (the backend's close guard). */
 function guardClose(handler: () => void): void {
   onWindowEvent(CLOSE_REQUESTED, () => {
     Backend.CloseRequestSeen().catch((err) => console.error("acknowledging close failed", err));
@@ -87,10 +80,6 @@ function chunksOf(text: Texts): MergeChunk[] {
   return (text.chunks ?? []) as unknown as MergeChunk[];
 }
 
-/**
- * Shows the language in the status bar as a picker (left of the line
- * endings), applies it to the panes and keeps both in step when changed.
- */
 /**
  * Puts the language picker in the status bar and applies the detected
  * language. Returns what a loaded file calls with its detected language:

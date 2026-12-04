@@ -5,6 +5,7 @@ import {
   countBy,
   filterRows,
   flatItems,
+  foldGroup,
   groupItems,
   matchesText,
   middleEllipsis,
@@ -269,5 +270,14 @@ describe("scrollToShow", () => {
     assert.equal(scrollToShow(5, 100, 320, 32), 100);
     assert.equal(scrollToShow(2, 100, 320, 32), 64); // above: align top
     assert.equal(scrollToShow(20, 100, 320, 32), 352); // below: align bottom (21*32 - 320)
+  });
+});
+
+describe("foldGroup", () => {
+  it("folds and unfolds without changing the given set", () => {
+    const before = new Set(["a"]);
+    assert.deepEqual([...foldGroup(before, "b", true)].sort(), ["a", "b"]);
+    assert.deepEqual([...foldGroup(before, "a", false)], []);
+    assert.deepEqual([...before], ["a"]);
   });
 });

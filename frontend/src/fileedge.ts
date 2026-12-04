@@ -8,6 +8,7 @@
 import type { Adjacent } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
 import { hideNotice, showNotice } from "./notice.ts";
 import { NextFile, SECOND_PRESS_MS, type Dir } from "./nextfile.ts";
+import { errorMessage } from "./util.ts";
 
 /** The URL parameter that makes the reloaded page land on the last change. */
 export const LAND_PARAM = "land";
@@ -25,10 +26,6 @@ export interface FileEdgeOptions extends FileEdgeBackend {
   /** The toolbar button the notice hangs from: ↓ for dir 1, ↑ for -1. */
   anchor(dir: Dir): HTMLElement;
   status(text: string): void;
-}
-
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }
 
 /** Reads (and removes from the URL) whether to land on the last change. */
@@ -54,7 +51,7 @@ export function fileEdge(o: FileEdgeOptions): (dir: Dir) => void {
       if (!(await o.settle())) return;
       await o.switchTo(path);
     } catch (err) {
-      const text = `Could not open ${path}: ${errorText(err)}`;
+      const text = `Could not open ${path}: ${errorMessage(err)}`;
       o.status(text);
       showNotice(o.anchor(dir), text, SECOND_PRESS_MS);
       return;

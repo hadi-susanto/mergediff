@@ -44,7 +44,8 @@ mergediff/
                           #   copypath.go: copy-path choices (name, common folder, repo, full)
     gitconflict/          # Git access for `resolve`: repo, unmerged list, stages, accept, operation,
                           #   labels, the rebase swap (sides.go), edited-since-stopped check
-    textio/               # Reading/writing files, line endings, binary detection
+    textio/               # Reading/writing files, line endings, binary detection, atomic writes
+    crash/                # crash.Go / crash.Guard: background goroutines' panics reach main's report
     diff/                 # Line diff wrapper + character-level diff
     dirdiff/              # Directory comparison: walk, pair, compare, line stats, progress
     merge/                # diff3 merge engine
@@ -72,7 +73,9 @@ mergediff/
       toolbar.ts          # Toolbar, navigation, conflict counter, shortcuts
       nav.ts              # DOM-free previous / next chunk lookup, the landing chunk on open
       keys.ts             # Window-wide keyboard shortcuts
-      dialogs.ts          # Modal dialogs on <dialog>
+      dialogs.ts          # Modal dialogs on <dialog>; askSave (Save / Discard / Cancel)
+      util.ts             # DOM-free helpers: exit codes, baseName, plural, errorMessage
+      dom.ts              # el(): element with class and text
       notice.ts           # Floating notice under an element ("Copied: …"), closed by a timer or input
       nextfile.ts         # DOM-free two-press logic of F7 twice at a file's last change (next file)
       fileedge.ts         # Next / previous file in a file window: notice, settle edits, SwitchFile, reload
@@ -89,6 +92,7 @@ mergediff/
       filelist.ts         # Generic file list renderer (columns, group headers, keys, virtual rows)
       dirview.ts          # Directory diff window
       filterbar.ts        # Filter bar (text, chips, checkboxes) shared by dirview and resolveview
+      listwindow.ts       # The list windows' close flow, Esc order, filter-box keys
       resolve-core.ts     # DOM-free Conflicts window logic: chips, texts, actions, confirmations
       resolveview.ts      # Conflicts window (mergediff resolve)
       styles.css
@@ -260,7 +264,7 @@ DirProgress(ctx) (dirdiff.Snapshot, error) // dirdiff: files found / compared so
 DirStats(ctx) (dirdiff.StatsBatch, error) // dirdiff: line counts computed since the last call
 OpenEntry(ctx, path string) error         // dirdiff: open a file in a child diff window
 Conflicts(ctx) (session.ConflictList, error) // resolve: re-read Git; Open = files in merge windows
-AcceptSide(ctx, paths, side) (session.ConflictList, error) // resolve: refused for files in merge windows
+AcceptSide(ctx, paths, side) (session.ConflictList, error) // resolve: refused for files in merge windows; while it runs their merge windows cannot open (errAccepting)
 MergeCounts(ctx, path) (session.MergeCounts, error) // resolve: conflicts / non-conflicting, for the panel
 Edited(ctx, paths) ([]string, error)      // resolve: those edited since Git stopped
 OpenMerge(ctx, path) error                // resolve: merge window (child key "merge:"+path), or focus it
@@ -285,8 +289,9 @@ folded groups applied), debounced, again after line counts. A child keyed
 false elsewhere (no notice), `Path` the next openable file not open in
 another child (`adjacent`), `""` for none. `SwitchFile` re-checks, builds
 the session as the list would (`DirDiffSession.Entry`, `ResolveSession.
-Merge`), re-keys and retitles the window, resets its dirty flag and close
-guard, and emits `mergediff:child-switched:<parent>` with the path (the
+Merge`), re-keys the window and replaces its session together (under
+`Windows.mu`, so `entrySaved` credits a save only to the session that
+made it), retitles it, resets its dirty flag and close guard, and emits `mergediff:child-switched:<parent>` with the path (the
 list selects the row) plus, for a merge, `conflicts-changed`. Show
 changes windows never take part.
 
@@ -331,7 +336,10 @@ asked from Git when it closes (`ResolveSession.ExitCode`).
 **`internal/gitconflict`** (no Wails imports): every call is
 `git -C <top> -c core.quotepath=off --literal-pathspecs …` with `LC_ALL=C`.
 Allowed write commands: `checkout --ours|--theirs`, `add`, `rm`, and writing
-a merged file; nothing else changes the repository. `Sides` is the only
+a merged file; nothing else changes the repository. `Accept` and
+`SaveMerged` run one at a time (`Repo.writes`: index.lock). An absolute
+PATH has only its directory resolved, so a symlink in the tree is the
+link (as a relative PATH is). `Sides` is the only
 place that knows the rebase swap. `Repo.Edited` re-merges the stages with
 `git merge-file -p` in temporary files (never the working tree) and compares
 with the file, marker labels and CRs ignored; a file equal to a stage is
@@ -356,7 +364,8 @@ comparison (`dirdiff.Compare`) then runs in the background, followed by the
 line counts (`dirdiff.StatsAll`), so the window opens at once. A file opened
 from the list is a `DiffSession` in a child window (`DirDiffSession.Entry`
 → `LoadPair`): a missing side is empty text titled `(missing)`; errors, symlinks
-to directories and files over 5 MB are refused, binary and invalid UTF-8 fail
+to directories and files over 5 MB are refused (sizes from the comparison,
+then again when the file is read: `readText`), binary and invalid UTF-8 fail
 with textio's errors.
 
 **`internal/dirdiff`** (no Wails imports): walks both trees (`filepath.WalkDir`,
@@ -409,7 +418,8 @@ the existing theme tokens (deleted is gray, as everywhere), not the mockups.
   counts (`All changes`, `Modified`, `Added`, `Deleted`; one active; counts
   follow the text filter), `Show unchanged (N)` (hidden when N is 0; with it,
   "All changes" includes the unchanged files), `Group by directory`. The
-  filter state lasts for the window only (no setting).
+  filter state lasts for the window only (no setting). The chips are a
+  radiogroup: one tab stop (the checked chip), arrows check the neighbour.
 - Columns: status badge (`M` / `A` / `D`, `!` for Error), File (muted
   directory part truncated first with `…`, bold file name never truncated
   unless alone too wide, full path in a tooltip), Lines (`+N −N` in the added
@@ -444,7 +454,10 @@ the existing theme tokens (deleted is gray, as everywhere), not the mockups.
 - The list (`filelist.ts`) renders only the rows in view (fixed 32 px rows on
   a canvas as tall as the list) and keeps row elements in place while the
   selection changes: replacing the element under the mouse would stop the
-  click from focusing the list.
+  click from focusing the list. The focus stays on the grid: rows carry
+  ids and `aria-rowindex`, the grid `aria-rowcount` and
+  `aria-activedescendant` (the current row), and the focused list's cue is
+  a `--focus-ring` bar on the selected row.
 
 ### Conflicts window (`resolveview.ts`)
 

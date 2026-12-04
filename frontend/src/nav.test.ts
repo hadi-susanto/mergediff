@@ -1,8 +1,9 @@
+import { ChangeSet, Text } from "@codemirror/state";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { initialResult } from "./chunks.ts";
 import type { MergeChunk } from "./model.ts";
-import { landing, landingLast, step, targets } from "./nav.ts";
+import { landing, landingLast, mapLines, step, targets } from "./nav.ts";
 
 describe("step", () => {
   const starts = [10, 20, 30];
@@ -102,5 +103,25 @@ describe("landingLast", () => {
   });
   it("is -1 without changes", () => {
     assert.equal(landingLast([]), -1);
+  });
+});
+
+describe("mapLines", () => {
+  const doc = Text.of(["a", "b", "c", "d", "e"]);
+  const through = (spec: { from: number; to?: number; insert?: string }) => {
+    const changes = ChangeSet.of(spec, doc.length);
+    return mapLines([1, 3], doc, changes.apply(doc), changes);
+  };
+  it("lines move with text inserted above them", () => {
+    assert.deepEqual(through({ from: 0, insert: "new\nnew\n" }), [3, 5]);
+  });
+  it("text typed inside a line keeps it in place", () => {
+    assert.deepEqual(through({ from: doc.line(2).from + 1, insert: "xyz" }), [1, 3]);
+  });
+  it("deleted lines above pull them up", () => {
+    assert.deepEqual(through({ from: 0, to: doc.line(2).from }), [0, 2]);
+  });
+  it("lines whose text is deleted run together, kept once", () => {
+    assert.deepEqual(through({ from: doc.line(2).from, to: doc.line(5).from }), [1]);
   });
 });

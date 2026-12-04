@@ -1,13 +1,8 @@
 import { conflictsLeft, nonConflictingLeft, type Tracked } from "./chunks.ts";
 import type { Source } from "./model.ts";
 import type { Direction } from "./nav.ts";
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ""): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  e.className = cls;
-  if (text) e.textContent = text;
-  return e;
-}
+import { el } from "./dom.ts";
+import { plural } from "./util.ts";
 
 /**
  * A toolbar button. Its accessible name is the visible label; only buttons
@@ -19,10 +14,6 @@ function button(label: string, cls: string, title: string, onClick: () => void):
   if (!/[A-Za-z]/.test(label)) b.setAttribute("aria-label", title);
   b.addEventListener("click", onClick);
   return b;
-}
-
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
 /** ↑ / ↓ buttons for previous / next change. */
@@ -60,22 +51,46 @@ export function createMergeToolbar(left: HTMLElement, right: HTMLElement, action
   const caret = el("button", "btn split-caret", "▾");
   caret.title = "Apply from one side only";
   caret.setAttribute("aria-label", "Apply from one side only");
+  caret.setAttribute("aria-haspopup", "menu");
+  caret.setAttribute("aria-expanded", "false");
   const menu = el("div", "split-menu");
+  menu.setAttribute("role", "menu");
   menu.hidden = true;
   const fromLocal = el("button", "split-item", "From Local only");
   const fromRemote = el("button", "split-item", "From Remote only");
-  menu.append(fromLocal, fromRemote);
+  const items = [fromLocal, fromRemote];
+  for (const item of items) item.setAttribute("role", "menuitem");
+  menu.append(...items);
   split.append(main, caret, menu);
 
+  const setOpen = (open: boolean) => {
+    menu.hidden = !open;
+    caret.setAttribute("aria-expanded", String(open));
+  };
   const closeMenu = () => {
     const wasOpen = !menu.hidden;
-    menu.hidden = true;
+    setOpen(false);
+    if (wasOpen && menu.contains(document.activeElement)) caret.focus();
     return wasOpen;
   };
   main.addEventListener("click", () => actions.apply("both"));
   caret.addEventListener("click", (e) => {
     e.stopPropagation();
-    menu.hidden = !menu.hidden;
+    setOpen(menu.hidden);
+    if (!menu.hidden) items.find((b) => !b.disabled)?.focus();
+  });
+  // ↑ / ↓ move between the enabled items, Home / End to the ends.
+  menu.addEventListener("keydown", (e) => {
+    const enabled = items.filter((b) => !b.disabled);
+    const at = enabled.indexOf(document.activeElement as HTMLButtonElement);
+    let next = -1;
+    if (e.key === "ArrowDown") next = (at + 1) % enabled.length;
+    else if (e.key === "ArrowUp") next = (at - 1 + enabled.length) % enabled.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = enabled.length - 1;
+    if (next < 0 || enabled.length === 0) return;
+    e.preventDefault();
+    enabled[next].focus();
   });
   fromLocal.addEventListener("click", () => {
     closeMenu();

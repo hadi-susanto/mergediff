@@ -8,13 +8,12 @@ import type { CopyChoice, PaneFile } from "../bindings/github.com/hadi-susanto/m
 import { EditorView, placeholder } from "@codemirror/view";
 import { diffSegments, lineIndexCount } from "./alignment.ts";
 import { copyControl, copyKeys, type CopyControl } from "./copymenu.ts";
-import { choiceDialog, confirmDialog, showError } from "./dialogs.ts";
+import { askSave, confirmDialog, showError } from "./dialogs.ts";
 import {
   asksOnClose,
   CODE_CHANGED_ON_DISK,
   editable,
   errorCode,
-  errorMessage,
   hasLoad,
   hasSave,
   Modified,
@@ -40,13 +39,14 @@ import {
 import { installShortcuts } from "./keys.ts";
 import type { Rendered } from "./merge.ts";
 import { sliceLines, splitLines, type CharSpan, type MergeChunk } from "./model.ts";
-import { step, type Direction } from "./nav.ts";
+import { mapLines, step, type Direction } from "./nav.ts";
 import { loadSpecs } from "./docload.ts";
 import { fileEdge, type FileEdgeBackend } from "./fileedge.ts";
 import { createEditablePane, createReadOnlyPane, searchActions, targetView, type Pane } from "./panes.ts";
 import { browserClock, Recompare } from "./recompare.ts";
 import { ScrollSync } from "./scrollsync.ts";
 import { changeNavButtons } from "./toolbar.ts";
+import { errorMessage } from "./util.ts";
 
 export interface DiffPaneSpec {
   title: string;
@@ -128,6 +128,9 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   // compared again; meanwhile the panes scroll proportionally.
   const onEdit = EditorView.updateListener.of((u) => {
     if (!u.docChanged) return;
+    // F7 steps through the right pane's change starts: they follow its
+    // edits until the next comparison replaces them.
+    if (u.view === right.view) starts = mapLines(starts, u.startState.doc, u.state.doc, u.changes);
     compared = false;
     generation++;
     sync.invalidate();
@@ -228,7 +231,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     for (const i of [0, 1]) {
       if (!modified[i].modified) continue;
       const name = (i === 0 ? left : right).title.textContent;
-      const choice = await choiceDialog(`Save changes to ${name}?`, ["Cancel", "Discard", "Save"]);
+      const choice = await askSave(name ?? "");
       if (choice === "Save" && (await save(i, "click"))) continue;
       if (choice !== "Discard") return false;
     }
@@ -256,8 +259,8 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     const pane = i === 0 ? left : right;
     const spec = i === 0 ? o.left : o.right;
     if (asksOnClose(o.kind) && modified[i].modified) {
-      const choice = await choiceDialog(`Save changes to ${pane.title.textContent}?`, ["Cancel", "Discard", "Save"]);
-      if (choice === "Cancel" || choice === null) return;
+      const choice = await askSave(pane.title.textContent ?? "");
+      if (choice === null) return;
       if (choice === "Save" && !(await save(i, "click"))) return;
     }
     let file: PaneFile;

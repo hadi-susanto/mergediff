@@ -285,3 +285,11 @@ export function scrollToShow(i: number, scrollTop: number, viewport: number, row
   if (bottom > scrollTop + viewport) return Math.max(0, bottom - viewport);
   return scrollTop;
 }
+
+/** collapsed with group dir folded (collapse) or unfolded: a new set. */
+export function foldGroup(collapsed: ReadonlySet<string>, dir: string, collapse: boolean): Set<string> {
+  const c = new Set(collapsed);
+  if (collapse) c.add(dir);
+  else c.delete(dir);
+  return c;
+}

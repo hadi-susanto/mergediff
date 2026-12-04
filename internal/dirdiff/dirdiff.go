@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/hadi-susanto/mergediff/internal/crash"
 )
 
 // Status is how a file differs between the two trees.
@@ -63,10 +65,10 @@ func Compare(left, right string, p *Progress) ([]Entry, error) {
 	var r map[string]*node
 	var errR error
 	walked := make(chan struct{})
-	go func() {
+	crash.Go(func() {
 		defer close(walked)
 		r, errR = walk(right, p)
-	}()
+	})
 	l, err := walk(left, p)
 	<-walked
 	if err != nil {
@@ -167,16 +169,24 @@ func walk(root string, prog *Progress) (map[string]*node, error) {
 			return nil
 		}
 		n := &node{path: onDisk}
-		if d.Type()&fs.ModeSymlink != 0 {
+		// A symlink is followed. So is an irregular entry: on Windows a
+		// directory junction is one since Go 1.23 (os.Stat follows it).
+		if symlink := d.Type()&fs.ModeSymlink != 0; symlink || d.Type()&fs.ModeIrregular != 0 {
 			target, err := os.Stat(p)
 			switch {
+			case err != nil && !symlink:
+				return nil // not a link after all, nor a file
 			case err != nil:
 				n.err = fmt.Errorf("broken symlink: %w", err)
 			case target.IsDir():
 				n.isLink = true
-				n.linkTo, n.err = os.Readlink(p)
-			default:
+				if n.linkTo, err = os.Readlink(p); err != nil && symlink {
+					n.err = err
+				}
+			case target.Mode().IsRegular():
 				n.size = target.Size()
+			default:
+				return nil // a link to a socket, pipe or device
 			}
 			nodes[key] = n
 			prog.addFound()

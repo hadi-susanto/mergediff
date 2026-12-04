@@ -11,6 +11,7 @@ import {
   type Chip,
   type ListItem,
 } from "./filelist-core.ts";
+import { plural } from "./util.ts";
 
 /**
  * A row of the list: session.ConflictRow with plain strings, so the
@@ -63,10 +64,6 @@ export function resolveItems(rows: readonly ConflictRow[], f: ResolveFilter): Re
   const shown = matched.filter((r) => chip.keep(r));
   const items = f.grouped ? groupItems(shown, groupKey, f.collapsed) : flatItems(shown);
   return { items, chipCounts: chipCounts(matched, RESOLVE_CHIPS) };
-}
-
-export function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
 const STATUS_NAMES: Record<string, string> = { modified: "Modified", added: "Added", deleted: "Deleted" };

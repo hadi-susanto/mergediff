@@ -11,6 +11,9 @@ export class ScrollSync {
   /** Scroll positions we set ourselves, so their scroll events are ignored. */
   private readonly expected = new Map<HTMLElement, number>();
   private segments: Segments | null = null;
+  /** A sync waiting for the next frame, and the pane it follows. */
+  private frame = 0;
+  private from = 0;
 
   constructor(
     private readonly views: readonly EditorView[],
@@ -55,7 +58,16 @@ export class ScrollSync {
       this.expected.delete(el);
       if (Math.abs(el.scrollTop - want) <= 1) return; // our own scroll
     }
-    this.sync(i);
+    // Once per frame, following the pane that scrolled last: a wheel or a
+    // drag can fire several events per frame, and each sync measures every
+    // segment of every pane. Scroll events and animation frames run in the
+    // same rendering step, so the panes still move together.
+    this.from = i;
+    if (this.frame) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      this.sync(this.from);
+    });
   }
 
   private sync(from: number): void {

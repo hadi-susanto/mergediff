@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // ErrOutsideRepo is returned for a PATH argument outside the working tree.
@@ -24,6 +25,10 @@ type Repo struct {
 	Version Version
 
 	exe string
+	// writes serialises the commands that change the index (Accept,
+	// SaveMerged): the Conflicts window and its merge windows call them
+	// concurrently, and two at once fail on Git's index.lock.
+	writes sync.Mutex
 }
 
 // Open finds the Git working tree that contains dir. It fails with
@@ -115,25 +120,35 @@ func (r *Repo) Pathspecs(args []string) ([]string, error) {
 }
 
 // relFromAbs returns abs relative to Top, comparing real paths so a
-// symlinked top level or temporary directory still matches.
+// symlinked top level or temporary directory still matches. Only abs's
+// directory is resolved first: a symlink in the working tree is a file Git
+// tracks, so naming it limits to the link, wherever it points (the path
+// may also not exist: a deleted file). Only a path that is outside the
+// working tree that way is resolved whole (a symlink to the checkout).
 func (r *Repo) relFromAbs(abs string) (string, error) {
 	top := filepath.FromSlash(r.Top)
 	if t, err := filepath.EvalSymlinks(top); err == nil {
 		top = t
 	}
 	target := filepath.Clean(abs)
-	// The path itself may not exist (a deleted file); resolve its
-	// directory instead.
-	if t, err := filepath.EvalSymlinks(target); err == nil {
-		target = t
-	} else if d, err := filepath.EvalSymlinks(filepath.Dir(target)); err == nil {
+	if d, err := filepath.EvalSymlinks(filepath.Dir(target)); err == nil {
 		target = filepath.Join(d, filepath.Base(target))
 	}
 	rel, err := filepath.Rel(top, target)
-	if err != nil {
-		return "", fmt.Errorf("%s: %w", abs, ErrOutsideRepo)
+	if err == nil && !outside(rel) {
+		return path.Clean(filepath.ToSlash(rel)), nil
 	}
-	return path.Clean(filepath.ToSlash(rel)), nil
+	if t, terr := filepath.EvalSymlinks(abs); terr == nil {
+		if rel, err := filepath.Rel(top, t); err == nil && !outside(rel) {
+			return path.Clean(filepath.ToSlash(rel)), nil
+		}
+	}
+	return "", fmt.Errorf("%s: %w", abs, ErrOutsideRepo)
+}
+
+// outside reports whether rel, from filepath.Rel, leaves its base.
+func outside(rel string) bool {
+	return rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // gitPaths returns the file names of Git state files (e.g. "MERGE_HEAD",

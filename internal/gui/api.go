@@ -29,6 +29,17 @@ func as[T session.Session](win *window, method string) (T, error) {
 	return s, nil
 }
 
+// callerAs returns the calling window's session as T, or an error
+// wrapping errWrongMode naming method: what most bound methods start with.
+func callerAs[T session.Session](w *Windows, ctx context.Context, method string) (T, error) {
+	win, err := w.caller(ctx)
+	if err != nil {
+		var zero T
+		return zero, err
+	}
+	return as[T](win, method)
+}
+
 // The exported methods below are bound to the frontend. Each one finds the
 // calling window's state and uses its session; the leading context is
 // supplied by Wails and does not appear in the generated bindings.
@@ -45,11 +56,7 @@ func (w *Windows) LoadSession(ctx context.Context) (session.View, error) {
 // DirEntries waits for the calling window's directory comparison and
 // returns its entries. The frontend shows progress meanwhile.
 func (w *Windows) DirEntries(ctx context.Context) ([]dirdiff.Entry, error) {
-	win, err := w.caller(ctx)
-	if err != nil {
-		return nil, err
-	}
-	dir, err := as[*session.DirDiffSession](win, "DirEntries")
+	dir, err := callerAs[*session.DirDiffSession](w, ctx, "DirEntries")
 	if err != nil {
 		return nil, err
 	}
@@ -63,11 +70,7 @@ func (w *Windows) DirEntries(ctx context.Context) ([]dirdiff.Entry, error) {
 // DirStats returns the line counts of the calling window's directory
 // comparison computed since the previous call.
 func (w *Windows) DirStats(ctx context.Context) (dirdiff.StatsBatch, error) {
-	win, err := w.caller(ctx)
-	if err != nil {
-		return dirdiff.StatsBatch{}, err
-	}
-	dir, err := as[*session.DirDiffSession](win, "DirStats")
+	dir, err := callerAs[*session.DirDiffSession](w, ctx, "DirStats")
 	if err != nil {
 		return dirdiff.StatsBatch{}, err
 	}
@@ -76,11 +79,7 @@ func (w *Windows) DirStats(ctx context.Context) (dirdiff.StatsBatch, error) {
 
 // DirProgress reports how far the calling window's directory comparison got.
 func (w *Windows) DirProgress(ctx context.Context) (dirdiff.Snapshot, error) {
-	win, err := w.caller(ctx)
-	if err != nil {
-		return dirdiff.Snapshot{}, err
-	}
-	dir, err := as[*session.DirDiffSession](win, "DirProgress")
+	dir, err := callerAs[*session.DirDiffSession](w, ctx, "DirProgress")
 	if err != nil {
 		return dirdiff.Snapshot{}, err
 	}
@@ -180,11 +179,7 @@ func (w *Windows) AcceptSide(ctx context.Context, paths []string, side gitconfli
 // MergeCounts counts the conflicts and non-conflicting changes of a text
 // conflict of the calling window, for its side panel.
 func (w *Windows) MergeCounts(ctx context.Context, path string) (session.MergeCounts, error) {
-	win, err := w.caller(ctx)
-	if err != nil {
-		return session.MergeCounts{}, err
-	}
-	res, err := as[*session.ResolveSession](win, "MergeCounts")
+	res, err := callerAs[*session.ResolveSession](w, ctx, "MergeCounts")
 	if err != nil {
 		return session.MergeCounts{}, err
 	}
@@ -194,11 +189,7 @@ func (w *Windows) MergeCounts(ctx context.Context, path string) (session.MergeCo
 // Edited returns those of paths (conflicts of the calling window) whose
 // working-tree file was edited since Git stopped.
 func (w *Windows) Edited(ctx context.Context, paths []string) ([]string, error) {
-	win, err := w.caller(ctx)
-	if err != nil {
-		return nil, err
-	}
-	res, err := as[*session.ResolveSession](win, "Edited")
+	res, err := callerAs[*session.ResolveSession](w, ctx, "Edited")
 	if err != nil {
 		return nil, err
 	}
@@ -288,7 +279,7 @@ func (w *Windows) SaveSide(ctx context.Context, side, text string, force bool) e
 	if err := s.SaveSide(side, text, force); err != nil {
 		return err
 	}
-	w.entrySaved(name)
+	w.entrySaved(name, s)
 	return nil
 }
 
@@ -303,11 +294,7 @@ type copyChooser interface {
 // calling window's pane: file name, path from the common folder, from the
 // repository root, and full path (disabled ones with a reason).
 func (w *Windows) CopyChoices(ctx context.Context, pane string) ([]session.CopyChoice, error) {
-	win, err := w.caller(ctx)
-	if err != nil {
-		return nil, err
-	}
-	s, err := as[copyChooser](win, "CopyChoices")
+	s, err := callerAs[copyChooser](w, ctx, "CopyChoices")
 	if err != nil {
 		return nil, err
 	}
@@ -325,11 +312,7 @@ type rowCopyChooser interface {
 // window's file at path (a directory comparison's entry or a conflicted
 // file), disabled ones with a reason.
 func (w *Windows) RowCopyChoices(ctx context.Context, path string) ([]session.CopyChoice, error) {
-	win, err := w.caller(ctx)
-	if err != nil {
-		return nil, err
-	}
-	s, err := as[rowCopyChooser](win, "RowCopyChoices")
+	s, err := callerAs[rowCopyChooser](w, ctx, "RowCopyChoices")
 	if err != nil {
 		return nil, err
 	}
@@ -339,11 +322,7 @@ func (w *Windows) RowCopyChoices(ctx context.Context, path string) ([]session.Co
 // DirRecheck compares again the calling directory window's entries saved
 // from their diff windows since the last call, and returns them.
 func (w *Windows) DirRecheck(ctx context.Context) ([]session.EntryUpdate, error) {
-	win, err := w.caller(ctx)
-	if err != nil {
-		return nil, err
-	}
-	dir, err := as[*session.DirDiffSession](win, "DirRecheck")
+	dir, err := callerAs[*session.DirDiffSession](w, ctx, "DirRecheck")
 	if err != nil {
 		return nil, err
 	}

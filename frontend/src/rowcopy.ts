@@ -35,9 +35,13 @@ export function rowCopy<T extends { path: string }>(o: RowCopyOptions): RowCopy<
   };
   const ctl = copyControl({
     floating: true,
-    choices: () => {
-      const row = target();
-      return row ? o.choices(row.path) : Promise.resolve([]);
+    // The answer is dropped when another row is selected by then: the
+    // menu would open beside that row with this one's paths.
+    choices: async () => {
+      const path = target()?.path;
+      if (path === undefined) return [];
+      const got = await o.choices(path);
+      return target()?.path === path ? got : null;
     },
     copy: o.copy,
     keys: copyKeys(),

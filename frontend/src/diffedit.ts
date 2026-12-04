@@ -3,6 +3,7 @@
 // save is shown. Tested in diffedit.test.ts.
 
 import type { Text } from "@codemirror/state";
+import { errorMessage } from "./util.ts";
 
 /**
  * The kind of two-way diff window: "files" (a diff of files, from the
@@ -88,11 +89,6 @@ export function errorCode(err: unknown): string | undefined {
   const cause = (err as { cause?: unknown } | null)?.cause;
   const code = (cause as { code?: unknown } | null | undefined)?.code;
   return typeof code === "string" ? code : undefined;
-}
-
-/** A rejected call's message, without the "RuntimeError: " prefix. */
-export function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }
 
 /** How a failed save is shown. */

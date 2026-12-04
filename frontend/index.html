@@ -29,7 +29,9 @@
     <main class="panes" id="panes"></main>
     <footer class="statusbar">
         <span id="status-left" role="status"></span>
-        <span id="status-right" role="status"></span>
+        <!-- A status region (its text stays one accessible run) that is not announced:
+             it changes on resize and count updates. -->
+        <span id="status-right" role="status" aria-live="off"></span>
     </footer>
 </div>
 <script type="module" src="/src/main.ts"></script>

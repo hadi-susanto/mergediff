@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/hadi-susanto/mergediff/internal/crash"
 	"github.com/hadi-susanto/mergediff/internal/dirdiff"
 )
 
@@ -69,7 +70,7 @@ func StartDirDiff(left, right string) (*DirDiffSession, error) {
 		return nil, fmt.Errorf("read RIGHT: %w", err)
 	}
 	c := &dirCompare{done: make(chan struct{}), counted: make(chan struct{}), saved: map[string]bool{}}
-	go func() {
+	crash.Go(func() {
 		c.entries, c.err = dirdiff.Compare(left, right, &c.progress)
 		close(c.done)
 		if c.err == nil {
@@ -83,7 +84,7 @@ func StartDirDiff(left, right string) (*DirDiffSession, error) {
 		c.statsDone = true
 		c.mu.Unlock()
 		close(c.counted)
-	}()
+	})
 	return &DirDiffSession{
 		view: View{Mode: DirDiff, Paths: []string{left, right}, Title: "Compare directories"},
 		dir:  c,

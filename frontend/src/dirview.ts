@@ -10,12 +10,13 @@ import type {
 } from "../bindings/github.com/hadi-susanto/mergediff/internal/dirdiff/models";
 import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
 import type { CopyChoice, EntryUpdate } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
-import { confirmDialog, showError } from "./dialogs.ts";
+import { showError } from "./dialogs.ts";
 import { unsavedEntriesText } from "./diffedit.ts";
 import {
   chipCounts,
   filterRows,
   flatItems,
+  foldGroup,
   groupItems,
   middleEllipsis,
   type Chip,
@@ -27,6 +28,9 @@ import { makeFilterBar, num } from "./filterbar.ts";
 import { installShortcuts } from "./keys.ts";
 import { listNav, selectPath } from "./listnav.ts";
 import { rowCopy } from "./rowcopy.ts";
+import { el } from "./dom.ts";
+import { EXIT_ERROR, EXIT_OK } from "./util.ts";
+import { filterToList, listClose, listEsc } from "./listwindow.ts";
 
 /** What the directory view needs from the backend and the window. */
 export interface DirBackend {
@@ -67,8 +71,6 @@ export interface DirRow {
   stat?: Stat;
 }
 
-const EXIT_OK = 0;
-const EXIT_ERROR = 2;
 const HINT = "Double-click or Enter to open the file diff · F7 / Shift+F7 next / previous file";
 /** "Comparing…" shows only if the comparison takes longer than this, so a fast one never flashes it. */
 const COMPARING_DELAY_MS = 150;
@@ -128,13 +130,6 @@ export function progressText(p: Snapshot): string {
   return `Comparing… ${num(p.found)} files found, ${num(p.compared)} compared`;
 }
 
-function span(cls: string, text: string): HTMLSpanElement {
-  const s = document.createElement("span");
-  s.className = cls;
-  s.textContent = text;
-  return s;
-}
-
 const COLUMNS: Column<DirRow>[] = [
   {
     key: "badge",
@@ -142,7 +137,7 @@ const COLUMNS: Column<DirRow>[] = [
     width: "44px",
     render(row, cell) {
       const letter = BADGES[row.entry.status] ?? "";
-      cell.replaceChildren(letter ? span(`badge st-${row.entry.status}`, letter) : "");
+      cell.replaceChildren(letter ? el("span", `badge st-${row.entry.status}`, letter) : "");
     },
   },
   {
@@ -161,12 +156,12 @@ const COLUMNS: Column<DirRow>[] = [
       const c = linesCell(row.entry, row.stat);
       cell.title = "label" in c ? c.label : "";
       if ("label" in c) {
-        cell.replaceChildren(span("lines-label mono", c.label));
+        cell.replaceChildren(el("span", "lines-label mono", c.label));
         return;
       }
       const parts: HTMLElement[] = [];
-      if (c.added !== undefined) parts.push(span("lines-added mono", `+${c.added}`));
-      if (c.deleted !== undefined) parts.push(span("lines-deleted mono", `−${c.deleted}`));
+      if (c.added !== undefined) parts.push(el("span", "lines-added mono", `+${c.added}`));
+      if (c.deleted !== undefined) parts.push(el("span", "lines-deleted mono", `−${c.deleted}`));
       cell.replaceChildren(...parts);
     },
   },
@@ -176,7 +171,7 @@ const COLUMNS: Column<DirRow>[] = [
     width: "120px",
     render(row, cell) {
       const s = row.entry.status;
-      cell.replaceChildren(span(`tag st-${s}`, STATUS_NAMES[s] ?? s));
+      cell.replaceChildren(el("span", `tag st-${s}`, STATUS_NAMES[s] ?? s));
     },
   },
 ];
@@ -234,7 +229,7 @@ export function groupTags(counts: ReadonlyMap<string, number>): { status: string
 }
 
 function renderGroup(g: GroupItem, cell: HTMLElement): void {
-  cell.replaceChildren(...groupHeader(g), ...groupTags(g.counts).map((t) => span(`tag st-${t.status}`, t.text)));
+  cell.replaceChildren(...groupHeader(g), ...groupTags(g.counts).map((t) => el("span", `tag st-${t.status}`, t.text)));
 }
 
 /** The filter bar: text filter, chips, Show unchanged and Group by directory. */
@@ -290,10 +285,7 @@ export function renderDirView(o: DirViewOptions): void {
     columns: COLUMNS,
     renderGroup,
     toggleGroup(dir, collapse) {
-      const c = new Set(filter.collapsed);
-      if (collapse) c.add(dir);
-      else c.delete(dir);
-      filter.collapsed = c;
+      filter.collapsed = foldGroup(filter.collapsed, dir, collapse);
       show();
     },
     blocked: (row) => blockedReason(row.entry, row.stat),
@@ -312,12 +304,7 @@ export function renderDirView(o: DirViewOptions): void {
   copy.attach(list);
   const navChanged = listNav(list, { blocked: (row) => blockedReason(row.entry, row.stat), send: o.backend.setNavOrder });
   o.backend.onChildSwitched((path) => selectPath(list, path));
-  bar.input.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown" || e.key === "Enter") {
-      e.preventDefault();
-      list.focus();
-    }
-  });
+  filterToList(bar.input, () => list.focus());
 
   const panes = document.getElementById("panes")!;
   panes.classList.add("panes-dir");
@@ -330,21 +317,12 @@ export function renderDirView(o: DirViewOptions): void {
   };
   // Closing the list closes the diff windows opened from it: ask first
   // when one has unsaved edits (Esc, and the window's close button).
-  let closing = false;
-  const close = async () => {
-    if (closing || document.querySelector("dialog[open]")) return;
-    closing = true;
-    try {
-      const unsaved = await o.backend.unsavedEntries().catch(() => [] as string[]);
-      if (unsaved.length > 0 && !(await confirmDialog(unsavedEntriesText(unsaved), "Close", "Keep open"))) {
-        list.focus();
-        return;
-      }
-      o.backend.quit(EXIT_OK);
-    } finally {
-      closing = false;
-    }
-  };
+  const close = listClose({
+    unsaved: o.backend.unsavedEntries,
+    question: unsavedEntriesText,
+    focus: () => list.focus(),
+    quit: () => o.backend.quit(EXIT_OK),
+  });
   o.backend.guardClose(() => void close());
 
   installShortcuts({
@@ -362,16 +340,7 @@ export function renderDirView(o: DirViewOptions): void {
       bar.input.select();
     },
     // Esc clears the filter first; with an empty filter it closes the window.
-    cancel: () => {
-      if (filter.text) {
-        bar.input.value = "";
-        filter.text = "";
-        show();
-        list.focus();
-      } else {
-        void close();
-      }
-    },
+    cancel: listEsc({ input: bar.input, filter, show, focus: () => list.focus(), close: () => void close() }),
   });
 
   void load(o, list, statusRight, navChanged, (loaded) => {
@@ -479,11 +448,11 @@ async function loadStats(o: DirViewOptions, list: FileList<DirRow>, rows: DirRow
 function renderPathBar(host: HTMLElement, left: string, right: string): void {
   const bar = document.createElement("div");
   bar.className = "path-bar";
-  const l = span("path-bar-path mono", left);
-  const r = span("path-bar-path mono", right);
+  const l = el("span", "path-bar-path mono", left);
+  const r = el("span", "path-bar-path mono", right);
   l.title = left;
   r.title = right;
-  bar.append(span("path-bar-label", "Left"), l, span("path-bar-arrow", "↔"), span("path-bar-label", "Right"), r);
+  bar.append(el("span", "path-bar-label", "Left"), l, el("span", "path-bar-arrow", "↔"), el("span", "path-bar-label", "Right"), r);
   host.appendChild(bar);
   host.parentElement?.classList.add("toolbar-paths");
 

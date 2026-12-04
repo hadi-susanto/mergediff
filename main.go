@@ -12,6 +12,7 @@ import (
 	"github.com/hadi-susanto/mergediff/internal/cliargs"
 	"github.com/hadi-susanto/mergediff/internal/command"
 	"github.com/hadi-susanto/mergediff/internal/config"
+	"github.com/hadi-susanto/mergediff/internal/crash"
 	"github.com/hadi-susanto/mergediff/internal/gui"
 	"github.com/hadi-susanto/mergediff/internal/session"
 )
@@ -29,6 +30,12 @@ func main() {
 			os.Exit(command.ExitError)
 		}
 	}()
+	// Panics in background work (the directory comparison) are reported
+	// the same way; recover above only covers this goroutine.
+	crash.SetHandler(func(value any, stack []byte) {
+		reportCrash(os.Stderr, "panic in background work", value, stack)
+		os.Exit(command.ExitError)
+	})
 	os.Exit(run(devArgs(os.Args[1:]), command.Env{
 		Stdout:     os.Stdout,
 		Stderr:     os.Stderr,

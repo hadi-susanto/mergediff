@@ -150,6 +150,49 @@ func TestPathspecs(t *testing.T) {
 	}
 }
 
+// A symlink in the working tree is a file Git tracks: an absolute PATH
+// naming it limits to the link, as the relative form does, not to its
+// target (which may be elsewhere in the tree, or outside it). A symlink
+// to the checkout from outside still finds the files.
+func TestPathspecsSymlinks(t *testing.T) {
+	tr := newTestRepo(t)
+	tr.write("src/a.txt", "a\n")
+	tr.commit("base")
+	outsideDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outsideDir, "x.txt"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for link, target := range map[string]string{
+		"src/inside.txt":  tr.path("src/a.txt"),
+		"src/outside.txt": filepath.Join(outsideDir, "x.txt"),
+	} {
+		if err := os.Symlink(target, tr.path(link)); err != nil {
+			t.Skipf("symlinks not available: %v", err)
+		}
+	}
+	checkout := filepath.Join(t.TempDir(), "checkout")
+	if err := os.Symlink(tr.dir, checkout); err != nil {
+		t.Skipf("symlinks not available: %v", err)
+	}
+	r := tr.open("src")
+	cases := []struct {
+		arg  string
+		want []string
+	}{
+		{tr.path("src/inside.txt"), []string{"src/inside.txt"}},
+		{tr.path("src/outside.txt"), []string{"src/outside.txt"}},
+		{"inside.txt", []string{"src/inside.txt"}},
+		{filepath.Join(checkout, "src", "a.txt"), []string{"src/a.txt"}},
+		{checkout, nil},
+	}
+	for _, c := range cases {
+		got, err := r.Pathspecs([]string{c.arg})
+		if err != nil || !reflect.DeepEqual(got, c.want) {
+			t.Errorf("Pathspecs(%q) = %q, %v; want %q", c.arg, got, err, c.want)
+		}
+	}
+}
+
 func TestGitPathsInLinkedWorktree(t *testing.T) {
 	tr := newTestRepo(t)
 	tr.write("a.txt", "a\n")

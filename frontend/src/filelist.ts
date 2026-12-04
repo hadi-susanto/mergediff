@@ -102,6 +102,9 @@ export function isDoubleClick(last: { index: number; time: number }, index: numb
   return last.index === index && index >= 0 && time - last.time <= DOUBLE_CLICK_MS;
 }
 
+/** Lists created so far, for unique row ids. */
+let listCount = 0;
+
 /** Identifies an item across setItems calls, to keep the selection. */
 function itemKey<T extends { path: string }>(item: ListItem<T> | undefined): string | undefined {
   if (!item) return undefined;
@@ -133,6 +136,8 @@ export class FileList<T extends { path: string }> {
   private lastPress = { index: -1, time: 0 };
   /** What afterName put in the selected row, if anything. */
   private extra: HTMLElement | null = null;
+  /** Prefix of this list's row ids, for aria-activedescendant. */
+  private readonly idPrefix = `fl${++listCount}-row-`;
 
   constructor(o: FileListOptions<T>) {
     this.o = o;
@@ -141,6 +146,7 @@ export class FileList<T extends { path: string }> {
     this.root = document.createElement("div");
     this.root.className = "fl";
     this.root.setAttribute("role", "grid");
+    if (o.multi) this.root.setAttribute("aria-multiselectable", "true");
     this.root.tabIndex = 0;
     this.root.style.setProperty("--fl-columns", o.columns.map((c) => c.width).join(" "));
 
@@ -200,6 +206,8 @@ export class FileList<T extends { path: string }> {
     this.canvas.style.height = "0px";
     this.canvas.replaceChildren();
     this.rendered.clear();
+    this.root.removeAttribute("aria-activedescendant");
+    this.root.setAttribute("aria-rowcount", "1");
     if (!this.message) {
       this.message = document.createElement("div");
       this.message.className = "fl-message";
@@ -300,6 +308,10 @@ export class FileList<T extends { path: string }> {
       if (!el) {
         el = document.createElement("div");
         el.setAttribute("role", "row");
+        // Only the rows in view exist: their place in the whole list, for
+        // screen readers (the header is row 1).
+        el.id = this.idPrefix + i;
+        el.setAttribute("aria-rowindex", String(i + 2));
         el.dataset.index = String(i);
         el.style.transform = `translateY(${i * ROW_HEIGHT}px)`;
         this.fill(el, i);
@@ -310,6 +322,7 @@ export class FileList<T extends { path: string }> {
       }
     }
     this.dirty = false;
+    this.root.setAttribute("aria-rowcount", String(this.items.length + 1));
     this.paint();
   }
 
@@ -320,6 +333,11 @@ export class FileList<T extends { path: string }> {
       el.classList.toggle("fl-selected", selected);
       el.setAttribute("aria-selected", String(selected));
     }
+    // The focus stays on the list; the current row is announced through
+    // aria-activedescendant (when it is in the DOM).
+    const cur = this.rendered.get(this.sel.current);
+    if (cur) this.root.setAttribute("aria-activedescendant", cur.id);
+    else this.root.removeAttribute("aria-activedescendant");
     this.placeExtra();
   }
 

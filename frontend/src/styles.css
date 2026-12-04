@@ -5,10 +5,12 @@
   --chrome-bg: #f4f3ef;
   --chrome-border: #dcdad3;
   --chrome-fg: #3d3d3a;
-  --chrome-muted: #7a7972;
+  --chrome-muted: #6f6e67; /* 4.6:1 on --chrome-bg (WCAG AA) */
   --editor-bg: #ffffff;
   --editor-fg: #1f1f1d;
-  --gutter-fg: #a3a29c;
+  --gutter-fg: #76756f; /* 4.6:1 on --editor-bg */
+  --focus-ring: #1f5fa8; /* 5.8:1 on --chrome-bg */
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
 
   --added-bg: #e3f4e1;
   --added-strong: #a9dca3;
@@ -53,10 +55,11 @@
   --chrome-bg: #262624;
   --chrome-border: #3a3a37;
   --chrome-fg: #dcdad3;
-  --chrome-muted: #8e8d86;
+  --chrome-muted: #8f8e87;
   --editor-bg: #1e1e1c;
   --editor-fg: #e6e4dd;
-  --gutter-fg: #6b6a64;
+  --gutter-fg: #888781; /* 4.6:1 on --editor-bg */
+  --focus-ring: #a8c8ec;
 
   --added-bg: #1f3a24;
   --added-strong: #2f6a3a;
@@ -336,7 +339,7 @@ body {
 }
 
 .pane-editor .cm-scroller {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-family: var(--mono);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -548,6 +551,11 @@ body {
   outline: none;
 }
 
+.lang-item:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
 .lang-item.lang-current::before {
   content: "✓";
   position: absolute;
@@ -628,7 +636,8 @@ body {
 
 .copy-item:focus {
   background: var(--chrome-bg);
-  outline: 1px solid var(--btn-border);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 
 .copy-label {
@@ -644,7 +653,7 @@ body {
 
 .copy-preview {
   color: var(--chrome-muted);
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-family: var(--mono);
   font-size: 12px;
 }
 
@@ -792,7 +801,7 @@ body {
 }
 
 .mono {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-family: var(--mono);
 }
 
 .toolbar-paths .toolbar-left {
@@ -884,7 +893,7 @@ body {
 }
 
 .fl-group-label {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-family: var(--mono);
   color: var(--editor-fg);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -922,8 +931,10 @@ body {
   background: var(--modified-bg);
 }
 
+/* The list's only focus cue (it keeps outline: none): a bar on the
+   selected row, in a colour with 3:1 contrast or more. */
 .fl:focus .fl-row.fl-selected {
-  box-shadow: inset 2px 0 0 var(--modified-strong);
+  box-shadow: inset 3px 0 0 var(--focus-ring);
 }
 
 .fl-message {
@@ -936,7 +947,7 @@ body {
    name only when it alone is wider than the column. */
 .fl-path {
   display: flex;
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-family: var(--mono);
 }
 
 .fl-dir {
@@ -1043,7 +1054,7 @@ body {
 }
 
 .filter-input:focus {
-  outline: 2px solid var(--modified-strong);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -1px;
 }
 
@@ -1275,7 +1286,7 @@ body {
 }
 
 .pane-editor .cm-panel .cm-textfield:focus {
-  outline: 2px solid var(--modified-strong);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -1px;
 }
 

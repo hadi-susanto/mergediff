@@ -114,7 +114,7 @@ func (w *Windows) navChild(name string) (parent, prefix, path string, order []Na
 	if !ok || prefix == "" {
 		return "", "", "", nil, false
 	}
-	if u, isU := e.win.session().(interface{ Untied() bool }); isU && u.Untied() {
+	if u, isU := e.win.session().(untier); isU && u.Untied() {
 		return "", "", "", nil, false
 	}
 	return parent, prefix, path, order, true
@@ -194,14 +194,18 @@ func (w *Windows) switchFile(name string, win *window, path string) error {
 		err = fmt.Errorf("window %s: %w", name, errUnknownWindow)
 	case w.childLocked(parent, prefix+path) != nil:
 		err = fmt.Errorf("%s: %w", path, errOpenElsewhere)
+	case w.accepting[childKey{parent, prefix + path}]:
+		err = fmt.Errorf("%s: %w", path, errAccepting)
 	default:
+		// Key and session change together: a call that reads both
+		// (entrySaved) never sees the new key with the old session.
 		e.key = prefix + path
+		e.win.switchTo(sess)
 	}
 	w.mu.Unlock()
 	if err != nil {
 		return err
 	}
-	win.switchTo(sess)
 	w.setTitle(name, windowTitle(sess.View()))
 	w.emit(childSwitchedEvent(parent), path)
 	if prefix == mergeKeyPrefix {

@@ -72,6 +72,15 @@ func TestLoadDiffErrors(t *testing.T) {
 	if !errors.Is(err, textio.ErrBinary) || !strings.HasPrefix(err.Error(), "read RIGHT: ") {
 		t.Fatalf("binary RIGHT: err = %v", err)
 	}
+	big := write(t, dir, "big.txt", strings.Repeat("x\n", textio.MaxOpenSize/2+1))
+	if _, err := LoadDiff(ok, big); !errors.Is(err, ErrTooLarge) || !strings.Contains(err.Error(), big) {
+		t.Fatalf("RIGHT over 5 MB: err = %v, want ErrTooLarge naming it", err)
+	}
+	// A directory comparison's entry is checked when it opens: the file
+	// may have grown since the comparison.
+	if _, err := LoadPair(big, ok, "big.txt"); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("entry over 5 MB: err = %v, want ErrTooLarge", err)
+	}
 }
 
 func TestLoadPairMissingSides(t *testing.T) {

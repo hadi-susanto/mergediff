@@ -228,16 +228,8 @@ func (s *ResolveSession) MergeCounts(path string) (MergeCounts, error) {
 	if err != nil {
 		return MergeCounts{}, err
 	}
-	var n MergeCounts
-	for _, ch := range merge.Merge(textio.SplitLines(base.Text), textio.SplitLines(yours.Text), textio.SplitLines(theirs.Text)) {
-		switch ch.Kind {
-		case merge.Conflict:
-			n.Conflicts++
-		case merge.LocalOnly, merge.RemoteOnly, merge.BothSame:
-			n.NonConflicting++
-		}
-	}
-	return n, nil
+	n := merge.Count(merge.Merge(textio.SplitLines(base.Text), textio.SplitLines(yours.Text), textio.SplitLines(theirs.Text)))
+	return MergeCounts{Conflicts: n.Conflicts, NonConflicting: n.NonConflicting}, nil
 }
 
 // Merge opens the text conflict at path as a 3-way merge: base,

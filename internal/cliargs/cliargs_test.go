@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/hadi-susanto/mergediff/internal/config"
 )
 
 // opt builds an expected Option; dashDash defaults to -1.
@@ -139,5 +141,17 @@ func TestGetters(t *testing.T) {
 	var zero Option
 	if z, _ := Parse(nil); z.HasOutput() || z.DashDash() != -1 || zero.Positionals() != nil {
 		t.Fatalf("empty: %+v", z)
+	}
+}
+
+// A bad setting value is a usage error that still carries its cause.
+func TestParseBadSettingWrapsCause(t *testing.T) {
+	_, err := Parse([]string{"--theme", "blue"})
+	var ue *UsageError
+	if !errors.As(err, &ue) || !errors.Is(err, config.ErrBadValue) {
+		t.Fatalf("err = %v, want a UsageError wrapping config.ErrBadValue", err)
+	}
+	if !strings.HasPrefix(ue.Msg, "--theme: ") || strings.Contains(ue.Msg, "%!") {
+		t.Errorf("message = %q", ue.Msg)
 	}
 }

@@ -136,7 +136,9 @@ export function installShortcuts(s: Shortcuts, p: Platform = platform): void {
   window.addEventListener(
     "keydown",
     (e) => {
-      if (document.querySelector("dialog[open]")) return;
+      // Keys typed into an input method (Japanese, Chinese, …) belong to
+      // it: Esc cancels the composition, Enter commits it.
+      if (e.isComposing || document.querySelector("dialog[open]")) return;
       const name = keyAction(e, p);
       if (!name) return;
       if (name === "cancel" && document.querySelector(OPEN_POPUP)) return;
