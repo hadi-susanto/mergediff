@@ -111,6 +111,39 @@ func TestWindowsOpenChildUnknownParent(t *testing.T) {
 	}
 }
 
+// TestWindowsOpenWindows: a list window's open child windows, whatever
+// they show, are listed by path; another window's children and closed
+// windows are not.
+func TestWindowsOpenWindows(t *testing.T) {
+	w, created, _ := fakeWindows()
+	w.openMain(newWindowState(diffSession()))
+	if got := w.openWindows(mainWindowName); len(got) != 0 {
+		t.Errorf("no children: %v, want none", got)
+	}
+	for _, key := range []string{entryKeyPrefix + "z.txt", mergeKeyPrefix + "a/m.txt", changesKeyPrefix + "c.txt"} {
+		if err := w.openChild(mainWindowName, key, diffSession()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A grandchild belongs to its own parent's list.
+	if err := w.openChild("child-1", entryKeyPrefix+"g.txt", diffSession()); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"a/m.txt", "c.txt", "z.txt"}
+	if got := w.openWindows(mainWindowName); strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("open windows = %v, want %v", got, want)
+	}
+	if got := w.openWindows("child-1"); len(got) != 1 || got[0] != "g.txt" {
+		t.Errorf("child-1's open windows = %v, want [g.txt]", got)
+	}
+
+	created["child-2"].Close()
+	want = []string{"c.txt", "z.txt"}
+	if got := w.openWindows(mainWindowName); strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("after closing a/m.txt: %v, want %v", got, want)
+	}
+}
+
 func TestWindowsMainClosesChildren(t *testing.T) {
 	w, created, quits := fakeWindows()
 	w.openMain(newWindowState(diffSession()))

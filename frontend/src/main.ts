@@ -156,6 +156,7 @@ async function main(): Promise<void> {
         quit,
         recheck: () => Backend.DirRecheck().then((u) => u ?? []),
         unsavedEntries: () => Backend.UnsavedEntries().then((p) => p ?? []),
+        openChildren: () => Backend.OpenChildren().then((p) => p ?? []),
         guardClose,
         onEntrySaved: (handler) => {
           onWindowEvent(ENTRY_SAVED, handler).catch((err) => console.error("listening for saved files failed", err));
@@ -179,6 +180,7 @@ async function main(): Promise<void> {
         setNavOrder: (rows) => Backend.SetNavOrder(rows),
         onChildSwitched,
         unsavedMerges: () => Backend.UnsavedMerges().then((p) => p ?? []),
+        openChildren: () => Backend.OpenChildren().then((p) => p ?? []),
         copy: (text) => Clipboard.SetText(text),
         onChanged: (handler) => {
           onWindowEvent(CONFLICTS_CHANGED, handler).catch((err) => console.error("listening for changes failed", err));

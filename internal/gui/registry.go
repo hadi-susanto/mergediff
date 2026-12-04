@@ -310,6 +310,18 @@ func (w *Windows) openMerges(parent string, dirtyOnly bool) []string {
 	return w.openChildren(parent, mergeKeyPrefix, dirtyOnly)
 }
 
+// openWindows returns the paths of every file parent has open in a child
+// window (directory entries, merges, Show changes), sorted, so a list can
+// ask before closing them with it.
+func (w *Windows) openWindows(parent string) []string {
+	var out []string
+	for _, prefix := range []string{entryKeyPrefix, mergeKeyPrefix, changesKeyPrefix} {
+		out = append(out, w.openChildren(parent, prefix, false)...)
+	}
+	sort.Strings(out)
+	return out
+}
+
 // openChildren returns the paths of parent's child windows whose key
 // starts with prefix (mergeKeyPrefix, entryKeyPrefix), sorted; with
 // dirtyOnly, only those with unsaved edits.

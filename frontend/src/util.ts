@@ -15,6 +15,18 @@ export function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
+/** At most this many paths are listed in openWindowsText. */
+const OPEN_WINDOWS_LISTED = 10;
+
+/** The question before closing a list whose child windows are still open. */
+export function openWindowsText(paths: readonly string[]): string {
+  if (paths.length === 1) return `${paths[0]} is still open in another window.\n\nClose it with the list?`;
+  const listed = paths.slice(0, OPEN_WINDOWS_LISTED);
+  const more = paths.length - listed.length;
+  const lines = more > 0 ? [...listed, `… and ${more} more`] : listed;
+  return `${paths.length} files are still open in other windows:\n${lines.join("\n")}\n\nClose them with the list?`;
+}
+
 /** A rejected call's message, without the "RuntimeError: " prefix. */
 export function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);

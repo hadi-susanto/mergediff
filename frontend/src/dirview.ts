@@ -52,6 +52,8 @@ export interface DirBackend {
   onEntrySaved(handler: () => void): void;
   /** Files open in diff windows from the list with unsaved edits. */
   unsavedEntries(): Promise<string[]>;
+  /** Files open in diff windows from the list. */
+  openChildren(): Promise<string[]>;
   /** Routes the window's close button to handler. */
   guardClose(handler: () => void): void;
 }
@@ -316,10 +318,11 @@ export function renderDirView(o: DirViewOptions): void {
     if (i >= 0 && list.select(i)) list.openCurrent();
   };
   // Closing the list closes the diff windows opened from it: ask first
-  // when one has unsaved edits (Esc, and the window's close button).
+  // when one is open (Esc, and the window's close button).
   const close = listClose({
     unsaved: o.backend.unsavedEntries,
     question: unsavedEntriesText,
+    open: o.backend.openChildren,
     focus: () => list.focus(),
     quit: () => o.backend.quit(EXIT_OK),
   });

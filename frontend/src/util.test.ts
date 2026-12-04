@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { baseName, errorMessage, plural } from "./util.ts";
+import { baseName, errorMessage, openWindowsText, plural } from "./util.ts";
 
 describe("util", () => {
   it("baseName takes either separator", () => {
@@ -17,5 +17,24 @@ describe("util", () => {
   it("errorMessage", () => {
     assert.equal(errorMessage(new Error("boom")), "boom");
     assert.equal(errorMessage("text"), "text");
+  });
+});
+
+describe("openWindowsText", () => {
+  it("names the one open file", () => {
+    assert.equal(openWindowsText(["a/b.txt"]), "a/b.txt is still open in another window.\n\nClose it with the list?");
+  });
+  it("lists several files", () => {
+    assert.equal(
+      openWindowsText(["a.txt", "b.txt"]),
+      "2 files are still open in other windows:\na.txt\nb.txt\n\nClose them with the list?",
+    );
+  });
+  it("lists at most 10, then how many more", () => {
+    const paths = Array.from({ length: 12 }, (_, i) => `f${i}.txt`);
+    const text = openWindowsText(paths);
+    assert.match(text, /^12 files are still open/);
+    assert.match(text, /\nf9\.txt\n… and 2 more\n\nClose them with the list\?$/);
+    assert.ok(!text.includes("f10.txt"));
   });
 });

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Directory diff: the list window, opening files in their own windows by
 # double-click and Enter, refusing files that cannot be opened, and closing
-# the list (which closes the files it opened) with exit 0.
+# the list (which asks first while files it opened are open, then closes
+# them) with exit 0.
 set -u
 source "$(dirname "$0")/lib.sh"
 SAMPLES=$ROOT/testdata/dev/dirdiff
@@ -100,8 +101,17 @@ check "End + Enter opens the last file" window_appears "mergediff — src/test/j
 
 focus "$LIST"
 ui key Escape
+check "closing the list with a file's window open asks first" ui find "LegacyCartCalculatorTest.java is still open in another window"
+ui click "Keep open"
+check "Keep open keeps both windows" test "$(app_windows)" -eq 2
+focus "$LIST"
+ui key Escape
+check "Esc asks again" eventually has "Keep open"
+# The list's buttons come first, so this is the dialog's Close, not the
+# file window's.
+ui click "Close"
 finish_app
-check "Esc closes the list: exit 0" test $RC -eq 0
+check "Close closes the list: exit 0" test $RC -eq 0
 check "the files' windows closed with it" test "$(app_windows)" -eq 0
 
 section "git difftool -d"
@@ -130,6 +140,10 @@ ui key End key Return
 check "opening a file from it works" window_appears "mergediff — c.txt"
 focus "$LIST"
 ui key Escape
+check "closing the list asks about the open window" eventually has "Keep open"
+# The list's buttons come first, so this is the dialog's Close, not the
+# file window's.
+ui click "Close"
 finish_app
 check "closing the list: git difftool exits 0" test $RC -eq 0
 check "no window left" test "$(app_windows)" -eq 0

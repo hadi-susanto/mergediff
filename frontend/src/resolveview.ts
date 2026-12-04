@@ -65,6 +65,8 @@ export interface ResolveBackend {
   onChildSwitched(handler: (path: string) => void): void;
   /** Files open in merge windows with unsaved edits. */
   unsavedMerges(): Promise<string[]>;
+  /** Files open in merge or Show changes windows from the list. */
+  openChildren(): Promise<string[]>;
   copy(text: string): Promise<void>;
   /** Calls handler when a merge window opens or closes. */
   onChanged(handler: () => void): void;
@@ -358,10 +360,11 @@ export function renderResolveView(o: ResolveViewOptions): void {
       .catch((err) => showError(`Could not copy: ${err}`));
   });
 
-  /** Closes the window, asking first when merge windows have unsaved edits. */
+  /** Closes the window, asking first while windows opened from it are open. */
   const close = listClose({
     unsaved: o.backend.unsavedMerges,
     question: unsavedText,
+    open: o.backend.openChildren,
     focus: () => list?.focus(),
     quit: () => o.backend.quit(EXIT_OK),
   });

@@ -116,6 +116,10 @@ ui sleep 1 key F7
 check "a folded group's file is skipped: none after c" notice "No next file in the list"
 focus "$LIST"
 ui key Escape
+check "closing the list asks about the open windows (a.txt, c.txt)" ui find "2 files are still open in other windows"
+# The list's buttons come first, so this is the dialog's Close, not the
+# file window's.
+ui click "Close"
 finish_app
 check "closing the list: exit 0" test $RC -eq 0
 
