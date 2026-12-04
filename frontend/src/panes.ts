@@ -28,8 +28,7 @@ function common(): Extension[] {
 /** The pane whose editor last had focus, the target of the search shortcuts. */
 let lastFocused: EditorView | null = null;
 
-// A read-only pane never takes focus (it is not editable), so a click
-// marks it as the target too.
+// A click marks a pane as the target too, before focus moves to it.
 const trackFocus = [
   EditorView.updateListener.of((u) => {
     if (u.focusChanged && u.view.hasFocus) lastFocused = u.view;
@@ -147,7 +146,15 @@ export function createReadOnlyPane(title: string, tooltip: string, text: string,
     parent: host,
     state: EditorState.create({
       doc: text,
-      extensions: [...common(), EditorState.readOnly.of(true), EditorView.editable.of(false), ...extensions],
+      extensions: [
+        ...common(),
+        EditorState.readOnly.of(true),
+        EditorView.editable.of(false),
+        // Not editable, so not focusable by default: Tab and a click still
+        // reach it, to select, copy and search with the keyboard.
+        EditorView.contentAttributes.of({ tabindex: "0", "aria-readonly": "true" }),
+        ...extensions,
+      ],
     }),
   });
   return { root, view, title: titleEl, afterTitle, actions };
