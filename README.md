@@ -253,7 +253,7 @@ Keyboard shortcuts (Cmd instead of Ctrl on macOS):
 | `Esc`               | cancel (asks first about unsaved edits); closes a diff, not a scratch window      |
 | `F5` / `Ctrl+Enter` | compare again (diff and scratch)                                                  |
 | `Ctrl+Shift+C`      | copy the file name of the focused pane (a merge: the Result)                      |
-| `Ctrl+Alt+Shift+C`  | open the copy-path menu (`Cmd+Option+Shift+C` on macOS): `↑` / `↓`, `Enter` or `1`–`4` copy, `Esc` closes |
+| `Ctrl+Alt+Shift+C`  | open the copy-path menu (`Cmd+Option+Shift+C` on macOS): `↑` / `↓`, `Enter` or `1`–`9` copy that row, `Esc` closes |
 
 `Ctrl+C` still copies the selected text. If your desktop takes
 `Ctrl+Alt+Shift+C` for itself, use the `▾` button in the pane header.
