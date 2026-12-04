@@ -152,6 +152,17 @@ func (w *Windows) UnsavedEntries(ctx context.Context) ([]string, error) {
 	return w.openChildren(name, entryKeyPrefix, true), nil
 }
 
+// OpenChildren returns the files the calling list window has open in child
+// windows (diff, merge or Show changes), so it can ask before closing
+// them with it.
+func (w *Windows) OpenChildren(ctx context.Context) ([]string, error) {
+	name, _, err := w.callerName(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return w.openWindows(name), nil
+}
+
 // SetDirty records whether the calling merge window's result, or a diff
 // window's panes, have unsaved edits.
 func (w *Windows) SetDirty(ctx context.Context, dirty bool) error {

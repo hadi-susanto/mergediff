@@ -154,6 +154,15 @@ export function MergeCounts(path: string): $CancellablePromise<session$0.MergeCo
 }
 
 /**
+ * OpenChildren returns the files the calling list window has open in child
+ * windows (diff, merge or Show changes), so it can ask before closing
+ * them with it.
+ */
+export function OpenChildren(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(624838428);
+}
+
+/**
  * OpenEntry opens a file of the calling window's directory comparison
  * (path relative, "/" separators) in a diff window of its own, or focuses
  * the window already showing it.
