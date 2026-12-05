@@ -50,3 +50,15 @@ tree) and each side's full path (the left one is Git's temporary copy):
 Grouped by directory (design mockup):
 
 ![Directory diff grouped by directory, dark theme](docs/mockups/mergediff-dir-diff-grouped-dark.png)
+
+## Show a commit (`mergediff show`)
+
+`mergediff show v1` on the sample repository from `scripts/dev/history-repo.sh`
+(`make dev-show`): the commit's header (subject, tag, short hash with its copy
+control, author, date and message), the filter bar and the eight files it
+changed, with the rename (`new ← old`), the mode-only change, the binary file,
+the symlink and the submodule. The selected file's row has the copy-path
+control (`⧉ ▾`); a double-click opens the file's read-only diff.
+
+![Show window, light theme](docs/screenshots/mergediff-show-light.png)
+![Show window, dark theme](docs/screenshots/mergediff-show-dark.png)

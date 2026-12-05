@@ -196,6 +196,51 @@ Save writes through it into your working tree; the list's row then shows
 the new line counts. The other side is a temporary copy: saving it changes
 nothing that lasts.
 
+## Viewing one commit: `mergediff show`
+
+`git difftool -d REV^!` shows what one commit changed in a directory diff,
+but it needs a configured tool, copies the files to temporary directories
+and cannot tell a rename from a delete and an add. `mergediff show` reads
+the commit itself and needs no configuration. Run it anywhere in the working
+tree:
+
+```sh
+mergediff show                  # HEAD
+mergediff show v1.2             # a tag; a branch, a hash, HEAD~3 ... work too
+mergediff show main~2 -- src/   # only the files under src/
+mergediff show -- pom.xml       # HEAD, limited to one file
+```
+
+The window has the commit's subject, refs, author, date and message, and the
+files it changed with their status (**M**odified, **A**dded, **D**eleted,
+**R**enamed: a rename lists `new/path ← old/path`) and the lines added and
+removed (from Git, so they are there at once). It filters, groups and opens
+files like the directory diff:
+
+- Double-click a file, or select it and press `Enter`, to open the file
+  before and after the commit in a diff window of its own. The window is
+  read-only: the panes are Git's versions, not files, so there is nothing to
+  save. `F7` twice at its last change loads the list's next file.
+- Binary files, symlinks, submodules, files over 5 MB and files that are not
+  valid UTF-8 cannot be opened; the status bar says why.
+- A merge commit is compared with its **first parent**; *Changes against*
+  at the top picks another parent. There is no combined diff.
+- A commit with no parent shows every file as added. A commit that changes
+  no file (an empty commit) opens with an empty list.
+- `PATH...` after `--` (relative to the current directory) limits the files.
+- Closing the list closes the files opened from it, asking first while one
+  is open. mergediff exits `0`.
+
+`show` only reads: it never changes the repository, the index or your
+working tree. It exits `2` outside a Git working tree, for a revision Git
+cannot resolve to a commit and with a `git` older than 2.11. To run it as a
+Git command (Git ignores an alias named `show`, which is built in):
+
+```sh
+git config --global alias.showgui '!f() { cd "${GIT_PREFIX:-.}" && mergediff show "$@"; }; f'
+git showgui v1.2
+```
+
 ## Comparing two directories without Git
 
 The same window works on any two directories:

@@ -1,6 +1,6 @@
 # Feature 7 — Show a commit: `mergediff show`
 
-> **Status: DRAFT (revision 1, 2026-12-05).** First of three specs: 09 (this one: the Git history backend and `show`), 10 (`log`, docs/specs/10-git-log.md), 11 (`compare`, docs/specs/11-git-compare.md). 10 and 11 build on what this one adds. Visual reference: `docs/mockups/mergediff-show-{light,dark}.png`.
+> **Status: DONE (2026-12-05).** Built as written, with the differences listed under "As built" at the end. First of three specs: 09 (this one: the Git history backend and `show`), 10 (`log`, docs/specs/10-git-log.md), 11 (`compare`, docs/specs/11-git-compare.md). 10 and 11 build on what this one adds. Visual reference: `docs/mockups/mergediff-show-{light,dark}.png`.
 
 Instructions for Claude Code. Read this file together with `CLAUDE.md` and `docs/architecture.md` ("Bound API", "Sessions", "List windows"); everything in `CLAUDE.md` (working rules, error handling, tests, versioning) still applies. Where this file and `CLAUDE.md` disagree, this file wins, and you update `CLAUDE.md` to match as part of the work (Phase 4).
 
@@ -61,7 +61,7 @@ Visual reference: `mergediff-show-{light,dark}.png` (colours follow the theme to
   - A renamed file's row shows `new/path ← old/path`; its tooltip has both paths and the similarity (`R87`).
   - A file mode change alone (`chmod`, file ↔ symlink ↔ file) is **Modified**; its Lines column says `mode 100644 → 100755` or `type change`.
   - Lines come from Git (`--numstat`): `+N −N`, `binary` for binary files. They arrive with the list (no background counting).
-  - Rows that cannot open a diff are blocked with a reason in the status bar, like the directory diff's: `binary`, `symlink`, `submodule`, `not UTF-8`, `larger than 5 MB`. Double-click or `Enter` on one says why, as there.
+  - Rows that cannot open a diff are blocked with a reason in the status bar, like the directory diff's: `binary`, `symlink`, `submodule`, `larger than 5 MB`. Double-click or `Enter` on one says why, as there. A file that is not valid UTF-8 is not known until it is read: it fails when opened, with a dialog.
 - **Opening a file** (double-click, `Enter`, `F7`): a child window, key `commit:<parent index>:<path>` (the commit is the window's own), title `<path> · <short>`. Left pane = the file at the parent (empty for an added file, labelled "absent"), right pane = the file at the commit (empty for a deleted file). Pane header label: `<file name> · <short rev>`, tooltip `<rev>:<path>`; for a rename the left one carries the old name and path. The language is detected from the new path.
 - **Status bar:** left the key hints (or why a file cannot open); right `N files · +A −D · mergediff <version>`.
 - **Keys** as in the directory diff: `↑`/`↓`, `Home`/`End`, `Enter`, `←`/`→` (groups), `F7` / `Shift+F7` (next / previous openable file, and open it), `Ctrl/Cmd+F` (filter), `Esc` (clear the filter, then close), the copy shortcuts (below).
@@ -127,8 +127,8 @@ type Change struct {
 ```
 
 - Git calls (all with `-z`, paths after `--`, through `gitexec.Run`):
-  - `log -1 -z --format=%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%D%x1f%s <rev>` for `Resolve` (decorations with `--decorate=short` so `%D` is the same as the user's `log.decorate`).
-  - `diff-tree -r -z -M --raw --no-commit-id <from> <to> -- <specs>` for the status, modes and renames, and `diff-tree -r -z -M --numstat <from> <to> -- <specs>` for the counts (two calls: numstat's `-z` rename record differs from raw's). `RootChanges` is `diff-tree --root` on the commit alone.
+  - `log -1 -z --format=%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%D%x1f%s <rev>` for `Resolve` (decorations with `--decorate=full`, so a branch named `feature/x` is not mistaken for a remote).
+  - `diff-tree -r -z -M --raw --no-commit-id <from> <to> -- <specs>` for the status, modes and renames, and `diff-tree -r -z -M --numstat <from> <to> -- <specs>` for the counts (two calls: numstat's `-z` rename record differs from raw's). `RootChanges` is `Changes` from the empty tree (`hash-object -t tree --stdin`, so it also works with SHA-256 repositories).
   - `cat-file --filters <rev>:<path>` for the content: the same smudge and line-ending conversion a checkout applies, as `gitconflict.Repo.Content` does for stages. Size first with `cat-file -s <rev>:<path>` against `textio.MaxOpenSize`, so a huge blob is never read.
 - Merge detection by `len(Parents) > 1`. First parent is the default.
 - **A symlink or submodule** (`Mode` 120000 / 160000) is listed but not openable.
@@ -194,6 +194,18 @@ CLAUDE.md (Goal line and Features list, Command-line interface and Reserved word
 3. **Reserved word** `show` (recommended; the CLI already treats `resolve` this way) vs `history show`.
 4. **The empty-commit case** opens a window saying "No file changed" (decided above) vs printing and exiting 0 as `resolve` does.
 5. **`F7` next file** in a commit's file windows works (decided above; the alternative is to leave history windows out of it like Show changes).
+
+## As built
+
+Differences from the text above, all small:
+
+- `githistory` also has `Sizes` (one `cat-file --batch-check` for the whole list), so a file over 5 MB is blocked in the list; `not UTF-8` is only found when the file is opened (reading every blob to list a large commit would be slow).
+- `Change` has `IsSymlink`, `IsSubmodule` and `ModeOnly`; `ShowSession.Changes` returns `FileChange` rows with statuses spelled `modified` / `added` / `deleted` / `renamed` and a `Blocked` reason.
+- A file window's key is `commit:<parent>:<path>`; for next file `navPrefix` keeps `commit:<parent>:` as the prefix so the path that follows is the list's own.
+- The header lives in the toolbar as a heading (subject, tag and refs are one accessible name); `Show full message ▸` appears only when the body is longer than two lines.
+- `make dev-show` takes `REV=` (default `v1`; `HEAD~1` is the merge).
+- SCREENSHOT.md has a "Show a commit" section with screenshots of the real window (`docs/screenshots/mergediff-show-{light,dark}.png`, `make dev-show`, `REV=v1`).
+- Open decisions 1, 2, 4 and 5 were confirmed as written (purple token, collapsed message, empty commit opens a window, next file works); 3 (the reserved word) stayed.
 
 ## Finishing
 

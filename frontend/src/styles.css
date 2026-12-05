@@ -1358,6 +1358,9 @@ body {
 }
 
 .show-title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

@@ -42,7 +42,7 @@ open_and_close() {
 cd "$WORK" || exit 1
 printf 'one\ntwo\n' >a.txt
 printf 'one\nTWO\n' >b.txt
-for name in help version settings resolve; do printf '%s\n' "$name" >"$name"; done
+for name in help version settings resolve show; do printf '%s\n' "$name" >"$name"; done
 mkdir dir
 
 section "help and version"
@@ -82,6 +82,11 @@ expect_usage "--theme: invalid value" a.txt b.txt --theme blue
 expect_usage "--theme given more than once" --theme dark a.txt b.txt --theme=light
 expect_usage "--auto-apply does not take a value" a.txt a.txt b.txt -o m --auto-apply=yes
 expect_usage "-o is not valid with resolve" resolve -o m.txt
+expect_usage "-o is not valid with show" show -o m.txt
+expect_usage "--auto-apply is not valid with show" show --auto-apply
+expect_usage "show takes one revision, got 2" show a b
+expect_usage "show takes one revision, got 2" show a src
+expect_usage "show takes one revision, not the range" show a..b
 expect_usage "LEFT dir is a directory but RIGHT a.txt is a file" dir a.txt
 expect_usage "LEFT a.txt is a file but RIGHT dir is a directory" a.txt dir
 
@@ -99,6 +104,8 @@ open_and_close "settings ↔ b.txt" -- settings b.txt
 check "-- settings b.txt: diff closes with exit 0" test $RC -eq 0
 open_and_close "resolve ↔ b.txt" ./resolve b.txt
 check "./resolve b.txt: diff closes with exit 0" test $RC -eq 0
+open_and_close "show ↔ b.txt" -- show b.txt
+check "-- show b.txt: diff closes with exit 0" test $RC -eq 0
 open_and_close "help ↔ version" -- help version
 check "-- help version: diff closes with exit 0" test $RC -eq 0
 open_and_close "b.txt ↔ settings" b.txt settings
@@ -116,6 +123,8 @@ cli help settings
 check "help settings: settings usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'mergediff settings get KEY' '$WORK/out' && ! grep -qF 'mergediff resolve' '$WORK/out'"
 cli help resolve
 check "help resolve: general usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'mergediff resolve' '$WORK/out'"
+cli help show
+check "help show: general usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'mergediff show [REV]' '$WORK/out'"
 cli version
 check "version: exit 0" test $RC -eq 0
 check "version: 'mergediff DATE (COMMIT)'" grep -qE '^mergediff [^ ]+ \([^)]+\)$' "$WORK/out"

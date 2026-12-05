@@ -147,7 +147,8 @@ function renderHeader(
 ): HTMLElement {
   const head = el("div", "show-head");
 
-  const title = el("div", "show-title");
+  // A heading, so the subject and the refs are one accessible name.
+  const title = el("h1", "show-title");
   title.append(el("span", "show-subject", c.subject));
   if (c.merge) title.append(el("span", "tag show-merge", "Merge"));
   for (const r of c.refs ?? [])
