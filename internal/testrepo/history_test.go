@@ -23,3 +23,20 @@ func TestHistoryShape(t *testing.T) {
 		t.Errorf("the empty commit changed the tree")
 	}
 }
+
+func TestCrissCrossShape(t *testing.T) {
+	h := CrissCross(t)
+	bases := strings.Fields(h.Git("merge-base", "--all", "left", "right"))
+	if len(bases) != 2 || !(strings.Contains(strings.Join(bases, " "), h.Commit["l1"]) && strings.Contains(strings.Join(bases, " "), h.Commit["r1"])) {
+		t.Errorf("merge bases %v, want l1 and r1", bases)
+	}
+	if got := h.Git("rev-parse", "HEAD"); got != h.Commit["l2"] {
+		t.Errorf("HEAD is %s, want l2", got)
+	}
+	if got := h.Git("rev-list", "--max-parents=0", "other"); got != h.Commit["other"] {
+		t.Errorf("other is not a root: %s", got)
+	}
+	if len(h.Commit) != 8 {
+		t.Errorf("%d commits named, want 8", len(h.Commit))
+	}
+}
