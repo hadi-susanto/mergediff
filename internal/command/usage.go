@@ -61,7 +61,6 @@ func settingsFlagsUsage() string {
 }
 
 const settingsUsage = `Usage:
-  mergediff show [REV] [-- PATH...]                       show one Git commit: its files and their diffs
   mergediff settings [list]           show every setting, its value and where it comes from
   mergediff settings get KEY          print one setting's value
   mergediff settings set KEY VALUE    save a setting in the config file
