@@ -14,7 +14,7 @@ WAILS3 ?= wails3
 ARGS ?= testdata/dev/local.go testdata/dev/remote.go
 
 .DEFAULT_GOAL := help
-.PHONY: help deps dev dev-resolve dev-dirdiff dev-difftool build test test-backend test-frontend vet typecheck check e2e version clean \
+.PHONY: help deps dev dev-resolve dev-dirdiff dev-difftool dev-show build test test-backend test-frontend vet typecheck check e2e version clean \
 	release release-dry-run release-preflight
 REPO_URL := https://github.com/hadi-susanto/mergediff
 
@@ -51,6 +51,15 @@ dev-difftool: ## Run a real git difftool -d with hot reload on a fresh sample re
 	git -C "$(DEV_DIFFTOOL)" \
 	  -c difftool.mergediff-dev.cmd='cd "$(CURDIR)" && MERGEDIFF_DEV_ARGS="$$LOCAL $$REMOTE" $(WAILS3) dev' \
 	  difftool -d --no-prompt --tool=mergediff-dev HEAD
+
+# The history sample repository `make dev-show` creates afresh.
+DEV_HISTORY := $(CURDIR)/bin/dev-history
+REV ?= v1
+
+dev-show: ## Run mergediff show (REV=v1; HEAD~1 is a merge) with hot reload on a fresh history repository
+	rm -rf "$(DEV_HISTORY)"
+	scripts/dev/history-repo.sh "$(DEV_HISTORY)"
+	MERGEDIFF_DEV_DIR="$(DEV_HISTORY)" MERGEDIFF_DEV_ARGS="show $(REV)" $(WAILS3) dev
 
 build: ## Build the production binary into bin/ (UNIVERSAL=1: macOS arm64+amd64)
 ifeq ($(UNIVERSAL),1)
