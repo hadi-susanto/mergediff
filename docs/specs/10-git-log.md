@@ -1,6 +1,6 @@
 # Feature 8 — Browse history: `mergediff log`
 
-> **Status: READY (revision 2, 2026-12-05; decisions confirmed by the maintainer).** Second of three specs; needs Feature 7 (docs/specs/09-git-show.md, as built: `internal/gitexec`, `internal/githistory`, `ShowSession`, the file list of a commit, read-only file windows, the `revision` copy kind, per-command help). Visual reference: `docs/mockups/mergediff-log-{light,dark}.png` (approved).
+> **Status: DONE (revision 2, 2026-12-05; built 2026-12-05, see "As built").** Second of three specs; needs Feature 7 (docs/specs/09-git-show.md, as built: `internal/gitexec`, `internal/githistory`, `ShowSession`, the file list of a commit, read-only file windows, the `revision` copy kind, per-command help). Visual reference: `docs/mockups/mergediff-log-{light,dark}.png` (approved).
 
 Instructions for Claude Code. Read this file together with `CLAUDE.md`, `docs/architecture.md` and spec 09; everything in `CLAUDE.md` still applies. Where this file and `CLAUDE.md` disagree, this file wins, and you update `CLAUDE.md` to match (Phase 3).
 
@@ -138,6 +138,20 @@ RefreshLog(ctx) error                                          // F5: re-resolve
 7. **A separate sample repository**, `scripts/dev/log-repo.sh`; `history-repo.sh` stays as `show` uses it.
 8. **An empty repository is an error** (exit `2`), not "no commits to show".
 9. **The 5,000-commit check** is an e2e step on a repository the script generates.
+
+## As built
+
+Differences from the text above, all small:
+
+- Two more bound methods: `LogCount` (waits for the background count; the pill shows `N loaded` until it answers, and `Commits` pages carry the total once it is known) and `LogRowCopyChoices(hash, path)` (the row copy menu needs the commit). `CommitRow` carries `parents` (the row's `· N parents`).
+- The background count is not cancelled when the window closes: `rev-list --count` is quick and its answer is dropped.
+- With `-- PATH`, Git's history simplification applies as in `git log -- PATH`: a merge that brings a path in unchanged from one side is not listed.
+- Git's log options (`--graph`, `--author`, `--since`, `--grep`, `--all`, `--first-parent`, `--follow`, `-p`, ...) are unknown options whose message points at the window's filter; `^REV` is a usage error naming `A..B`. `show A..B` now suggests `mergediff log A..B`.
+- `keys.ts`: Ctrl/Cmd+Enter is its own `submit` action; views without one (diff, scratch) still compare again with it.
+- `copymenu.ts` takes `labels` for the tooltips ("Copy the commit hash", "Copy commit…"); the default stays "file name" / "path".
+- `log-repo.sh` dates its commits up to an hour before it runs, so the relative dates read like a live repository; one commit in a hundred changes two files (next file in a Show window). Its merges carry the topic's file (fast-import does not merge trees).
+- `log.sh` includes the 5,000-commit check (opened, counted and scrolled to the first commit within 10 s each).
+- A Show window opened from the log takes part in next file (checked in `log.sh` and `gui/log_test.go`); closing the log closes it and its own file windows.
 
 ## Finishing
 

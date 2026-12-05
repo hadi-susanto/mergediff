@@ -28,7 +28,7 @@ mergediff/
   internal/
     cliargs/              # Command-line tokenizer: flags (one table) and positionals → immutable Option
     command/              # The commands: Select (reserved words, --), one file per command
-                          #   (help, version, settings, diff, scratch, merge, resolve, show), Env, usage texts,
+                          #   (help, version, settings, diff, scratch, merge, resolve, show, log), Env, usage texts,
                           #   exit codes, one usage text per command; window.go loads settings and opens the window via Env
     testrepo/             # Tests only: Conflicted (a Git repository stopped by a conflicted merge) and
                           #   History (commits to read: renames, a merge, binary, symlink, submodule, ...)
@@ -41,7 +41,8 @@ mergediff/
     session/              # What a window shows: the Session interface (View, ExitCode) and one
                           #   type per file: DiffSession, ScratchSession (Compare), MergeSession,
                           #   DirDiffSession (comparison in the background), ResolveSession,
-                          #   ShowSession (show.go: a commit's header and files);
+                          #   ShowSession (show.go: a commit's header and files),
+                          #   LogSession (log.go: a range of commits, paged; a ShowSession per commit);
                           #   view.go: View / Texts / MergeView, the JSON the frontend gets;
                           #   copypath.go: copy-path choices (name, common folder, repo, full)
     gitconflict/          # Git access for `resolve`: repo, unmerged list, stages, accept, operation,
@@ -49,8 +50,9 @@ mergediff/
     gitexec/              # Running git for the packages below: Run (one runner, read and write alike),
                           #   errors (ErrNoGit, ErrNotWorkTree, ErrGitTooOld, ErrOutsideRepo,
                           #   ErrUnknownRevision), Version, Repo (Open, Top, Pathspecs, Abs)
-    githistory/           # Read-only Git history for `show`: Resolve, Message, Changes (two trees),
-                          #   RootChanges, Content (a file at a revision), Sizes
+    githistory/           # Read-only Git history for `show` and `log`: Resolve, Message, Changes (two
+                          #   trees), RootChanges, Content (a file at a revision), Sizes; log.go:
+                          #   ParseRange (REF, A..B, A...B), Commits (a page), Count
     textio/               # Reading/writing files, line endings, binary detection, atomic writes
     crash/                # crash.Go / crash.Guard: background goroutines' panics reach main's report
     diff/                 # Line diff wrapper + character-level diff
@@ -104,12 +106,18 @@ mergediff/
       resolveview.ts      # Conflicts window (mergediff resolve)
       show-core.ts        # DOM-free Show window logic: rows, Lines column, chips, header texts
       showview.ts         # Show window (mergediff show)
+      commitpanel.ts      # A commit's header (subject, refs, hash, message, parent picker): show, log
+      changelist.ts       # A commit's files: filter bar + FileList + opening, keys, copy: show, log
+      log-core.ts         # DOM-free Log window logic: top bar texts, commit filter, dates, copy menu
+      commitlist.ts       # The Log window's virtual commit list (two-line rows, 52 px)
+      logview.ts          # Log window (mergediff log)
       styles.css
   bin/                    # Build output (gitignored)
   scripts/e2e/            # End-to-end UI tests (make e2e; Linux/X11)
   scripts/dev/            # conflict-repo.sh: the mockups' conflicted sample repository;
                           #   difftool-repo.sh: a repository with uncommitted changes (make dev-difftool);
-                          #   history-repo.sh: a repository with history (make dev-show)
+                          #   history-repo.sh: a repository with history (make dev-show);
+                          #   log-repo.sh: ~300 commits, branches, tags, merges (make dev-log)
   scripts/ci/             # Release workflow helpers (version-from-tag.sh)
   .github/workflows/release.yml   # Triggered by pushing a vYYYY-MM-DD tag
   docs/mockups/           # UI design reference (CLAUDE.md, "Design reference")
@@ -120,11 +128,14 @@ mergediff/
     mergediff-copy-path-{diff,difftool,merge}-{light,dark}.png  # copy path (docs/specs/06-…)
     mergediff-copy-path-{dirdiff,resolve}-{light,dark}.png      # copy path in lists (docs/specs/07-…)
     mergediff-show-{light,dark}.png                             # show a commit (docs/specs/09-…)
+    mergediff-log-{light,dark}.png                              # browse history (docs/specs/10-…)
   docs/screenshots/       # Screenshots of the real app (shown in SCREENSHOT.md)
     mergediff-{light,dark}.png                        # testdata/dev merge, 1280×400
     mergediff-resolve{,-grouped}-{light,dark}.png     # conflict-repo.sh, 1400×860
     mergediff-copy-path-{light,dark}.png              # testdata/dev/dirdiff file, menu open, 1280×400
     mergediff-dirdiff-{light,dark}.png                # difftool-repo.sh via git difftool -d, row menu open, 1280×680
+    mergediff-show-{light,dark}.png                   # history-repo.sh, mergediff show v1, 1400×900
+    mergediff-log-{light,dark}.png                    # log-repo.sh, mergediff log, 1400×900
   docs/architecture.md    # This file: file map, Wails setup, bound API, sessions, list windows
   docs/release.md         # Versioning, Makefile targets, release workflow
   docs/history.md         # Phases and features as they were built
@@ -138,6 +149,7 @@ mergediff/
     07-copy-path-in-lists.md          # Feature 5: copy path in the directory diff and Conflicts window (done)
     08-next-file.md                   # Feature 6: next / previous file with F7 twice (done)
     09-git-show.md                    # Feature 7: mergediff show, one Git commit (done)
+    10-git-log.md                     # Feature 8: mergediff log, browse history (done)
   .gitignore              # Must cover all build/dev output (docs/release.md, "Makefile")
   Makefile                # Dev, build, test and release automation
   LICENSE                 # MIT
@@ -231,10 +243,11 @@ type Session interface {
 // DiffSession (files, a directory diff's entry, Show changes), ScratchSession,
 // MergeSession (Save), DirDiffSession (DirEntries, DirStats, DirProgress, Entry, RowCopyChoices),
 // ResolveSession (Conflicts, Accept, Remaining, MergeCounts, Edited, Merge, Changes, RowCopyChoices),
-// ShowSession (Commit, Changes, OpenFile, RowCopyChoices)
+// ShowSession (Commit, Changes, OpenFile, RowCopyChoices),
+// LogSession (Info, Commits, Count, Commit, Changes, OpenFile, RowCopyChoices, ShowFor, Refresh)
 
 type View struct {
-	Mode  Mode       `json:"mode"`  // "merge" | "diff" | "scratch" | "dirdiff" | "resolve" | "show"
+	Mode  Mode       `json:"mode"`  // "merge" | "diff" | "scratch" | "dirdiff" | "resolve" | "show" | "log"
 	Title string     `json:"title"` // file name(s) for the window title
 	Paths []string   `json:"paths"` // merge: BASE LOCAL REMOTE MERGED; diff, dirdiff: LEFT RIGHT; resolve: top level
 	Text  *Texts     `json:"text"`  // diff, scratch, merge: the two side panes; null otherwise
@@ -285,13 +298,22 @@ ShowChanges(ctx, path) error              // resolve: modify/delete diff window 
 ShowCommit(ctx) (session.CommitView, error) // show: the header: message, refs, parents
 CommitChanges(ctx, parent int) ([]session.FileChange, error) // show: the files against parent (0-based)
 OpenCommitFile(ctx, parent int, path string) error // show: read-only diff window ("commit:<parent>:<path>")
+LogInfo(ctx) (session.LogInfo, error)     // log: the range as typed, PATH limits, -n
+Commits(ctx, offset, n int) (session.CommitPage, error) // log: a page of commits, the total when known
+LogCount(ctx) (int, error)                // log: waits for the background count
+LogCommit(ctx, hash string) (session.CommitView, error) // log: a listed commit's header
+LogChanges(ctx, hash string, parent int) ([]session.FileChange, error) // log: its files
+OpenLogFile(ctx, hash string, parent int, path string) error // log: read-only diff ("logfile:<hash>:<parent>:<path>")
+OpenLogShow(ctx, hash string) error       // log: the commit in a Show window ("show:<hash>")
+LogRowCopyChoices(ctx, hash, path string) ([]session.CopyChoice, error) // log: a file of a listed commit
+RefreshLog(ctx) error                     // log: F5, resolve the range again
 UnsavedMerges(ctx) ([]string, error)      // resolve: merge windows with unsaved edits
 SetDirty(ctx, dirty bool) error           // merge or diff window: unsaved edits
 SaveSide(ctx, side, text string, force bool) error // diff: write one pane's file; scratch: refused
 OpenFile(ctx, side string) (session.PaneFile, error) // diff, scratch: file dialog + OpenSide; Path "" = cancelled
 DirRecheck(ctx) ([]session.EntryUpdate, error) // dirdiff: entries saved from their windows, compared again
 UnsavedEntries(ctx) ([]string, error)     // dirdiff: diff windows with unsaved edits
-OpenChildren(ctx) ([]string, error)       // dirdiff, resolve, show: files open in child windows (entry, merge, changes, commit)
+OpenChildren(ctx) ([]string, error)       // dirdiff, resolve, show, log: files open in child windows (entry, merge, changes, commit, logfile, show)
 CopyChoices(ctx, pane string) ([]session.CopyChoice, error) // diff: "left" | "right"; merge: "result"
 RowCopyChoices(ctx, path string) ([]session.CopyChoice, error) // dirdiff, resolve, show: one listed file
 SetNavOrder(ctx, rows []NavRow) error      // dirdiff, resolve, show: the files in the order shown
@@ -377,11 +399,27 @@ missing side), titled `<path> · <short>`. A merge commit is compared with
 its first parent unless the window asks for another; there is no combined
 diff.
 
+**Log sessions** (`session.StartLog`, `internal/session/log.go`): the range
+is resolved to full hashes (`githistory.ParseRange`: `A..B` excludes A,
+`A...B` excludes `merge-base --all`; an unborn `HEAD` is `ErrNoCommitsYet`)
+and read a page at a time (`Commits`, `log -z --skip --max-count`), at most
+`-n` and at most 20,000 in all; none at the start is `ErrNoCommits` (the
+command prints "no commits to show" and exits 0). The size is counted in the
+background (`rev-list --count`, `crash.Go`). Only listed hashes are served:
+each has a `ShowSession` (an LRU of 50) that gives its header, files, file
+windows and copy choices, and `ShowFor` builds a new one for a commit opened
+in a Show window. `Refresh` (F5) resolves the range again and drops it all.
+A Log window's file windows (`logfile:`) take no part in next file (the
+panel's files change with the selected commit); its `show:` windows do,
+inside themselves. Closing the log closes both, and a Show window's own
+file windows with it (closing is transitive).
+
 **`internal/gitexec` and `internal/githistory`** (no Wails imports):
 `gitexec` is the one place git is run (`-C <dir> -c core.quotepath=off
 --literal-pathspecs`, `LC_ALL=C`) and finds the working tree; `gitconflict`
 embeds its `Repo`. `githistory` runs only read commands
-(`rev-parse`, `log`, `diff-tree`, `cat-file`, `hash-object` on stdin): a test
+(`rev-parse`, `log`, `rev-list`, `merge-base`, `symbolic-ref`, `diff-tree`,
+`cat-file`, `hash-object` on stdin): a test
 compares the repository and the working tree byte for byte before and after
 every method. `Changes` is `diff-tree -r -z -M --raw` joined with `--numstat
 -z` by path (renames come with two paths in both; a binary file counts `-1`);
@@ -537,6 +575,35 @@ and `--tag-*` for tag chips are new).
   (`listClose` asks while a file window is open; nothing can be unsaved);
   choosing another parent loads that list (an older answer is dropped by a
   ticket) and sends the new order for next file.
+
+### Log window (`logview.ts`)
+
+`docs/mockups/mergediff-log-*.png` are the visual reference; docs/specs/10-git-log.md
+has the full behaviour.
+
+- Title `mergediff — History · <repo>`. The toolbar: `History of <range>`
+  (`HEAD` when none), `· under <paths>`, and a pill: `N commits`, or
+  `N loaded` until the background count arrives.
+- Left (470 px, resizable with the divider): the commit filter
+  (case-insensitive: subject, author, hashes, refs; over the commits loaded
+  so far, with "Filtering N loaded commits · Load all" in the status bar)
+  and `commitlist.ts`: two-line rows (subject, `Merge` tag, ref chips;
+  `<short> · <author> · <relative date>`, `· N parents`), the next page asked
+  for near the end (`Loading more…`, or the error with Retry), `End` loads
+  all, the selected row has the commit copy control (short hash, full hash,
+  subject, both).
+- Right: `commitpanel.ts` (the header, parent picker) and `changelist.ts`
+  (the Show window's filter bar and file list; its filter, chip and grouping
+  stay while another commit is selected). A selection is read after 120 ms;
+  an older reply is dropped (ticket).
+- Keys: `↑`/`↓`, `PageUp`/`PageDown`, `Home`/`End` in the commits; `Enter` or
+  `→` to the files, `←` back; `Ctrl/Cmd+Enter` or a double-click on a commit
+  opens it in a Show window (`keys.ts`'s `submit`, which falls back to
+  `refresh` in the diff windows); `F7` opens the selected commit's next file;
+  `F5` reloads from the top, keeping the selection; `Ctrl/Cmd+F` the focused
+  side's filter; `Esc` clears it, then closes (asking while windows are
+  open).
+- Status bar: the hint; right, `N commits · mergediff <version>`.
 
 ### Conflicts window (`resolveview.ts`)
 

@@ -62,3 +62,13 @@ control (`⧉ ▾`); a double-click opens the file's read-only diff.
 
 ![Show window, light theme](docs/screenshots/mergediff-show-light.png)
 ![Show window, dark theme](docs/screenshots/mergediff-show-dark.png)
+
+## Browse history (`mergediff log`)
+
+`mergediff log` on the sample repository from `scripts/dev/log-repo.sh`
+(`make dev-log`): the commit list on the left (a merge with its `Merge` tag
+and `HEAD → main`, a remote-tracking ref), the selected commit with its copy
+control, and on the right its header and files, as in the Show window:
+
+![Log window, light theme](docs/screenshots/mergediff-log-light.png)
+![Log window, dark theme](docs/screenshots/mergediff-log-dark.png)
