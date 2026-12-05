@@ -22,7 +22,8 @@ func (h Help) Run(env Env) (int, error) {
 // helpTopics are the topics "mergediff help TOPIC" knows.
 var helpTopics = map[string]string{
 	"settings": settingsUsage,
-	"resolve":  Usage, // resolve is described in the general usage
+	"resolve":  Usage, // resolve and show are described in the general usage
+	"show":     Usage,
 }
 
 // newHelp checks "mergediff help [TOPIC]"; args are the positionals after
@@ -38,7 +39,7 @@ func newHelp(opt cliargs.Option, args []string) (Command, error) {
 		if text, ok := helpTopics[args[0]]; ok {
 			return Help{text: text}, nil
 		}
-		return nil, usagef("unknown help topic %q (known: resolve, settings)", args[0])
+		return nil, usagef("unknown help topic %q (known: resolve, settings, show)", args[0])
 	}
 	return nil, usagef("help takes at most one topic, got %d", len(args))
 }

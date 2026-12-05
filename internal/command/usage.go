@@ -15,19 +15,21 @@ var Usage = `Usage:
   mergediff LEFTDIR RIGHTDIR                              compare two directories (git difftool -d)
   mergediff                                               scratch diff: paste text into both panes
   mergediff resolve [--auto-apply] [--] [PATH...]         list Git's merge conflicts and resolve them
+  mergediff show [REV] [-- PATH...]                       show one Git commit: its files and their diffs
   mergediff settings [list | get KEY | set KEY VALUE | unset KEY | path]
                                                           view or change saved settings
   mergediff help [settings]                               this help, or the settings commands
   mergediff version | --version                           print the version
   mergediff --help
 
-help, version, settings and resolve are reserved words: as the first path
+help, version, settings, resolve and show are reserved words: as the first path
 they name a command. For a file with one of these names, put -- before the
 paths (preferred) or write ./NAME; options go before --:
   mergediff -- help other.txt
   mergediff -o MERGED -- help local remote
 resolve lists the conflicts under PATH... (relative to the current directory),
-or all of the repository's.
+or all of the repository's. show opens REV (default HEAD) of the Git repository
+containing the current directory; PATH... limits the files listed.
 
 Options:
   -o, --output MERGED   file the merge result is written to (required for a merge)
@@ -38,10 +40,10 @@ Options:
 
 ` + settingsFlagsUsage() + `
 Exit codes:
-  0  merge saved with all conflicts resolved, diff or directory window closed,
-     or no conflicts left when resolve closes
+  0  merge saved with all conflicts resolved, diff, directory or show window
+     closed, or no conflicts left when resolve closes
   1  cancelled, or closed with unresolved conflicts or unsaved changes
-  2  usage or I/O error
+  2  usage or I/O error; show: not in a Git working tree, unknown revision
 `
 
 // settingsFlagsUsage describes the --KEY VALUE flags of the registered settings.
@@ -59,6 +61,7 @@ func settingsFlagsUsage() string {
 }
 
 const settingsUsage = `Usage:
+  mergediff show [REV] [-- PATH...]                       show one Git commit: its files and their diffs
   mergediff settings [list]           show every setting, its value and where it comes from
   mergediff settings get KEY          print one setting's value
   mergediff settings set KEY VALUE    save a setting in the config file
