@@ -155,6 +155,95 @@ func (w *Windows) OpenCommitFile(ctx context.Context, parent int, path string) e
 	return w.openCommitFile(name, win, parent, path)
 }
 
+// LogInfo returns the calling Log window's range as typed, its PATH limits
+// and its -n limit.
+func (w *Windows) LogInfo(ctx context.Context) (session.LogInfo, error) {
+	log, err := callerAs[*session.LogSession](w, ctx, "LogInfo")
+	if err != nil {
+		return session.LogInfo{}, err
+	}
+	return log.Info(), nil
+}
+
+// Commits returns up to n commits of the calling Log window's list from
+// offset, with the total when it is known.
+func (w *Windows) Commits(ctx context.Context, offset, n int) (session.CommitPage, error) {
+	log, err := callerAs[*session.LogSession](w, ctx, "Commits")
+	if err != nil {
+		return session.CommitPage{}, err
+	}
+	return log.Commits(offset, n)
+}
+
+// LogCount waits for the number of commits in the calling Log window's range
+// (counted in the background) and returns it.
+func (w *Windows) LogCount(ctx context.Context) (int, error) {
+	log, err := callerAs[*session.LogSession](w, ctx, "LogCount")
+	if err != nil {
+		return 0, err
+	}
+	return log.Count()
+}
+
+// LogCommit returns the header of a commit the calling Log window lists.
+func (w *Windows) LogCommit(ctx context.Context, hash string) (session.CommitView, error) {
+	log, err := callerAs[*session.LogSession](w, ctx, "LogCommit")
+	if err != nil {
+		return session.CommitView{}, err
+	}
+	return log.Commit(hash)
+}
+
+// LogChanges returns the files a commit the calling Log window lists changed
+// against its parent number parent (0-based).
+func (w *Windows) LogChanges(ctx context.Context, hash string, parent int) ([]session.FileChange, error) {
+	log, err := callerAs[*session.LogSession](w, ctx, "LogChanges")
+	if err != nil {
+		return nil, err
+	}
+	return log.Changes(hash, parent)
+}
+
+// OpenLogFile opens a file of a commit the calling Log window lists in a
+// read-only diff window of its own, or focuses the window already showing it.
+func (w *Windows) OpenLogFile(ctx context.Context, hash string, parent int, path string) error {
+	name, win, err := w.callerName(ctx)
+	if err != nil {
+		return err
+	}
+	return w.openLogFile(name, win, hash, parent, path)
+}
+
+// OpenLogShow opens a commit the calling Log window lists in a Show window
+// of its own, or focuses the one already showing it.
+func (w *Windows) OpenLogShow(ctx context.Context, hash string) error {
+	name, win, err := w.callerName(ctx)
+	if err != nil {
+		return err
+	}
+	return w.openLogShow(name, win, hash)
+}
+
+// LogRowCopyChoices lists the ways to copy the path of a file of a commit
+// the calling Log window lists.
+func (w *Windows) LogRowCopyChoices(ctx context.Context, hash, path string) ([]session.CopyChoice, error) {
+	log, err := callerAs[*session.LogSession](w, ctx, "LogRowCopyChoices")
+	if err != nil {
+		return nil, err
+	}
+	return log.RowCopyChoices(hash, path)
+}
+
+// RefreshLog resolves the calling Log window's range again and drops what it
+// read (F5): new commits show.
+func (w *Windows) RefreshLog(ctx context.Context) error {
+	log, err := callerAs[*session.LogSession](w, ctx, "RefreshLog")
+	if err != nil {
+		return err
+	}
+	return log.Refresh()
+}
+
 // ShowChanges opens a modify/delete conflict's changes in a diff window.
 func (w *Windows) ShowChanges(ctx context.Context, path string) error {
 	name, win, err := w.callerName(ctx)
@@ -185,8 +274,8 @@ func (w *Windows) UnsavedEntries(ctx context.Context) ([]string, error) {
 }
 
 // OpenChildren returns the files the calling list window has open in child
-// windows (diff, merge, Show changes or a commit's file), so it can ask before closing
-// them with it.
+// windows (diff, merge, Show changes, a commit's file, or a Log window's
+// file or commit), so it can ask before closing them with it.
 func (w *Windows) OpenChildren(ctx context.Context) ([]string, error) {
 	name, _, err := w.callerName(ctx)
 	if err != nil {
