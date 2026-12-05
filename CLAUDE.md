@@ -105,7 +105,8 @@ mergediff resolve [--auto-apply] [--] [PATH...]
 mergediff show [REV] [-- PATH...]        # one Git commit and the files it changed (read-only)
 mergediff settings [list | get KEY | set KEY VALUE | unset KEY | path]
                                        # view or change the config file (no window)
-mergediff help [settings | resolve]      # general usage, or the settings usage
+mergediff help [resolve | show | settings]
+                                       # general usage, or one command's own usage
 mergediff version                        # same as --version
 mergediff --help | --version            # --version prints e.g. "mergediff 2026-11-19 (a1b2c3d)"
 ```
@@ -119,9 +120,10 @@ subcommands when they are the first positional argument **before `--`**
 (options may come first: `--theme dark settings list` is the settings
 command). For a file with such a name, put `--` before the paths (preferred,
 options go before it: `mergediff -o M -- help L R`) or write `./help`. A
-subcommand handles `--help` / `--version` itself: `settings --help` is the
-settings usage, `resolve --help` the general usage, `resolve --version` the
-version. Without a subcommand `--help` wins, then `--version`, then the
+subcommand handles `--help` / `--version` itself: `settings --help`,
+`resolve --help` and `show --help` print that command's own usage (the same
+text as `help settings`, `help resolve`, `help show`), `resolve --version` the
+version. A usage error of one of these commands prints its usage. Without a subcommand `--help` wins, then `--version`, then the
 number of paths (3 merge, 2 diff, 0 scratch).
 
 - `resolve` takes `--auto-apply` (passed to every merge window it opens),

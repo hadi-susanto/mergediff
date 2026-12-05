@@ -203,6 +203,7 @@ Differences from the text above, all small:
 - `Change` has `IsSymlink`, `IsSubmodule` and `ModeOnly`; `ShowSession.Changes` returns `FileChange` rows with statuses spelled `modified` / `added` / `deleted` / `renamed` and a `Blocked` reason.
 - A file window's key is `commit:<parent>:<path>`; for next file `navPrefix` keeps `commit:<parent>:` as the prefix so the path that follows is the list's own.
 - The header lives in the toolbar as a heading (subject, tag and refs are one accessible name); `Show full message ▸` appears only when the body is longer than two lines.
+- `show --help` and `help show` print show's own usage (`showUsage`), and so do show's usage errors; `resolve` got the same (`resolveUsage`).
 - `make dev-show` takes `REV=` (default `v1`; `HEAD~1` is the merge).
 - SCREENSHOT.md has a "Show a commit" section with screenshots of the real window (`docs/screenshots/mergediff-show-{light,dark}.png`, `make dev-show`, `REV=v1`).
 - Open decisions 1, 2, 4 and 5 were confirmed as written (purple token, collapsed message, empty commit opens a window, next file works); 3 (the reserved word) stayed.

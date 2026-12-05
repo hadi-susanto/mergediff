@@ -18,7 +18,7 @@ var Usage = `Usage:
   mergediff show [REV] [-- PATH...]                       show one Git commit: its files and their diffs
   mergediff settings [list | get KEY | set KEY VALUE | unset KEY | path]
                                                           view or change saved settings
-  mergediff help [settings]                               this help, or the settings commands
+  mergediff help [resolve | show | settings]              this help, or one command's help
   mergediff version | --version                           print the version
   mergediff --help
 
@@ -27,9 +27,8 @@ they name a command. For a file with one of these names, put -- before the
 paths (preferred) or write ./NAME; options go before --:
   mergediff -- help other.txt
   mergediff -o MERGED -- help local remote
-resolve lists the conflicts under PATH... (relative to the current directory),
-or all of the repository's. show opens REV (default HEAD) of the Git repository
-containing the current directory; PATH... limits the files listed.
+
+mergediff help COMMAND (or COMMAND --help) describes one command in full.
 
 Options:
   -o, --output MERGED   file the merge result is written to (required for a merge)

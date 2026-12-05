@@ -28,8 +28,8 @@ mergediff/
   internal/
     cliargs/              # Command-line tokenizer: flags (one table) and positionals → immutable Option
     command/              # The commands: Select (reserved words, --), one file per command
-                          #   (help, version, settings, diff, scratch, merge, resolve, show), Env, usage text,
-                          #   exit codes; window.go loads settings and opens the window via Env
+                          #   (help, version, settings, diff, scratch, merge, resolve, show), Env, usage texts,
+                          #   exit codes, one usage text per command; window.go loads settings and opens the window via Env
     testrepo/             # Tests only: Conflicted (a Git repository stopped by a conflicted merge) and
                           #   History (commits to read: renames, a merge, binary, symlink, submodule, ...)
     gui/                  # The window layer, the only internal package importing Wails:

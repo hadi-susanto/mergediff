@@ -67,3 +67,13 @@ func TestShowErrors(t *testing.T) {
 		t.Errorf("outside a repository: %d, %v", code, err)
 	}
 }
+
+// A mistake in the arguments of show prints show's usage, not the general one.
+func TestShowUsageErrorsCarryShowUsage(t *testing.T) {
+	for _, args := range [][]string{{"show", "a", "b"}, {"show", "a..b"}, {"show", "-o", "m"}, {"show", "--auto-apply"}} {
+		_, err := newShow(parse(t, args...), args[1:])
+		if ue := wantUsageError(t, err, ""); ue.Usage != showUsage {
+			t.Errorf("%v: Usage is not showUsage", args)
+		}
+	}
+}

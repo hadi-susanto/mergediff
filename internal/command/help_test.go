@@ -28,7 +28,8 @@ func TestHelp(t *testing.T) {
 	}{
 		{nil, "mergediff resolve [--auto-apply]"},
 		{[]string{"settings"}, "mergediff settings unset KEY"},
-		{[]string{"resolve"}, "mergediff resolve [--auto-apply]"},
+		{[]string{"resolve"}, "no conflicts to resolve"},
+		{[]string{"show"}, "A merge commit compares with its first parent"},
 	}
 	for _, tt := range tests {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
@@ -41,6 +42,20 @@ func TestHelp(t *testing.T) {
 				t.Fatalf("code %d, err %v, stdout %q", code, err, f.stdout.String())
 			}
 		})
+	}
+}
+
+// A command's help is its own: it does not repeat the general usage.
+func TestCommandHelpIsDedicated(t *testing.T) {
+	for topic, text := range map[string]string{"resolve": resolveUsage, "show": showUsage} {
+		if text == Usage || strings.Contains(text, "mergediff LEFT RIGHT") {
+			t.Errorf("help %s is the general usage", topic)
+		}
+		for _, want := range []string{"Usage:\n  mergediff " + topic, "Exit codes:", "--theme system|light|dark"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("help %s is missing %q", topic, want)
+			}
+		}
 	}
 }
 

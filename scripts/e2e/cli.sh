@@ -59,7 +59,9 @@ check "--version: 'mergediff DATE (COMMIT)'" grep -qE '^mergediff [^ ]+ \([^)]+\
 cli -v
 check "-v: version, exit 0" bash -c "test $RC -eq 0 && grep -q '^mergediff ' '$WORK/out'"
 cli resolve --help
-check "resolve --help: general usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'mergediff resolve' '$WORK/out'"
+check "resolve --help: resolve's own usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'no conflicts to resolve' '$WORK/out' && ! grep -qF 'mergediff LEFT RIGHT' '$WORK/out'"
+cli show --help
+check "show --help: show's own usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'first parent' '$WORK/out' && ! grep -qF 'mergediff LEFT RIGHT' '$WORK/out'"
 
 section "usage errors (exit 2, message and usage on stderr)"
 expect_usage() { # MESSAGE ARGS...
@@ -122,9 +124,9 @@ check "help: general usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'mergedi
 cli help settings
 check "help settings: settings usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'mergediff settings get KEY' '$WORK/out' && ! grep -qF 'mergediff resolve' '$WORK/out'"
 cli help resolve
-check "help resolve: general usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'mergediff resolve' '$WORK/out'"
+check "help resolve: resolve's own usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'no conflicts to resolve' '$WORK/out' && ! grep -qF 'mergediff LEFT RIGHT' '$WORK/out'"
 cli help show
-check "help show: general usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'mergediff show [REV]' '$WORK/out'"
+check "help show: show's own usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'first parent' '$WORK/out' && ! grep -qF 'mergediff LEFT RIGHT' '$WORK/out'"
 cli version
 check "version: exit 0" test $RC -eq 0
 check "version: 'mergediff DATE (COMMIT)'" grep -qE '^mergediff [^ ]+ \([^)]+\)$' "$WORK/out"

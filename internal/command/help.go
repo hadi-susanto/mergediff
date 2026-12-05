@@ -6,7 +6,7 @@ import (
 	"github.com/hadi-susanto/mergediff/internal/cliargs"
 )
 
-// Help prints the general usage, or a topic's (only "settings" has its own).
+// Help prints the general usage, or a command's own.
 type Help struct{ text string }
 
 // Run prints the help text.
@@ -22,8 +22,8 @@ func (h Help) Run(env Env) (int, error) {
 // helpTopics are the topics "mergediff help TOPIC" knows.
 var helpTopics = map[string]string{
 	"settings": settingsUsage,
-	"resolve":  Usage, // resolve and show are described in the general usage
-	"show":     Usage,
+	"resolve":  resolveUsage,
+	"show":     showUsage,
 }
 
 // newHelp checks "mergediff help [TOPIC]"; args are the positionals after

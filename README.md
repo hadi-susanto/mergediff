@@ -106,7 +106,7 @@ mergediff resolve [--auto-apply] [--] [PATH...]         conflicts of a stopped m
 mergediff show [REV] [-- PATH...]                       one Git commit and the files it changed
 mergediff                                               scratch diff of pasted text
 mergediff settings [list | get KEY | set KEY VALUE | unset KEY | path]
-mergediff help [settings]                               this help, or the settings commands
+mergediff help [resolve | show | settings]              this help, or one command's help
 mergediff version                                       same as --version
 mergediff --help | --version
 ```
