@@ -111,6 +111,8 @@ export interface ChangeListOptions {
   setHint(text?: string): void;
   /** Sends the files in the list's order, for file windows' next file (Show only). */
   sendNavOrder?(rows: NavRow[]): Promise<void>;
+  /** The empty list's text when nothing is listed at all (default "No file changed"). */
+  noneText?: string;
 }
 
 export interface ChangeList {
@@ -144,6 +146,7 @@ export function makeChangeList(o: ChangeListOptions): ChangeList {
     const view = showItems(rows, filter);
     bar.update(view.chipCounts, filter.chip);
     if (view.items.length > 0) list.setItems(view.items);
+    else if (rows.length === 0 && o.noneText) list.showMessage(o.noneText);
     else
       list.showMessage(
         emptyText(rows.length, filter.text !== "" || filter.chip !== "all"),
