@@ -47,6 +47,18 @@ Exit codes:
   2  usage or I/O error; show, log: not in a Git working tree, unknown revision
 `
 
+// windowSettingsNote is the line a command's own help has in place of the
+// settings flags, which the general usage describes.
+func windowSettingsNote() string {
+	var keys []string
+	for _, s := range config.Registry {
+		if s.Flag {
+			keys = append(keys, "--"+s.Key)
+		}
+	}
+	return "Window settings (" + strings.Join(keys, ", ") + ") work as with any window:\nsee mergediff --help.\n"
+}
+
 // settingsFlagsUsage describes the --KEY VALUE flags of the registered settings.
 func settingsFlagsUsage() string {
 	var b strings.Builder

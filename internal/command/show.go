@@ -28,18 +28,12 @@ the window switches to another parent. A root commit lists all its files as
 added.
 
 Arguments:
-  REV               a commit: a hash, branch, tag, HEAD~2, origin/main ...
-                    (default HEAD); a range such as A..B is not valid
-  -- PATH...        only the files under these paths, relative to the current
-                    directory
+  REV          a commit: a hash, branch, tag, HEAD~2, origin/main ... (default
+               HEAD); a range such as A..B is not valid (use mergediff log)
+  -- PATH...   only the files under these paths, relative to the current
+               directory
 
-Options:
-  -o                not valid: show only reads the repository
-      --auto-apply  not valid for the same reason
-  -h, --help        show this help
-  -v, --version     print the version
-
-` + settingsFlagsUsage() + `
+` + windowSettingsNote() + `
 Examples:
   mergediff show
   mergediff show v1.2 -- src/

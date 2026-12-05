@@ -52,7 +52,7 @@ func TestCommandHelpIsDedicated(t *testing.T) {
 		if text == Usage || strings.Contains(text, "mergediff LEFT RIGHT") {
 			t.Errorf("help %s is the general usage", topic)
 		}
-		for _, want := range []string{"Usage:\n  mergediff " + topic, "Exit codes:", "--theme system|light|dark"} {
+		for _, want := range []string{"Usage:\n  mergediff " + topic, "Exit codes:", "Window settings (--theme, --window-state) work as with any window:\nsee mergediff --help."} {
 			if !strings.Contains(text, want) {
 				t.Errorf("help %s is missing %q", topic, want)
 			}

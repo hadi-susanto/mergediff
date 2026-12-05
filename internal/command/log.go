@@ -39,15 +39,12 @@ Arguments:
 
 Options:
   -n, --max-count N at most N commits
-  -o, --auto-apply  not valid: log only reads the repository
-  -h, --help        show this help
-  -v, --version     print the version
 
 Git's other log options (--author, --since, --grep, --all, --graph,
 --first-parent, --follow, a list of revisions or ^REV) are not supported; the
 window's filter searches the commits it has loaded.
 
-` + settingsFlagsUsage() + `
+` + windowSettingsNote() + `
 Examples:
   mergediff log
   mergediff log -n 50 -- src/
