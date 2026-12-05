@@ -27,6 +27,10 @@ files it changed (see [Git integration](GIT.md)).
 - A history window (`mergediff log`): a branch's or a range's commits on the
   left, the selected one's message and files on the right, more loaded as you
   scroll; a commit opens in a show window of its own
+- A comparison of two revisions (`mergediff compare`): every file that
+  differs between two branches, tags or commits (or what a branch changed
+  since it left another, `A...B`), with the commit counts each way opening
+  the log
 - Editable 2-way diffs: each pane has its own *Load* and *Save*, and the
   texts are compared again as you type
 - Windows open on the first change (a merge on its first unresolved conflict)
@@ -108,9 +112,10 @@ mergediff LEFTDIR RIGHTDIR                              directory diff (git diff
 mergediff resolve [--auto-apply] [--] [PATH...]         conflicts of a stopped merge, in this repository
 mergediff show [REV] [-- PATH...]                       one Git commit and the files it changed
 mergediff log [RANGE] [-n N] [-- PATH...]               Git history, a commit at a time
+mergediff compare A [B] [-- PATH...]                    the files that differ between two Git revisions
 mergediff                                               scratch diff of pasted text
 mergediff settings [list | get KEY | set KEY VALUE | unset KEY | path]
-mergediff help [resolve | show | log | settings]        this help, or one command's help
+mergediff help [COMMAND]                                this help, or one command's help
 mergediff version                                       same as --version
 mergediff --help | --version
 ```
@@ -118,8 +123,8 @@ mergediff --help | --version
 Any window can also take `--theme system|light|dark` and
 `--window-state normal|maximized` (see [Settings](#settings)).
 
-`help`, `version`, `settings`, `resolve` and `show` are **reserved words**: as the
-first path they name a command, not a file. To use a file with one of these
+`help`, `version`, `settings`, `resolve`, `show`, `log` and `compare` are
+**reserved words**: as the first path they name a command, not a file. To use a file with one of these
 names, put `--` before the paths (preferred) or write `./help`:
 
 ```sh
@@ -185,6 +190,15 @@ are not affected.
   commit (or `Ctrl+Enter`) to open it in a show window of its own, where
   `F7` twice moves between its files. `F5` reloads. A range with no commits
   prints `mergediff: no commits to show` and exits `0`.
+- **Compare:** `mergediff compare A [B] [-- PATH...]` (or `A..B`, the same)
+  lists every file that differs between revisions A (left) and B (right;
+  `HEAD` when left out), in the list of *Show*; `A...B` starts from their
+  merge base, as `git diff A...B`: what B changed since it left A. The header
+  shows both commits (and the merge base) and counts the commits in B not in
+  A and the other way round; click a count to open them in a log window. A
+  file opens in a read-only diff labelled with the names (`main (3f2a1b9)`),
+  and `F7` twice moves between files; `F5` resolves the names again. Two
+  revisions with the same files open an empty list (`No differences`).
 - **Resolve:** run inside a Git working tree stopped by conflicts (a merge,
   rebase, cherry-pick, revert or `git stash pop`). The window names the
   operation ("Merging origin/main into feature/checkout") and lists every
@@ -388,13 +402,14 @@ git config --global difftool.mergediff.cmd 'mergediff "$LOCAL" "$REMOTE"'
 
 Then `git mergetool` resolves conflicts, `git difftool` shows changes file
 by file and `git difftool -d` shows them all in one directory diff.
-`mergediff resolve`, `show` and `log` need no configuration; to run them as
-`git resolve`, `git showgui` and `git loggui`:
+`mergediff resolve`, `show`, `log` and `compare` need no configuration; to
+run them as `git resolve`, `git showgui`, `git loggui` and `git comparegui`:
 
 ```sh
 git config --global alias.resolve '!f() { cd "${GIT_PREFIX:-.}" && mergediff resolve "$@"; }; f'
 git config --global alias.showgui '!f() { cd "${GIT_PREFIX:-.}" && mergediff show "$@"; }; f'
 git config --global alias.loggui '!f() { cd "${GIT_PREFIX:-.}" && mergediff log "$@"; }; f'
+git config --global alias.comparegui '!f() { cd "${GIT_PREFIX:-.}" && mergediff compare "$@"; }; f'
 ```
 
 [GIT.md](GIT.md) explains each of them, the exit codes Git sees, useful
@@ -411,6 +426,7 @@ make dev-dirdiff       # the directory diff of testdata/dev/dirdiff
 make dev-difftool      # a real git difftool -d on a fresh sample repository with changes
 make dev-show          # mergediff show on a fresh sample repository with history (REV=v1)
 make dev-log           # mergediff log on a fresh repository of ~300 commits (RANGE=…)
+make dev-compare       # mergediff compare main...feature/checkout-session on it (A=… B=… DOTS=..)
 make build             # production binary in bin/
 make check             # go vet, gofmt check, type-check, Go and frontend tests
 make test              # clean, check (uncached), then end-to-end tests

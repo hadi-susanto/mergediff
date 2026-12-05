@@ -11,6 +11,7 @@ right files and reads its exit code, so you keep using the usual commands:
 | `mergediff resolve` | one window listing every conflicted file (no Git setup needed) |
 | `mergediff show`    | one commit and the files it changed (read-only)                |
 | `mergediff log`     | a branch's or a range's commits, each one's files (read-only)  |
+| `mergediff compare` | every file that differs between two revisions (read-only)      |
 
 Make sure `mergediff` is on your `PATH` first (see
 [Installation](README.md#installation)).
@@ -279,6 +280,51 @@ a name Git cannot resolve. As a Git command:
 ```sh
 git config --global alias.loggui '!f() { cd "${GIT_PREFIX:-.}" && mergediff log "$@"; }; f'
 git loggui main..feature/checkout
+```
+
+## Comparing two revisions: `mergediff compare`
+
+`git diff A B` prints the patch between two revisions; `mergediff compare`
+lists the files that differ in a window, each opening in a read-only diff:
+
+```sh
+mergediff compare main feature/checkout      # the trees of main and feature/checkout
+mergediff compare main..feature/checkout     # the same
+mergediff compare main...feature/checkout    # from their merge base: what the branch changed
+mergediff compare v1.2                       # v1.2 against HEAD
+mergediff compare v1.1 v1.2 -- src/          # only files under src/
+```
+
+- A is the left (old) side, B the right; a side left out (`compare v1.2`,
+  `main..`) is `HEAD`. With `A...B` the left side is their merge base, as in
+  `git diff A...B`; after a criss-cross merge, where there are several, the
+  header says `multiple merge bases · using <hash>` (Git's choice).
+- The header shows both commits (the merge base between them) and counts
+  the commits in B not in A, and in A not in B, limited to the `PATH`s.
+  Click a count to open those commits in a log window (`A..B` or `B..A`),
+  which can open `show` windows of its own; closing the comparison closes
+  them all, asking first.
+- The list is `show`'s (filters, renames, binary files and symlinks listed
+  but not opened); a file opens labelled `main (3f2a1b9)` / `feature/checkout
+  (4c5d6e7)`, and `F7` twice moves to the next file. `F5` resolves the names
+  again, so a branch that moved is picked up. Two revisions with the same
+  files open an empty list (`No differences`).
+
+`git difftool -d A B` also shows two revisions in one window, but as
+temporary copies that look editable; `compare` is read-only, lists renames,
+shows the commits and opens their log. Git stops looking for renames past
+`diff.renameLimit` (1000 files by default), so in a very large comparison a
+rename can show as a delete and an add; raise the limit
+(`git config diff.renameLimit 5000`) if that matters.
+
+It only reads, and exits `0` when closed; `2` outside a working tree, for a
+name Git cannot resolve, for `A...B` of unrelated histories (`A and B have
+no common ancestor`) and in a repository with no commits yet. As a Git
+command:
+
+```sh
+git config --global alias.comparegui '!f() { cd "${GIT_PREFIX:-.}" && mergediff compare "$@"; }; f'
+git comparegui main...feature/checkout
 ```
 
 ## Comparing two directories without Git

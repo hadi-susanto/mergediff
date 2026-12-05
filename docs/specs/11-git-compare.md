@@ -1,6 +1,6 @@
 # Feature 9 — Compare two revisions: `mergediff compare`
 
-> **Status: READY (revision 3, 2026-12-05; decisions confirmed by the maintainer).** Third of three specs; needs Feature 7 (docs/specs/09-git-show.md) and Feature 8 (docs/specs/10-git-log.md, as built: `githistory.SplitRange`, `LogSession`, `commitpanel.ts`, `changelist.ts`, per-command help in its short form). Visual reference: `docs/mockups/mergediff-compare-{light,dark}.png` (approved 2026-12-05).
+> **Status: DONE (revision 3, 2026-12-05; built 2026-12-05, see "As built").** Third of three specs; needs Feature 7 (docs/specs/09-git-show.md) and Feature 8 (docs/specs/10-git-log.md, as built: `githistory.SplitRange`, `LogSession`, `commitpanel.ts`, `changelist.ts`, per-command help in its short form). Visual reference: `docs/mockups/mergediff-compare-{light,dark}.png` (approved 2026-12-05).
 
 Instructions for Claude Code. Read this file together with `CLAUDE.md`, `docs/architecture.md` and specs 09 and 10; everything in `CLAUDE.md` still applies. Where this file and `CLAUDE.md` disagree, this file wins, and you update `CLAUDE.md` to match (Phase 3).
 
@@ -147,6 +147,19 @@ ReloadRevCompare(ctx) error                           // F5
 12. **An empty window still shows the counts.**
 13. **`diff.renameLimit`** is documented, not worked around.
 14. **An unborn `HEAD`** as a side is an error (exit `2`), as in `log`.
+
+## As built
+
+Differences from the text above, all small:
+
+- `RevCompareSession` also has `LogRange(which)` (the range a count opens, so the window key is known before the log is built) and `LogFor(spec)`, which refuses any range but the two counts'. The row copy menu uses the shared `RowCopyChoices` binding; no `Rev…` variant was needed.
+- `ShowSession`'s list and file opening became `describeChanges` and `openGitFile`, shared with compare; `gitFile` gained display names for the pane labels and a title part (`<path> · A ↔ B`), while tooltips and copies keep the short hashes.
+- `githistory.tip` now uses the new `side` (one resolve for ranges and comparisons, telling an unborn `HEAD` from an unknown name).
+- The header captions read `LEFT · A` / `RIGHT · B` as in the mockup; a zero first count stays as plain text (no link), `…` while counting. The counts row is a live region; its plain texts are block elements so AT-SPI exposes them.
+- `compare A..B C` and `compare A B..C` are usage errors (a range and a revision); so is `^REV`.
+- The general help's line reads `mergediff help [COMMAND]` with the topics listed under it, since five no longer fit the column.
+- `changelist.ts` takes the empty text (`noneText`), so compare says `No differences`. The list's message element is not exposed to AT-SPI (true for show's `No file changed` too), so `compare.sh` checks `All changes 0` instead.
+- `log-repo.sh`'s `feature/checkout-session` is made in the working tree (a binary file, a symlink and a mode change are simpler there): three commits from `main~3`, nine files, three commits ahead and five behind.
 
 ## Finishing
 

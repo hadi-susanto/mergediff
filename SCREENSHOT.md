@@ -72,3 +72,14 @@ control, and on the right its header and files, as in the Show window:
 
 ![Log window, light theme](docs/screenshots/mergediff-log-light.png)
 ![Log window, dark theme](docs/screenshots/mergediff-log-dark.png)
+
+## Compare two revisions (`mergediff compare`)
+
+`mergediff compare main...feature/checkout-session` on the sample repository
+from `scripts/dev/log-repo.sh` (`make dev-compare`): both commits with the
+merge base between them, the commit counts each way (each opens a log
+window), and the nine files the branch changed since it left `main`, one of
+each kind: modified, added, deleted, renamed, mode only, binary and symlink.
+
+![Compare window, light theme](docs/screenshots/mergediff-compare-light.png)
+![Compare window, dark theme](docs/screenshots/mergediff-compare-dark.png)
