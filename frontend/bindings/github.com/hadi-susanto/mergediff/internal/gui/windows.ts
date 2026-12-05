@@ -211,8 +211,9 @@ export function MergeCounts(path: string): $CancellablePromise<session$0.MergeCo
 
 /**
  * OpenChildren returns the files the calling list window has open in child
- * windows (diff, merge, Show changes, a commit's file, or a Log window's
- * file or commit), so it can ask before closing them with it.
+ * windows (diff, merge, Show changes, a commit's file, a Log window's file
+ * or commit, a compare window's file or log), so it can ask before closing
+ * them with it.
  */
 export function OpenChildren(): $CancellablePromise<string[] | null> {
     return $Call.ByID(624838428);
