@@ -250,6 +250,20 @@ func TestContentTooLarge(t *testing.T) {
 	}
 }
 
+func TestSizes(t *testing.T) {
+	r, h := open(t)
+	got, err := r.Sizes([]string{h.Commit["root"] + ":README.md", h.Commit["root"] + ":nope", h.Commit["change"] + ":data.bin", "bad\nname"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int64{int64(len("# shop\n")), -1, int64(len("\x00\x01\x02\x03binary")), -1}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Sizes = %v, want %v", got, want)
+	}
+	if got, err := r.Sizes(nil); err != nil || len(got) != 0 {
+		t.Errorf("Sizes(nil) = %v, %v", got, err)
+	}
+}
+
 func TestParseRefs(t *testing.T) {
 	got := parseRefs("HEAD -> refs/heads/main, refs/remotes/origin/main, tag: refs/tags/v1, refs/heads/feature/x, refs/stash")
 	want := []Ref{

@@ -23,6 +23,9 @@ type DiffSession struct {
 	// entry is the path ("/" separators) of the directory comparison's
 	// entry the window shows; "" when not opened from a comparison.
 	entry string
+	// git is set for a file of a Git commit (ShowSession.OpenFile): panes
+	// that are revisions, not files on disk.
+	git *gitFile
 }
 
 // diffSide is the file behind one pane of a diff.

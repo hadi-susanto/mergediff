@@ -191,3 +191,37 @@ func (r *Repo) Content(rev, path string) ([]byte, error) {
 	}
 	return data, nil
 }
+
+// Sizes returns the size in bytes of each object (a "<rev>:<path>" name), -1
+// for one that does not exist or whose name cannot be passed on a line, with
+// one "cat-file --batch-check".
+func (r *Repo) Sizes(objs []string) ([]int64, error) {
+	sizes := make([]int64, len(objs))
+	if len(objs) == 0 {
+		return sizes, nil
+	}
+	var in strings.Builder
+	for i, o := range objs {
+		if strings.ContainsAny(o, "\n\r") {
+			objs[i] = "" // keeps the line count: an empty name is "missing"
+		}
+		in.WriteString(objs[i])
+		in.WriteByte('\n')
+	}
+	out, err := r.GitIn(strings.NewReader(in.String()), "cat-file", "--batch-check=%(objectsize)")
+	if err != nil {
+		return nil, err
+	}
+	lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+	if len(lines) != len(objs) {
+		return nil, fmt.Errorf("git cat-file --batch-check: %d answers for %d objects", len(lines), len(objs))
+	}
+	for i, l := range lines {
+		n, err := strconv.ParseInt(strings.TrimSpace(l), 10, 64)
+		if err != nil {
+			n = -1 // "<name> missing"
+		}
+		sizes[i] = n
+	}
+	return sizes, nil
+}
