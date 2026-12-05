@@ -137,6 +137,14 @@ XWayland is unverified. The app itself is not X11-specific.
   closing the log closes them all, `-n 5`, a range, a path limit, paging to
   the end, and a generated 5,000-commit history opened and scrolled to its
   end within 10 s each
+- `compare.sh` — `mergediff compare` on `scripts/dev/log-repo.sh`'s
+  repository: exit codes and usage errors (outside a repository, an unborn
+  HEAD, no merge base, an unknown revision, no or three revisions, `-n`),
+  identical revisions, one revision against HEAD, the `A...B` window (names,
+  merge base, counts, every status), a file window with the merge base and B
+  in its pane headers and F7 twice to the next file it can open, a count's
+  log window and a Show window from it, F5 after the branch moved, and
+  closing (it asks, then closes all four windows)
 - `perf.sh` — a 10,000-line merge with ~430 changes: time to interactive,
   responsiveness right after fast scrolling, typing and "apply all", saving;
   and a 20,000-file directory diff (500 changed) shown within 3 s of starting
