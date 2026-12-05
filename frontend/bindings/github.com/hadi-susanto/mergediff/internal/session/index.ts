@@ -19,6 +19,9 @@ export type {
     MergeView,
     PaneFile,
     ParentView,
+    RevCompareInfo,
+    RevCounts,
+    RevSide,
     Texts,
     View
 } from "./models.js";

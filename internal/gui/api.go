@@ -244,6 +244,65 @@ func (w *Windows) RefreshLog(ctx context.Context) error {
 	return log.Refresh()
 }
 
+// RevCompareInfo returns the calling compare window's header: both
+// revisions, the merge base and the commit counts so far.
+func (w *Windows) RevCompareInfo(ctx context.Context) (session.RevCompareInfo, error) {
+	cmp, err := callerAs[*session.RevCompareSession](w, ctx, "RevCompareInfo")
+	if err != nil {
+		return session.RevCompareInfo{}, err
+	}
+	return cmp.Info(), nil
+}
+
+// RevCounts waits for the calling compare window's commit counts.
+func (w *Windows) RevCounts(ctx context.Context) (session.RevCounts, error) {
+	cmp, err := callerAs[*session.RevCompareSession](w, ctx, "RevCounts")
+	if err != nil {
+		return session.RevCounts{}, err
+	}
+	return cmp.Counts()
+}
+
+// RevChanges returns the files that differ between the calling compare
+// window's revisions.
+func (w *Windows) RevChanges(ctx context.Context) ([]session.FileChange, error) {
+	cmp, err := callerAs[*session.RevCompareSession](w, ctx, "RevChanges")
+	if err != nil {
+		return nil, err
+	}
+	return cmp.Changes(), nil
+}
+
+// OpenRevFile opens a file the calling compare window lists in a read-only
+// diff window.
+func (w *Windows) OpenRevFile(ctx context.Context, path string) error {
+	name, win, err := w.callerName(ctx)
+	if err != nil {
+		return err
+	}
+	return w.openRevFile(name, win, path)
+}
+
+// OpenRevLog opens the commits of one of the calling compare window's
+// counts ("ahead": A..B, "behind": B..A) in a log window.
+func (w *Windows) OpenRevLog(ctx context.Context, which string) error {
+	name, win, err := w.callerName(ctx)
+	if err != nil {
+		return err
+	}
+	return w.openRevLog(name, win, which)
+}
+
+// ReloadRevCompare resolves the calling compare window's names again and
+// reads its list and counts again (F5).
+func (w *Windows) ReloadRevCompare(ctx context.Context) error {
+	cmp, err := callerAs[*session.RevCompareSession](w, ctx, "ReloadRevCompare")
+	if err != nil {
+		return err
+	}
+	return cmp.Reload()
+}
+
 // ShowChanges opens a modify/delete conflict's changes in a diff window.
 func (w *Windows) ShowChanges(ctx context.Context, path string) error {
 	name, win, err := w.callerName(ctx)
@@ -274,8 +333,9 @@ func (w *Windows) UnsavedEntries(ctx context.Context) ([]string, error) {
 }
 
 // OpenChildren returns the files the calling list window has open in child
-// windows (diff, merge, Show changes, a commit's file, or a Log window's
-// file or commit), so it can ask before closing them with it.
+// windows (diff, merge, Show changes, a commit's file, a Log window's file
+// or commit, a compare window's file or log), so it can ask before closing
+// them with it.
 func (w *Windows) OpenChildren(ctx context.Context) ([]string, error) {
 	name, _, err := w.callerName(ctx)
 	if err != nil {

@@ -270,6 +270,12 @@ export enum Mode {
      * Log browses a range of Git commits (mergediff log).
      */
     Log = "log",
+
+    /**
+     * RevCompare lists the files that differ between two Git revisions
+     * (mergediff compare); "Compare" is taken by the text comparison.
+     */
+    RevCompare = "compare",
 };
 
 /**
@@ -313,6 +319,74 @@ export interface ParentView {
     "hash": string;
     "short": string;
     "subject": string;
+    "refs": githistory$0.Ref[] | null;
+}
+
+/**
+ * RevCompareInfo is what the compare window's header shows.
+ */
+export interface RevCompareInfo {
+    /**
+     * the left side as typed
+     */
+    "a": RevSide;
+    "b": RevSide;
+
+    /**
+     * Base is the merge base the list starts from for "A...B"; nil
+     * otherwise (the list starts from A).
+     */
+    "base": RevSide | null;
+    "threeDot": boolean;
+    "multipleBases": boolean;
+
+    /**
+     * the PATH limits, relative to the top level
+     */
+    "paths": string[] | null;
+    "counts": RevCounts;
+
+    /**
+     * AheadRange and BehindRange are the log ranges the counts open.
+     */
+    "aheadRange": string;
+    "behindRange": string;
+}
+
+/**
+ * RevCounts is how many commits B has that A has not (Ahead) and the other
+ * way round (Behind), touching the PATHs; Known is false while they are
+ * counted.
+ */
+export interface RevCounts {
+    "ahead": number;
+    "behind": number;
+    "known": boolean;
+}
+
+/**
+ * RevSide is one revision of the comparison, for the header.
+ */
+export interface RevSide {
+    /**
+     * as typed; "merge-base" for the base
+     */
+    "name": string;
+
+    /**
+     * "main (3f2a1b9)", or the short hash for a hash
+     */
+    "label": string;
+    "hash": string;
+    "short": string;
+    "subject": string;
+    "author": string;
+    "email": string;
+
+    /**
+     * RFC 3339, in the author's own offset
+     */
+    "date": string;
     "refs": githistory$0.Ref[] | null;
 }
 

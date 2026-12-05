@@ -34,7 +34,7 @@ func (w *Windows) SetNavOrder(ctx context.Context, rows []NavRow) error {
 // setNavOrder records list window name's file order.
 func (w *Windows) setNavOrder(name string, win *window, rows []NavRow) error {
 	switch win.session().(type) {
-	case *session.DirDiffSession, *session.ResolveSession, *session.ShowSession:
+	case *session.DirDiffSession, *session.ResolveSession, *session.ShowSession, *session.RevCompareSession:
 	default:
 		return fmt.Errorf("SetNavOrder: %w", errWrongMode)
 	}
@@ -69,7 +69,7 @@ func adjacent(order []NavRow, current string, dir int, taken func(string) bool) 
 // navPrefixes are the child-window keys that take part in moving between
 // a list's files: a directory comparison's entry and a conflict's merge (a
 // commit's files are keyed commit:<n>:, see navPrefix).
-var navPrefixes = []string{entryKeyPrefix, mergeKeyPrefix}
+var navPrefixes = []string{entryKeyPrefix, mergeKeyPrefix, compareKeyPrefix}
 
 // navPrefix returns the key prefix of a child that can move between its
 // list's files, or "". A commit's file window keeps the parent it is
@@ -240,7 +240,8 @@ func (w *Windows) switchFile(name string, win *window, path string) error {
 }
 
 // navSession builds the session list window list would open for path:
-// a directory comparison's entry, a conflict's merge, or a commit's file.
+// a directory comparison's entry, a conflict's merge, a commit's file or
+// a file of a comparison.
 func (w *Windows) navSession(list *window, prefix, path string) (session.Session, error) {
 	if parent, ok := commitParent(prefix); ok {
 		show, err := as[*session.ShowSession](list, "SwitchFile")
@@ -248,6 +249,13 @@ func (w *Windows) navSession(list *window, prefix, path string) (session.Session
 			return nil, err
 		}
 		return show.OpenFile(parent, path)
+	}
+	if prefix == compareKeyPrefix {
+		cmp, err := as[*session.RevCompareSession](list, "SwitchFile")
+		if err != nil {
+			return nil, err
+		}
+		return cmp.OpenFile(path)
 	}
 	if prefix == mergeKeyPrefix {
 		res, err := as[*session.ResolveSession](list, "SwitchFile")
