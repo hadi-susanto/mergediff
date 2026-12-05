@@ -112,7 +112,9 @@ export function renderCompareView(o: CompareViewOptions): void {
   toolbar.classList.add("toolbar-show", "toolbar-compare");
   const head = el("div", "cmp-head");
   const sides = el("div", "cmp-sides");
+  // A live region: the counts arrive after the window opens.
   const counts = el("div", "cmp-counts");
+  counts.setAttribute("role", "status");
   head.append(sides, counts);
   document.getElementById("toolbar-left")!.replaceChildren(head);
 
@@ -134,14 +136,14 @@ export function renderCompareView(o: CompareViewOptions): void {
         });
         counts.append(a);
       } else {
-        const span = el("span", "cmp-count");
+        const span = el("div", "cmp-count");
         span.append(num, ` ${l.text}`);
         counts.append(span);
       }
     }
     const extra = [pathsText(info), noteText(info)].filter((t) => t);
     if (extra.length)
-      counts.append(el("span", "cmp-note", "· " + extra.join(" · ")));
+      counts.append(el("div", "cmp-note", "· " + extra.join(" · ")));
   };
 
   const renderHeader = (info: RevCompareInfo): void => {
