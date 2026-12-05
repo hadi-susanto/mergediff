@@ -102,6 +102,10 @@ func History(t testing.TB) *HistoryRepo {
 	git(false, "add", "-A")
 	git(false, "update-index", "--add", "--cacheinfo", "160000,"+h.Commit["root"]+",vendor/lib")
 	git(false, "update-index", "--chmod=+x", "run.sh")
+	// An uninitialised submodule: an empty directory, which "add -A" leaves alone.
+	if err := os.MkdirAll(filepath.Join(dir, "vendor", "lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	git(false, "commit", "-q", "-m", "Rework the cart")
 	h.Commit["change"] = h.Git("rev-parse", "HEAD")
 	git(false, "tag", "-a", "v1", "-m", "version 1")
