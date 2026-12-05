@@ -19,10 +19,16 @@ if [ ${#missing[@]} -gt 0 ]; then
 fi
 [ -x "${MERGEDIFF_BIN:-../../bin/mergediff}" ] || { echo "e2e: build first (make build)" >&2; exit 2; }
 
+# Ctrl+C stops the run (a script that was interrupted exits 130 too).
+trap 'exit 130' INT TERM
+
 status=0
 for script in cli.sh mergetool.sh shortcuts.sh firstchange.sh search.sh language.sh diffedit.sh load.sh copypath.sh copylists.sh nextfile.sh settings.sh scratch.sh dirdiff.sh resolve.sh show.sh perf.sh; do
   echo "### $script"
-  bash "$script" || status=1
+  bash "$script"
+  rc=$?
+  [ $rc -eq 130 ] && exit 130
+  [ $rc -eq 0 ] || status=1
   echo
 done
 [ $status -eq 0 ] && echo "e2e: all passed" || echo "e2e: FAILED"

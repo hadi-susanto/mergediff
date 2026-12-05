@@ -149,7 +149,8 @@ to send keys, clicks or wheel events unless a mergediff window is active,
 so input can never land in another application.
 
 Every app run and UI step is time-limited (`APP_TIMEOUT`, default 60 s), so
-a step that fails reports `FAIL` instead of leaving a window open.
+a step that fails reports `FAIL` instead of leaving a window open. Ctrl+C stops a script, or the whole `run.sh`, at
+once and closes its window.
 
 ## Writing checks
 

@@ -10,6 +10,14 @@ BIN=${MERGEDIFF_BIN:-$ROOT/bin/mergediff}
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/mergediff-e2e.XXXXXX")
 APP_PID=
 trap '[ -n "$APP_PID" ] && kill "$APP_PID" 2>/dev/null; rm -rf "$WORK"' EXIT
+# Ctrl+C (or a TERM) ends the script: the EXIT trap above closes the app and
+# removes $WORK. Exit status 130 tells run.sh to stop too.
+trap 'exit 130' INT TERM
+
+# GNU timeout runs its command in a process group of its own, so the
+# terminal's Ctrl+C never reached the step it was timing and the script
+# carried on. --foreground keeps the command in the terminal's group.
+timeout() { command timeout --foreground "$@"; }
 # Settings come from a config file of our own, never the user's.
 export XDG_CONFIG_HOME=$WORK/config
 
