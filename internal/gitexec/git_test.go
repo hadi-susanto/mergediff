@@ -43,3 +43,37 @@ func TestRunErrorKeepsStderr(t *testing.T) {
 		t.Fatalf("Run error = %v, want *Error for rev-parse", err)
 	}
 }
+
+func TestParseVersion(t *testing.T) {
+	cases := []struct {
+		in   string
+		want Version
+	}{
+		{"git version 2.43.0", Version{2, 43, 0}},
+		{"git version 2.39.3 (Apple Git-145)", Version{2, 39, 3}},
+		{"git version 2.45.1.windows.1", Version{2, 45, 1}},
+		{"git version 2.11", Version{2, 11, 0}},
+		{"git version 2.50.0.rc1", Version{2, 50, 0}},
+		{"git version 2.9.5\n", Version{2, 9, 5}},
+	}
+	for _, c := range cases {
+		got, err := ParseVersion(c.in)
+		if err != nil || got != c.want {
+			t.Errorf("ParseVersion(%q) = %v, %v; want %v", c.in, got, err, c.want)
+		}
+	}
+	for _, bad := range []string{"", "hub version 2.43", "git version x.y"} {
+		if _, err := ParseVersion(bad); err == nil {
+			t.Errorf("ParseVersion(%q): want an error", bad)
+		}
+	}
+}
+
+func TestVersionLess(t *testing.T) {
+	if !(Version{2, 10, 9}).Less(MinVersion) {
+		t.Error("2.10.9 should be older than 2.11.0")
+	}
+	if (Version{2, 11, 0}).Less(MinVersion) || (Version{3, 0, 0}).Less(MinVersion) {
+		t.Error("2.11.0 and 3.0.0 are not older than 2.11.0")
+	}
+}

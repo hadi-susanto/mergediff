@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/hadi-susanto/mergediff/internal/gitexec"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -124,7 +125,7 @@ func (r *Repo) remerge(c *Conflict) ([]byte, error) {
 	case "diff3":
 		args = append(args, "--diff3")
 	case "zdiff3":
-		if !r.Version.Less(Version{2, 35, 0}) {
+		if !r.Version.Less(gitexec.Version{2, 35, 0}) {
 			args = append(args, "--zdiff3")
 		}
 	}
@@ -149,7 +150,7 @@ func (r *Repo) conflictStyle() string {
 	if err != nil {
 		return "merge"
 	}
-	return strings.ToLower(firstLine(out))
+	return strings.ToLower(gitexec.FirstLine(out))
 }
 
 // markers are the conflict marker prefixes. Git writes 7 characters unless

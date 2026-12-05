@@ -1,6 +1,7 @@
 package gitconflict
 
 import (
+	"github.com/hadi-susanto/mergediff/internal/gitexec"
 	"os"
 	"path/filepath"
 	"strings"
@@ -162,7 +163,7 @@ func (r *Repo) pickOp(kind OpKind, head, current string) Operation {
 // currentBranch is HEAD's branch name, else its short hash, else "HEAD".
 func (r *Repo) currentBranch() string {
 	if out, err := r.git("symbolic-ref", "--short", "-q", "HEAD"); err == nil {
-		if b := firstLine(out); b != "" {
+		if b := gitexec.FirstLine(out); b != "" {
 			return b
 		}
 	}
@@ -180,7 +181,7 @@ func (r *Repo) label(rev string) string {
 	}
 	out, err := r.git("name-rev", "--name-only", "--no-undefined", rev)
 	if err == nil {
-		name := firstLine(out)
+		name := gitexec.FirstLine(out)
 		name = strings.TrimSuffix(name, "^0")
 		name = strings.TrimPrefix(name, "remotes/")
 		name = strings.TrimPrefix(name, "tags/")
@@ -200,14 +201,14 @@ func (r *Repo) short(rev string) string {
 	if err != nil {
 		return ""
 	}
-	return firstLine(out)
+	return gitexec.FirstLine(out)
 }
 
 // commitSummary returns a commit's short hash and subject.
 func (r *Repo) commitSummary(rev string) (short, subject string) {
 	out, err := r.git("log", "-1", "--no-show-signature", "--format=%h%x00%s", rev, "--")
 	if err == nil {
-		if h, s, ok := strings.Cut(firstLine(out), "\x00"); ok && h != "" {
+		if h, s, ok := strings.Cut(gitexec.FirstLine(out), "\x00"); ok && h != "" {
 			return h, s
 		}
 	}
@@ -231,7 +232,7 @@ func readLine(name string) string {
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(firstLine(data))
+	return strings.TrimSpace(gitexec.FirstLine(data))
 }
 
 func isDir(name string) bool {

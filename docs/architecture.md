@@ -380,7 +380,7 @@ diff.
 **`internal/gitexec` and `internal/githistory`** (no Wails imports):
 `gitexec` is the one place git is run (`-C <dir> -c core.quotepath=off
 --literal-pathspecs`, `LC_ALL=C`) and finds the working tree; `gitconflict`
-keeps its names as aliases of it. `githistory` runs only read commands
+embeds its `Repo`. `githistory` runs only read commands
 (`rev-parse`, `log`, `diff-tree`, `cat-file`, `hash-object` on stdin): a test
 compares the repository and the working tree byte for byte before and after
 every method. `Changes` is `diff-tree -r -z -M --raw` joined with `--numstat
