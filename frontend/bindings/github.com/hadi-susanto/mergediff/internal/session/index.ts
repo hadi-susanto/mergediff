@@ -6,13 +6,16 @@ export {
 } from "./models.js";
 
 export type {
+    CommitView,
     ConflictList,
     ConflictRow,
     CopyChoice,
     EntryUpdate,
+    FileChange,
     MergeCounts,
     MergeView,
     PaneFile,
+    ParentView,
     Texts,
     View
 } from "./models.js";
