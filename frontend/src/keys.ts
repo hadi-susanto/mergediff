@@ -9,7 +9,8 @@ export interface Shortcuts {
   prev?(repeat: boolean): void; // Shift+F7
   applyAll?(): void; // Ctrl/Cmd+Shift+A
   cancel?(): void; // Esc
-  refresh?(): void; // F5, Ctrl/Cmd+Enter
+  refresh?(): void; // F5, and Ctrl/Cmd+Enter in a view without submit
+  submit?(): void; // Ctrl/Cmd+Enter (the Log window: open the commit)
   find?(): void; // Ctrl+F / Cmd+F
   replace?(): void; // Ctrl+H, Ctrl+R / Cmd+R, Cmd+Option+F
   findNext?(): void; // F3 / Cmd+G
@@ -65,7 +66,8 @@ export function keyAction(e: KeyLike, platform: Platform): Action | undefined {
   if (mod && shift && !alt && key === "t") return "acceptTheirs";
   if (!mod && !alt && key === "F7") return shift ? "prev" : "next";
   if (!mod && !shift && !alt && key === "Escape") return "cancel";
-  if (!shift && !alt && ((!mod && key === "F5") || (mod && key === "Enter"))) return "refresh";
+  if (!shift && !alt && !mod && key === "F5") return "refresh";
+  if (!shift && !alt && mod && key === "Enter") return "submit";
 
   if (cmd && shift && key === "c") return alt ? "copyMenu" : "copyDefault";
   if (cmd && !shift && !alt && key === "f") return "find";
@@ -156,7 +158,8 @@ export function installShortcuts(s: Shortcuts, p: Platform = platform): void {
       const name = keyAction(e, p);
       if (!name) return;
       if (name === "cancel" && escYields(e.target as PopupTarget | null)) return;
-      const action = s[name];
+      // Ctrl/Cmd+Enter compares again where nothing else uses it.
+      const action = name === "submit" ? (s.submit ?? s.refresh) : s[name];
       if (!action) return;
       e.preventDefault();
       e.stopPropagation();

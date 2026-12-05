@@ -14,7 +14,7 @@ WAILS3 ?= wails3
 ARGS ?= testdata/dev/local.go testdata/dev/remote.go
 
 .DEFAULT_GOAL := help
-.PHONY: help deps dev dev-resolve dev-dirdiff dev-difftool dev-show build test test-backend test-frontend vet typecheck check e2e version clean \
+.PHONY: help deps dev dev-resolve dev-dirdiff dev-difftool dev-show dev-log build test test-backend test-frontend vet typecheck check e2e version clean \
 	release release-dry-run release-preflight
 REPO_URL := https://github.com/hadi-susanto/mergediff
 
@@ -60,6 +60,15 @@ dev-show: ## Run mergediff show (REV=v1; HEAD~1 is a merge) with hot reload on a
 	rm -rf "$(DEV_HISTORY)"
 	scripts/dev/history-repo.sh "$(DEV_HISTORY)"
 	MERGEDIFF_DEV_DIR="$(DEV_HISTORY)" MERGEDIFF_DEV_ARGS="show $(REV)" $(WAILS3) dev
+
+# The sample repository `make dev-log` creates afresh.
+DEV_LOG := $(CURDIR)/bin/dev-log
+RANGE ?=
+
+dev-log: ## Run mergediff log (RANGE=main..feature/checkout, or empty) with hot reload on a fresh repository of 300 commits
+	rm -rf "$(DEV_LOG)"
+	scripts/dev/log-repo.sh "$(DEV_LOG)"
+	MERGEDIFF_DEV_DIR="$(DEV_LOG)" MERGEDIFF_DEV_ARGS="log $(RANGE)" $(WAILS3) dev
 
 build: ## Build the production binary into bin/ (UNIVERSAL=1: macOS arm64+amd64)
 ifeq ($(UNIVERSAL),1)

@@ -93,13 +93,19 @@ func StartShow(dir, rev string, paths []string) (*ShowSession, error) {
 	if err != nil {
 		return nil, err
 	}
+	return newShowSession(repo, c, specs), nil
+}
+
+// newShowSession is the Show session of the resolved commit c in repo,
+// limited to specs (paths relative to the top level; nil for all).
+func newShowSession(repo *githistory.Repo, c githistory.Commit, specs []string) *ShowSession {
 	return &ShowSession{
 		view:    View{Mode: Show, Paths: []string{repo.Top}, Title: "Show " + c.Short + " · " + repo.Name()},
 		repo:    repo,
 		commit:  c,
 		specs:   specs,
 		changes: map[int]*parentChange{},
-	}, nil
+	}
 }
 
 // View returns what the frontend shows.

@@ -33,6 +33,8 @@ const (
 	Resolve Mode = "resolve"
 	// Show lists the files one Git commit changed (mergediff show).
 	Show Mode = "show"
+	// Log browses a range of Git commits (mergediff log).
+	Log Mode = "log"
 )
 
 // Session is what a window shows.

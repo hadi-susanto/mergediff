@@ -1,0 +1,315 @@
+package session
+
+import (
+	"errors"
+	"fmt"
+	"sync"
+	"time"
+
+	"github.com/hadi-susanto/mergediff/internal/crash"
+	"github.com/hadi-susanto/mergediff/internal/githistory"
+)
+
+// ErrNoCommits is returned by StartLog when the range has no commits (within
+// its paths).
+var ErrNoCommits = errors.New("no commits to show")
+
+// The commit list's paging.
+const (
+	// LogPageSize is how many commits the window asks for at a time.
+	LogPageSize = 200
+	// LogLoadAllCap is the most commits "Load all" loads.
+	LogLoadAllCap = 20000
+	// logShowCache is how many commits' headers and file lists are kept.
+	logShowCache = 50
+)
+
+// LogSession is a range of Git commits (mergediff log): the commits, loaded
+// a page at a time, and each listed commit's header and files. Commits never
+// change, so what is read is kept until Refresh.
+type LogSession struct {
+	view  View
+	repo  *githistory.Repo
+	spec  string   // the range as typed
+	specs []string // PATH limits, relative to the top level; nil for all
+	limit int      // -n; 0 for none
+
+	mu      sync.Mutex
+	rg      githistory.Range
+	commits []githistory.Commit // the first len(commits) of the range
+	listed  map[string]int      // hash → index in commits
+	done    bool                // every commit is loaded
+	count   *logCount           // the range's size, counted in the background
+	shows   map[string]*ShowSession
+	recent  []string // hashes in shows, least recently used first
+}
+
+// logCount is one background count; ready is closed when n or err is set.
+type logCount struct {
+	ready chan struct{}
+	n     int
+	err   error
+}
+
+// LogInfo is what the window's top bar shows.
+type LogInfo struct {
+	Range string   `json:"range"` // as typed; "" for HEAD
+	Paths []string `json:"paths"` // the PATH limits, relative to the top level
+	Limit int      `json:"limit"` // -n; 0 for none
+}
+
+// CommitRow is a row of the commit list.
+type CommitRow struct {
+	Hash    string           `json:"hash"`
+	Short   string           `json:"short"`
+	Subject string           `json:"subject"`
+	Author  string           `json:"author"`
+	Email   string           `json:"email"`
+	Date    string           `json:"date"` // RFC 3339, in the author's own offset
+	Merge   bool             `json:"merge"`
+	Parents int              `json:"parents"`
+	Refs    []githistory.Ref `json:"refs"`
+}
+
+// CommitPage is a slice of the commit list.
+type CommitPage struct {
+	Commits []CommitRow `json:"commits"`
+	// Total is the number of commits in the range (at most the limit), -1
+	// while it is not known.
+	Total int `json:"total"`
+	// Done: the list has no commits after this page.
+	Done bool `json:"done"`
+}
+
+// StartLog opens the Git working tree containing dir and the range spec (""
+// is HEAD's history; see githistory.ParseRange), limited to paths (relative
+// to dir) and to limit commits (0 for no limit). It reads the first page,
+// and fails with ErrNoCommits when there is none, or with githistory's and
+// gitexec's errors (ErrNoCommitsYet, ErrUnknownRevision, ErrNotWorkTree, ...).
+func StartLog(dir, spec string, paths []string, limit int) (*LogSession, error) {
+	repo, err := githistory.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	specs, err := repo.Pathspecs(paths)
+	if err != nil {
+		return nil, err
+	}
+	s := &LogSession{
+		view:  View{Mode: Log, Paths: []string{repo.Top}, Title: "History · " + repo.Name()},
+		repo:  repo,
+		spec:  spec,
+		specs: specs,
+		limit: limit,
+	}
+	if err := s.reload(); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	empty := len(s.commits) == 0
+	s.mu.Unlock()
+	if empty {
+		return nil, ErrNoCommits
+	}
+	return s, nil
+}
+
+// View returns what the frontend shows.
+func (s *LogSession) View() View { return s.view }
+
+// ExitCode: closing the window ends normally.
+func (s *LogSession) ExitCode(code int, quit bool) int { return code }
+
+// Info returns the range, the paths and the limit.
+func (s *LogSession) Info() LogInfo {
+	return LogInfo{Range: s.spec, Paths: append([]string{}, s.specs...), Limit: s.limit}
+}
+
+// reload resolves the range again, drops everything read and reads the
+// first page; the count starts again in the background.
+func (s *LogSession) reload() error {
+	rg, err := s.repo.ParseRange(s.spec)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rg = rg
+	s.commits, s.listed, s.done = nil, map[string]int{}, false
+	s.shows, s.recent = map[string]*ShowSession{}, nil
+	if err := s.loadLocked(LogPageSize); err != nil {
+		return err
+	}
+	c := &logCount{ready: make(chan struct{})}
+	s.count = c
+	repo, specs, limit, done, n := s.repo, s.specs, s.limit, s.done, len(s.commits)
+	crash.Go(func() {
+		defer close(c.ready)
+		if done { // the first page was all of it
+			c.n = n
+			return
+		}
+		c.n, c.err = repo.Count(rg, specs)
+		if limit > 0 && c.n > limit {
+			c.n = limit
+		}
+	})
+	return nil
+}
+
+// Refresh resolves the range's names again (new commits show) and drops
+// what was read (F5).
+func (s *LogSession) Refresh() error { return s.reload() }
+
+// loadLocked reads commits until the list has at least want of them, the
+// range ends or the limit is reached. s.mu is held.
+func (s *LogSession) loadLocked(want int) error {
+	if s.limit > 0 {
+		want = min(want, s.limit)
+	}
+	for !s.done && len(s.commits) < want {
+		n := min(want-len(s.commits), LogLoadAllCap)
+		page, err := s.repo.Commits(s.rg, s.specs, len(s.commits), n)
+		if err != nil {
+			return err
+		}
+		for _, c := range page {
+			s.listed[c.Hash] = len(s.commits)
+			s.commits = append(s.commits, c)
+		}
+		if len(page) < n || (s.limit > 0 && len(s.commits) >= s.limit) {
+			s.done = true
+		}
+	}
+	return nil
+}
+
+// Commits returns up to n listed commits from offset, reading more from Git
+// as needed (at most LogLoadAllCap in all).
+func (s *LogSession) Commits(offset, n int) (CommitPage, error) {
+	if offset < 0 || n < 0 {
+		return CommitPage{}, fmt.Errorf("commits %d+%d: out of range", offset, n)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	end := min(offset+n, LogLoadAllCap)
+	if err := s.loadLocked(end); err != nil {
+		return CommitPage{}, err
+	}
+	page := CommitPage{Commits: []CommitRow{}, Total: -1}
+	for i := offset; i < min(end, len(s.commits)); i++ {
+		page.Commits = append(page.Commits, commitRow(s.commits[i]))
+	}
+	page.Done = s.done && end >= len(s.commits)
+	if s.done {
+		page.Total = len(s.commits)
+	} else if c := s.count; c != nil {
+		select {
+		case <-c.ready:
+			if c.err == nil {
+				page.Total = c.n
+			}
+		default:
+		}
+	}
+	return page, nil
+}
+
+func commitRow(c githistory.Commit) CommitRow {
+	return CommitRow{
+		Hash: c.Hash, Short: c.Short, Subject: c.Subject, Author: c.Author, Email: c.Email,
+		Date: c.Date.Format(time.RFC3339), Merge: c.IsMerge(), Parents: len(c.Parents), Refs: nonNilRefs(c.Refs),
+	}
+}
+
+// Count waits for the background count and returns the number of commits in
+// the range (at most the limit).
+func (s *LogSession) Count() (int, error) {
+	s.mu.Lock()
+	c := s.count
+	s.mu.Unlock()
+	<-c.ready
+	return c.n, c.err
+}
+
+// show returns the Show session of the listed commit hash, keeping the
+// most recently used ones. A hash the list does not hold is refused, so a
+// window can never be asked for other revisions.
+func (s *LogSession) show(hash string) (*ShowSession, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i, ok := s.listed[hash]
+	if !ok {
+		return nil, fmt.Errorf("commit %s: not in the list", hash)
+	}
+	if sh, ok := s.shows[hash]; ok {
+		s.touchLocked(hash)
+		return sh, nil
+	}
+	sh := newShowSession(s.repo, s.commits[i], s.specs)
+	s.shows[hash] = sh
+	s.recent = append(s.recent, hash)
+	if len(s.recent) > logShowCache {
+		delete(s.shows, s.recent[0])
+		s.recent = s.recent[1:]
+	}
+	return sh, nil
+}
+
+func (s *LogSession) touchLocked(hash string) {
+	for i, h := range s.recent {
+		if h == hash {
+			s.recent = append(append(s.recent[:i:i], s.recent[i+1:]...), hash)
+			return
+		}
+	}
+}
+
+// Commit returns the header of the listed commit hash (whole message,
+// parents).
+func (s *LogSession) Commit(hash string) (CommitView, error) {
+	sh, err := s.show(hash)
+	if err != nil {
+		return CommitView{}, err
+	}
+	return sh.Commit()
+}
+
+// Changes returns the files the listed commit hash changed against parent.
+func (s *LogSession) Changes(hash string, parent int) ([]FileChange, error) {
+	sh, err := s.show(hash)
+	if err != nil {
+		return nil, err
+	}
+	return sh.Changes(parent)
+}
+
+// OpenFile loads a file of the listed commit hash, as ShowSession.OpenFile.
+func (s *LogSession) OpenFile(hash string, parent int, path string) (*DiffSession, error) {
+	sh, err := s.show(hash)
+	if err != nil {
+		return nil, err
+	}
+	return sh.OpenFile(parent, path)
+}
+
+// RowCopyChoices lists the copy choices for a file of the listed commit hash.
+func (s *LogSession) RowCopyChoices(hash, path string) ([]CopyChoice, error) {
+	sh, err := s.show(hash)
+	if err != nil {
+		return nil, err
+	}
+	return sh.RowCopyChoices(path)
+}
+
+// ShowFor returns a new Show session for the listed commit hash, with the
+// log's PATH limits: the window double-clicking a commit opens.
+func (s *LogSession) ShowFor(hash string) (*ShowSession, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i, ok := s.listed[hash]
+	if !ok {
+		return nil, fmt.Errorf("commit %s: not in the list", hash)
+	}
+	return newShowSession(s.repo, s.commits[i], s.specs), nil
+}

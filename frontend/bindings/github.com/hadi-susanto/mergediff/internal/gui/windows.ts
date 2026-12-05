@@ -78,6 +78,14 @@ export function CommitChanges(parent: number): $CancellablePromise<session$0.Fil
 }
 
 /**
+ * Commits returns up to n commits of the calling Log window's list from
+ * offset, with the total when it is known.
+ */
+export function Commits(offset: number, n: number): $CancellablePromise<session$0.CommitPage> {
+    return $Call.ByID(806332463, offset, n);
+}
+
+/**
  * Compare diffs two texts for the scratch view.
  */
 export function Compare(left: string, right: string): $CancellablePromise<merge$0.Chunk[] | null> {
@@ -155,6 +163,45 @@ export function LoadSession(): $CancellablePromise<session$0.View> {
 }
 
 /**
+ * LogChanges returns the files a commit the calling Log window lists changed
+ * against its parent number parent (0-based).
+ */
+export function LogChanges(hash: string, parent: number): $CancellablePromise<session$0.FileChange[] | null> {
+    return $Call.ByID(958119128, hash, parent);
+}
+
+/**
+ * LogCommit returns the header of a commit the calling Log window lists.
+ */
+export function LogCommit(hash: string): $CancellablePromise<session$0.CommitView> {
+    return $Call.ByID(274472950, hash);
+}
+
+/**
+ * LogCount waits for the number of commits in the calling Log window's range
+ * (counted in the background) and returns it.
+ */
+export function LogCount(): $CancellablePromise<number> {
+    return $Call.ByID(977054118);
+}
+
+/**
+ * LogInfo returns the calling Log window's range as typed, its PATH limits
+ * and its -n limit.
+ */
+export function LogInfo(): $CancellablePromise<session$0.LogInfo> {
+    return $Call.ByID(2523867147);
+}
+
+/**
+ * LogRowCopyChoices lists the ways to copy the path of a file of a commit
+ * the calling Log window lists.
+ */
+export function LogRowCopyChoices(hash: string, path: string): $CancellablePromise<session$0.CopyChoice[] | null> {
+    return $Call.ByID(2001025308, hash, path);
+}
+
+/**
  * MergeCounts counts the conflicts and non-conflicting changes of a text
  * conflict of the calling window, for its side panel.
  */
@@ -164,8 +211,8 @@ export function MergeCounts(path: string): $CancellablePromise<session$0.MergeCo
 
 /**
  * OpenChildren returns the files the calling list window has open in child
- * windows (diff, merge, Show changes or a commit's file), so it can ask before closing
- * them with it.
+ * windows (diff, merge, Show changes, a commit's file, or a Log window's
+ * file or commit), so it can ask before closing them with it.
  */
 export function OpenChildren(): $CancellablePromise<string[] | null> {
     return $Call.ByID(624838428);
@@ -201,6 +248,22 @@ export function OpenFile(side: string): $CancellablePromise<session$0.PaneFile> 
 }
 
 /**
+ * OpenLogFile opens a file of a commit the calling Log window lists in a
+ * read-only diff window of its own, or focuses the window already showing it.
+ */
+export function OpenLogFile(hash: string, parent: number, path: string): $CancellablePromise<void> {
+    return $Call.ByID(2530734253, hash, parent, path);
+}
+
+/**
+ * OpenLogShow opens a commit the calling Log window lists in a Show window
+ * of its own, or focuses the one already showing it.
+ */
+export function OpenLogShow(hash: string): $CancellablePromise<void> {
+    return $Call.ByID(1774800934, hash);
+}
+
+/**
  * OpenMerge opens a text conflict of the calling Conflicts window in a
  * merge window of its own, or focuses the one already showing it.
  */
@@ -214,6 +277,14 @@ export function OpenMerge(path: string): $CancellablePromise<void> {
  */
 export function Quit(code: number): $CancellablePromise<void> {
     return $Call.ByID(582765464, code);
+}
+
+/**
+ * RefreshLog resolves the calling Log window's range again and drops what it
+ * read (F5): new commits show.
+ */
+export function RefreshLog(): $CancellablePromise<void> {
+    return $Call.ByID(537567800);
 }
 
 /**

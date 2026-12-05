@@ -9,6 +9,8 @@ right files and reads its exit code, so you keep using the usual commands:
 | `git difftool`    | a 2-way diff for each changed file, one after another     |
 | `git difftool -d` | one window listing every changed file (directory diff)    |
 | `mergediff resolve` | one window listing every conflicted file (no Git setup needed) |
+| `mergediff show`    | one commit and the files it changed (read-only)                |
+| `mergediff log`     | a branch's or a range's commits, each one's files (read-only)  |
 
 Make sure `mergediff` is on your `PATH` first (see
 [Installation](README.md#installation)).
@@ -239,6 +241,44 @@ Git command (Git ignores an alias named `show`, which is built in):
 ```sh
 git config --global alias.showgui '!f() { cd "${GIT_PREFIX:-.}" && mergediff show "$@"; }; f'
 git showgui v1.2
+```
+
+## Browsing history: `mergediff log`
+
+`git log -p` prints every commit's patch in a pager; `mergediff log` lists the
+commits in a window and shows the selected one as `mergediff show` would:
+
+```sh
+mergediff log                          # HEAD's history
+mergediff log main                     # a branch (a tag, a hash ...) and its history
+mergediff log main..feature/checkout   # what feature/checkout has that main has not
+mergediff log main...feature/checkout  # what either has that the other has not
+mergediff log -n 50 -- src/            # the last 50 commits that change src/
+```
+
+- The commits are on the left (subject, refs, short hash, author, how long
+  ago; a merge says `Merge` and its parents), loaded 200 at a time as you
+  scroll; `End` loads the rest (up to 20,000). The pill at the top counts the
+  range.
+- The filter box searches the subject, author, hash and refs of the commits
+  loaded so far; while more exist, the status bar offers *Load all*. Git's own
+  filters (`--author`, `--since`, `--grep`, `--all`, `--graph`, ...) are not
+  supported.
+- The selected commit's header and files are on the right, with the filters
+  of `show`, kept as you step through commits. A file opens in a read-only
+  diff window; double-click a commit (or `Ctrl+Enter`) to open it in a
+  `show` window of its own, where `F7` twice moves between its files.
+- `F5` reads the range again, so new commits appear. Closing the log closes
+  every window opened from it, asking first.
+
+It only reads, like `show`, and exits `0` when closed, or at once with
+`mergediff: no commits to show` for a range with none (`main..main`). It
+exits `2` outside a working tree, in a repository with no commits yet and for
+a name Git cannot resolve. As a Git command:
+
+```sh
+git config --global alias.loggui '!f() { cd "${GIT_PREFIX:-.}" && mergediff log "$@"; }; f'
+git loggui main..feature/checkout
 ```
 
 ## Comparing two directories without Git

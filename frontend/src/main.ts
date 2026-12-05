@@ -9,6 +9,7 @@ import { takeLandLast, type FileEdgeBackend } from "./fileedge.ts";
 import { renderMerge, type Rendered } from "./merge.ts";
 import { renderResolveView } from "./resolveview.ts";
 import { renderShowView } from "./showview.ts";
+import { renderLogView } from "./logview.ts";
 import type { CharSpan, MergeChunk } from "./model.ts";
 import { languageMenu } from "./langmenu.ts";
 import { setLanguage } from "./panes.ts";
@@ -203,6 +204,27 @@ async function main(): Promise<void> {
         copy: (text) => Clipboard.SetText(text),
         setNavOrder: (rows) => Backend.SetNavOrder(rows),
         onChildSwitched,
+        openChildren: () => Backend.OpenChildren().then((p) => p ?? []),
+        guardClose,
+        quit,
+      },
+    });
+    return;
+  }
+  if (session.mode === Mode.Log) {
+    renderLogView({
+      version,
+      backend: {
+        info: () => Backend.LogInfo(),
+        commits: (offset, n) => Backend.Commits(offset, n),
+        count: () => Backend.LogCount(),
+        commit: (hash) => Backend.LogCommit(hash),
+        changes: (hash, parent) => Backend.LogChanges(hash, parent).then((c) => c ?? []),
+        openFile: (hash, parent, path) => Backend.OpenLogFile(hash, parent, path),
+        openCommit: (hash) => Backend.OpenLogShow(hash),
+        rowCopyChoices: (hash, path) => Backend.LogRowCopyChoices(hash, path).then((c) => c ?? []),
+        refresh: () => Backend.RefreshLog(),
+        copy: (text) => Clipboard.SetText(text),
         openChildren: () => Backend.OpenChildren().then((p) => p ?? []),
         guardClose,
         quit,

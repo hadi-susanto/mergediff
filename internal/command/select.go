@@ -10,12 +10,13 @@ var subcommands = map[string]func(cliargs.Option, []string) (Command, error){
 	"settings": newSettings,
 	"resolve":  newResolve,
 	"show":     newShow,
+	"log":      newLog,
 }
 
 // Select picks the command a parsed command line asks for and checks its
 // arguments, so a mistake is reported before any window opens.
 //
-// A reserved word (help, version, settings, resolve, show) is a subcommand only
+// A reserved word (help, version, settings, resolve, show, log) is a subcommand only
 // as the first positional and before "--"; otherwise it is a path. A
 // subcommand handles --help and --version itself. Without one, --help
 // wins, then --version, then the number of paths decides: 3 a merge, 2 a
@@ -32,6 +33,8 @@ func Select(opt cliargs.Option) (Command, error) {
 		return Help{}, nil
 	case opt.Version():
 		return Version{}, nil
+	case opt.MaxCount() > 0:
+		return nil, usagef(errMaxCount)
 	}
 	switch len(pos) {
 	case 3:

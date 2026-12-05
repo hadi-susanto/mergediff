@@ -36,6 +36,8 @@ export interface CopyMenuOptions {
    * clips it and is re-rendered while the list scrolls.
    */
   floating?: boolean;
+  /** What ⧉ copies and what the menu offers, for the tooltips; default "file name" and "path". */
+  labels?: { main: string; menu: string };
 }
 
 export interface CopyControl {
@@ -61,16 +63,17 @@ export function copyControl(o: CopyMenuOptions): CopyControl {
   const main = document.createElement("button");
   main.className = "pane-btn copy-main";
   main.textContent = "⧉";
-  main.setAttribute("aria-label", "Copy file name");
-  main.title = o.keys ? `Copy the file name (${o.keys.copyDefault})` : "Copy the file name";
+  const labels = o.labels ?? { main: "file name", menu: "path" };
+  main.setAttribute("aria-label", `Copy ${labels.main}`);
+  main.title = o.keys ? `Copy the ${labels.main} (${o.keys.copyDefault})` : `Copy the ${labels.main}`;
 
   const caret = document.createElement("button");
   caret.className = "pane-btn copy-caret";
   caret.textContent = "▾";
-  caret.setAttribute("aria-label", "Copy path");
+  caret.setAttribute("aria-label", `Copy ${labels.menu}`);
   caret.setAttribute("aria-haspopup", "menu");
   caret.setAttribute("aria-expanded", "false");
-  caret.title = o.keys ? `Copy path… (${o.keys.copyMenu})` : "Copy path…";
+  caret.title = o.keys ? `Copy ${labels.menu}… (${o.keys.copyMenu})` : `Copy ${labels.menu}…`;
 
   const menu = document.createElement("div");
   menu.className = "copy-menu";

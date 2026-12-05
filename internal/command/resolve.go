@@ -32,11 +32,8 @@ Arguments:
 
 Options:
       --auto-apply  apply all non-conflicting changes when a merge window opens
-  -o                not valid: each file is written where it is
-  -h, --help        show this help
-  -v, --version     print the version
 
-` + settingsFlagsUsage() + `
+` + windowSettingsNote() + `
 Examples:
   mergediff resolve
   mergediff resolve src/ docs/README.md
@@ -63,6 +60,8 @@ func newResolve(opt cliargs.Option, args []string) (Command, error) {
 		return Version{}, nil
 	case opt.HasOutput():
 		return nil, resolveUsagef("-o is not valid with resolve: each file is written where it is")
+	case opt.MaxCount() > 0:
+		return nil, resolveUsagef(errMaxCount)
 	}
 	return Resolve{paths: args, autoApply: opt.AutoApply(), settings: opt.Settings()}, nil
 }

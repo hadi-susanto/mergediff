@@ -339,6 +339,64 @@ func (w *Windows) openCommitFile(parent string, win *window, n int, path string)
 	return w.openChild(parent, key, sess)
 }
 
+// logFileKeyPrefix starts the child-window key of a file of a commit a Log
+// window lists: "logfile:" + the commit's full hash + ":" + the parent it is
+// compared with (0-based) + ":" + the path. Such windows take no part in
+// next file (navPrefix ignores the prefix): the log's file list changes with
+// the selected commit.
+const logFileKeyPrefix = "logfile:"
+
+// logShowKeyPrefix starts the child-window key of a commit a Log window
+// opened in a Show window of its own: "show:" + the commit's full hash.
+const logShowKeyPrefix = "show:"
+
+// openLogFile opens path of the listed commit hash of the Log window parent,
+// compared with its parent number n, in a read-only diff window, or focuses
+// the window already showing it.
+func (w *Windows) openLogFile(parent string, win *window, hash string, n int, path string) error {
+	key := logFileKeyPrefix + hash + ":" + strconv.Itoa(n) + ":" + path
+	if w.focusChild(parent, key) {
+		return nil
+	}
+	log, err := as[*session.LogSession](win, "OpenLogFile")
+	if err != nil {
+		return err
+	}
+	release, err := w.reserve(parent, key)
+	if err != nil {
+		return err
+	}
+	defer release()
+	sess, err := log.OpenFile(hash, n, path)
+	if err != nil {
+		return err
+	}
+	return w.openChild(parent, key, sess)
+}
+
+// openLogShow opens the listed commit hash of the Log window parent in a
+// Show window of its own, or focuses the one already showing it.
+func (w *Windows) openLogShow(parent string, win *window, hash string) error {
+	key := logShowKeyPrefix + hash
+	if w.focusChild(parent, key) {
+		return nil
+	}
+	log, err := as[*session.LogSession](win, "OpenLogShow")
+	if err != nil {
+		return err
+	}
+	release, err := w.reserve(parent, key)
+	if err != nil {
+		return err
+	}
+	defer release()
+	sess, err := log.ShowFor(hash)
+	if err != nil {
+		return err
+	}
+	return w.openChild(parent, key, sess)
+}
+
 // openMerges returns the paths parent has open in merge windows, sorted;
 // with dirtyOnly, only those whose result has unsaved edits.
 func (w *Windows) openMerges(parent string, dirtyOnly bool) []string {
@@ -346,11 +404,12 @@ func (w *Windows) openMerges(parent string, dirtyOnly bool) []string {
 }
 
 // openWindows returns the paths of every file parent has open in a child
-// window (directory entries, merges, Show changes, a commit's files), sorted,
+// window (directory entries, merges, Show changes, a commit's files, a Log
+// window's files and commits), sorted,
 // so a list can ask before closing them with it.
 func (w *Windows) openWindows(parent string) []string {
 	var out []string
-	for _, prefix := range []string{entryKeyPrefix, mergeKeyPrefix, changesKeyPrefix, commitKeyPrefix} {
+	for _, prefix := range []string{entryKeyPrefix, mergeKeyPrefix, changesKeyPrefix, commitKeyPrefix, logFileKeyPrefix, logShowKeyPrefix} {
 		out = append(out, w.openChildren(parent, prefix, false)...)
 	}
 	sort.Strings(out)
@@ -368,8 +427,15 @@ func (w *Windows) openChildren(parent, prefix string, dirtyOnly bool) []string {
 		if e.parent == parent && strings.HasPrefix(e.key, prefix) {
 			apps = append(apps, e.win)
 			p := strings.TrimPrefix(e.key, prefix)
-			if prefix == commitKeyPrefix { // drop the parent number: "0:src/a.go"
+			switch prefix {
+			case commitKeyPrefix: // drop the parent number: "0:src/a.go"
 				_, p, _ = strings.Cut(p, ":")
+			case logFileKeyPrefix: // "<hash>:<n>:<path>" → "<short>:<path>"
+				hash, rest, _ := strings.Cut(p, ":")
+				_, path, _ := strings.Cut(rest, ":")
+				p = shortHash(hash) + ":" + path
+			case logShowKeyPrefix: // "<hash>" → "commit <short>"
+				p = "commit " + shortHash(p)
 			}
 			paths = append(paths, p)
 		}
@@ -510,3 +576,6 @@ func (w *Windows) callerName(ctx context.Context) (string, *window, error) {
 	win, err := w.byName(wv.Name())
 	return wv.Name(), win, err
 }
+
+// shortHash is the first 7 digits of a commit hash.
+func shortHash(h string) string { return h[:min(7, len(h))] }

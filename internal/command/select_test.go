@@ -55,6 +55,13 @@ func TestSelect(t *testing.T) {
 		{"show --help", []string{"show", "--help"}, Help{text: showUsage}},
 		{"show --version", []string{"show", "--version"}, Version{}},
 		{"help show", []string{"help", "show"}, Help{text: showUsage}},
+		{"help log", []string{"help", "log"}, Help{text: logUsage}},
+		{"log --help", []string{"log", "--help"}, Help{text: logUsage}},
+		{"log -v", []string{"log", "-v"}, Version{}},
+		{"log", []string{"log"}, Log{}},
+		{"log a range, -n and paths", []string{"log", "a..b", "-n", "5", "--", "src", "x"}, Log{spec: "a..b", limit: 5, paths: []string{"src", "x"}}},
+		{"log paths only", []string{"log", "--", "src"}, Log{paths: []string{"src"}}},
+		{"log with a setting", []string{"log", "--theme", "dark"}, Log{settings: []cliargs.Setting{{Key: "theme", Value: "dark"}}}},
 		{"./show is a path", []string{"./show", "b"}, Diff{left: "./show", right: "b"}},
 
 		// New: help and version subcommands, reserved words after options.
@@ -113,6 +120,18 @@ func TestSelectErrors(t *testing.T) {
 		{"show paths without --", []string{"show", "v1", "src"}, "put PATHs after --", false},
 		{"show a range", []string{"show", "a..b"}, "not the range", false},
 		{"show a three-dot range", []string{"show", "a...b"}, "not the range", false},
+		{"log with output", []string{"log", "-o", "m"}, "-o is not valid with log", false},
+		{"log with auto apply", []string{"log", "--auto-apply"}, "--auto-apply is not valid with log", false},
+		{"log two ranges", []string{"log", "a", "b"}, "log takes one range, got 2", false},
+		{"log ^REV", []string{"log", "^a"}, "^REV is not supported", false},
+		{"-n with a diff", []string{"a", "b", "-n", "3"}, "-n is only valid with log", false},
+		{"-n with a merge", []string{"b", "l", "r", "-o", "m", "-n", "3"}, "-n is only valid with log", false},
+		{"-n with scratch", []string{"-n", "3"}, "-n is only valid with log", false},
+		{"-n with resolve", []string{"resolve", "-n", "3"}, "-n is only valid with log", false},
+		{"-n with show", []string{"show", "-n", "3"}, "-n is only valid with log", false},
+		{"-n with settings", []string{"settings", "-n", "3"}, "-n is only valid with log", true},
+		{"-n with help", []string{"help", "-n", "3"}, "-n is only valid with log", false},
+		{"-n with version", []string{"version", "-n", "3"}, "-n is only valid with log", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

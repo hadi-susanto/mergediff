@@ -55,11 +55,16 @@ func usagef(format string, args ...any) error {
 	return &UsageError{Msg: fmt.Sprintf(format, args...)}
 }
 
-// rejectFlags returns a usage error naming the first of -o, --auto-apply
-// and the settings flags that opt has; cmd is the command that does not
+// errMaxCount is the message for -n given to a command other than log.
+const errMaxCount = "-n is only valid with log"
+
+// rejectFlags returns a usage error naming the first of -o, --auto-apply,
+// -n and the settings flags that opt has; cmd is the command that does not
 // take them.
 func rejectFlags(opt cliargs.Option, cmd string) error {
 	switch s := opt.Settings(); {
+	case opt.MaxCount() > 0:
+		return usagef(errMaxCount)
 	case opt.HasOutput():
 		return usagef("-o is not valid with %s", cmd)
 	case opt.AutoApply():

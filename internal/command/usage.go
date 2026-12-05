@@ -16,13 +16,14 @@ var Usage = `Usage:
   mergediff                                               scratch diff: paste text into both panes
   mergediff resolve [--auto-apply] [--] [PATH...]         list Git's merge conflicts and resolve them
   mergediff show [REV] [-- PATH...]                       show one Git commit: its files and their diffs
+  mergediff log [RANGE] [-n N] [-- PATH...]               browse Git history: commits, their files and diffs
   mergediff settings [list | get KEY | set KEY VALUE | unset KEY | path]
                                                           view or change saved settings
-  mergediff help [resolve | show | settings]              this help, or one command's help
+  mergediff help [resolve | show | log | settings]        this help, or one command's help
   mergediff version | --version                           print the version
   mergediff --help
 
-help, version, settings, resolve and show are reserved words: as the first path
+help, version, settings, resolve, show and log are reserved words: as the first path
 they name a command. For a file with one of these names, put -- before the
 paths (preferred) or write ./NAME; options go before --:
   mergediff -- help other.txt
@@ -32,6 +33,7 @@ mergediff help COMMAND (or COMMAND --help) describes one command in full.
 
 Options:
   -o, --output MERGED   file the merge result is written to (required for a merge)
+  -n, --max-count N     log: at most N commits
       --auto-apply      apply all non-conflicting changes when a merge opens
   -h, --help            show this help
   -v, --version         print the version
@@ -39,11 +41,23 @@ Options:
 
 ` + settingsFlagsUsage() + `
 Exit codes:
-  0  merge saved with all conflicts resolved, diff, directory or show window
-     closed, or no conflicts left when resolve closes
+  0  merge saved with all conflicts resolved, diff, directory, show or log
+     window closed, or no conflicts left when resolve closes
   1  cancelled, or closed with unresolved conflicts or unsaved changes
-  2  usage or I/O error; show: not in a Git working tree, unknown revision
+  2  usage or I/O error; show, log: not in a Git working tree, unknown revision
 `
+
+// windowSettingsNote is the line a command's own help has in place of the
+// settings flags, which the general usage describes.
+func windowSettingsNote() string {
+	var keys []string
+	for _, s := range config.Registry {
+		if s.Flag {
+			keys = append(keys, "--"+s.Key)
+		}
+	}
+	return "Window settings (" + strings.Join(keys, ", ") + ") work as with any window:\nsee mergediff --help.\n"
+}
 
 // settingsFlagsUsage describes the --KEY VALUE flags of the registered settings.
 func settingsFlagsUsage() string {

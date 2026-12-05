@@ -24,6 +24,9 @@ files it changed (see [Git integration](GIT.md)).
 - A Git commit window (`mergediff show`): the commit's message and refs, the
   files it changed (renames included), each opening in a read-only diff of the
   file before and after the commit
+- A history window (`mergediff log`): a branch's or a range's commits on the
+  left, the selected one's message and files on the right, more loaded as you
+  scroll; a commit opens in a show window of its own
 - Editable 2-way diffs: each pane has its own *Load* and *Save*, and the
   texts are compared again as you type
 - Windows open on the first change (a merge on its first unresolved conflict)
@@ -104,9 +107,10 @@ mergediff LEFT RIGHT                                    2-way diff (editable)
 mergediff LEFTDIR RIGHTDIR                              directory diff (git difftool -d)
 mergediff resolve [--auto-apply] [--] [PATH...]         conflicts of a stopped merge, in this repository
 mergediff show [REV] [-- PATH...]                       one Git commit and the files it changed
+mergediff log [RANGE] [-n N] [-- PATH...]               Git history, a commit at a time
 mergediff                                               scratch diff of pasted text
 mergediff settings [list | get KEY | set KEY VALUE | unset KEY | path]
-mergediff help [resolve | show | settings]              this help, or one command's help
+mergediff help [resolve | show | log | settings]        this help, or one command's help
 mergediff version                                       same as --version
 mergediff --help | --version
 ```
@@ -170,6 +174,17 @@ are not affected.
   submodules and files over 5 MB are listed but cannot be opened. It reads
   the repository and never changes it. Closing the list closes the files
   opened from it, asking first while one is open.
+- **Log:** `mergediff log [RANGE] [-n N] [-- PATH...]`, run inside a Git
+  working tree, lists `HEAD`'s history, a branch's (`log main`), or a range:
+  `A..B` (in B, not in A) or `A...B` (in either, not both); `-n N` stops at N
+  commits and `PATH...` keeps the commits that change those paths. The
+  commits are on the left, loaded as you scroll, with a filter (subject,
+  author, hash, refs) over those loaded; the selected commit's header and
+  files are on the right, exactly as in *Show*. `Enter` or `→` moves to the
+  files, `←` back; a file opens in a read-only diff window; double-click a
+  commit (or `Ctrl+Enter`) to open it in a show window of its own, where
+  `F7` twice moves between its files. `F5` reloads. A range with no commits
+  prints `mergediff: no commits to show` and exits `0`.
 - **Resolve:** run inside a Git working tree stopped by conflicts (a merge,
   rebase, cherry-pick, revert or `git stash pop`). The window names the
   operation ("Merging origin/main into feature/checkout") and lists every
@@ -373,12 +388,13 @@ git config --global difftool.mergediff.cmd 'mergediff "$LOCAL" "$REMOTE"'
 
 Then `git mergetool` resolves conflicts, `git difftool` shows changes file
 by file and `git difftool -d` shows them all in one directory diff.
-`mergediff resolve` and `mergediff show` need no configuration; to run them as
-`git resolve` and `git showgui`:
+`mergediff resolve`, `show` and `log` need no configuration; to run them as
+`git resolve`, `git showgui` and `git loggui`:
 
 ```sh
 git config --global alias.resolve '!f() { cd "${GIT_PREFIX:-.}" && mergediff resolve "$@"; }; f'
 git config --global alias.showgui '!f() { cd "${GIT_PREFIX:-.}" && mergediff show "$@"; }; f'
+git config --global alias.loggui '!f() { cd "${GIT_PREFIX:-.}" && mergediff log "$@"; }; f'
 ```
 
 [GIT.md](GIT.md) explains each of them, the exit codes Git sees, useful
@@ -394,6 +410,7 @@ make dev-resolve       # the Conflicts window on a freshly conflicted sample rep
 make dev-dirdiff       # the directory diff of testdata/dev/dirdiff
 make dev-difftool      # a real git difftool -d on a fresh sample repository with changes
 make dev-show          # mergediff show on a fresh sample repository with history (REV=v1)
+make dev-log           # mergediff log on a fresh repository of ~300 commits (RANGE=…)
 make build             # production binary in bin/
 make check             # go vet, gofmt check, type-check, Go and frontend tests
 make test              # clean, check (uncached), then end-to-end tests

@@ -15,6 +15,43 @@ import * as githistory$0 from "../githistory/models.js";
 import * as merge$0 from "../merge/models.js";
 
 /**
+ * CommitPage is a slice of the commit list.
+ */
+export interface CommitPage {
+    "commits": CommitRow[] | null;
+
+    /**
+     * Total is the number of commits in the range (at most the limit), -1
+     * while it is not known.
+     */
+    "total": number;
+
+    /**
+     * Done: the list has no commits after this page.
+     */
+    "done": boolean;
+}
+
+/**
+ * CommitRow is a row of the commit list.
+ */
+export interface CommitRow {
+    "hash": string;
+    "short": string;
+    "subject": string;
+    "author": string;
+    "email": string;
+
+    /**
+     * RFC 3339, in the author's own offset
+     */
+    "date": string;
+    "merge": boolean;
+    "parents": number;
+    "refs": githistory$0.Ref[] | null;
+}
+
+/**
  * CommitView is the header of the shown commit.
  */
 export interface CommitView {
@@ -147,6 +184,26 @@ export interface FileChange {
 }
 
 /**
+ * LogInfo is what the window's top bar shows.
+ */
+export interface LogInfo {
+    /**
+     * as typed; "" for HEAD
+     */
+    "range": string;
+
+    /**
+     * the PATH limits, relative to the top level
+     */
+    "paths": string[] | null;
+
+    /**
+     * -n; 0 for none
+     */
+    "limit": number;
+}
+
+/**
  * MergeCounts describes a text conflict's merge, for the side panel.
  */
 export interface MergeCounts {
@@ -208,6 +265,11 @@ export enum Mode {
      * Show lists the files one Git commit changed (mergediff show).
      */
     Show = "show",
+
+    /**
+     * Log browses a range of Git commits (mergediff log).
+     */
+    Log = "log",
 };
 
 /**

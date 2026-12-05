@@ -148,6 +148,23 @@ Note: the Makefile's `build`, `test`, `check` and `version` targets are useful e
    `history-repo.sh`, `make dev-show`.
 5. `show.sh`, cli.sh cases; README, GIT.md, CLAUDE.md, this file.
 
+## Feature 8 — Browse history (docs/specs/10-git-log.md, done)
+
+1. `githistory`: `ParseRange` (`REF`, `A..B`, `A...B`, an unborn `HEAD`),
+   `Commits` (a page), `Count`; `testrepo.Empty`, `testrepo.Linear`.
+2. `LogSession` (pages, background count, a `ShowSession` per listed commit,
+   `ShowFor`, `Refresh`); `StartShow` split into `newShowSession`.
+3. Bound methods (`LogInfo`, `Commits`, `LogCount`, `LogCommit`,
+   `LogChanges`, `OpenLogFile`, `OpenLogShow`, `LogRowCopyChoices`,
+   `RefreshLog`), `logfile:` and `show:` child windows, bindings.
+4. `showview.ts` split into `commitpanel.ts` and `changelist.ts`.
+5. `-n` / `--max-count` in `cliargs` (log only), `command.Log` with
+   `logUsage`; `keys.ts`: Ctrl/Cmd+Enter is `submit`.
+6. `log-core.ts`, `commitlist.ts`, `logview.ts`, styles; `log-repo.sh`,
+   `make dev-log`.
+7. `log.sh`, cli.sh cases; README, GIT.md, CLAUDE.md, architecture, this
+   file, screenshots.
+
 ## Closing a list asks while its windows are open (no spec)
 
 Closing the directory diff or the Conflicts window (Close, `Esc`, the

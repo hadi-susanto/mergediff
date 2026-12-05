@@ -38,6 +38,8 @@ func newSettings(opt cliargs.Option, args []string) (Command, error) {
 			s[0].Key, s[0].Key, s[0].Value)
 	case opt.Version():
 		return nil, settingsUsagef("--version is not valid with settings")
+	case opt.MaxCount() > 0:
+		return nil, settingsUsagef(errMaxCount)
 	}
 	sub := "list"
 	if len(args) > 0 {
