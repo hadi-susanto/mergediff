@@ -4,7 +4,8 @@
 # up to a fixed date, so the list pages; every 50th is a merge of a short
 # branch; tags; a remote-tracking ref; and branch feature/checkout with a
 # few commits of its own (try: mergediff log main..feature/checkout).
-# Commits touch src/, docs/ or README.md, so `-- src` limits the list.
+# Commits touch src/, docs/ or README.md, so `-- src` limits the list;
+# every hundredth from #98 changes two files.
 # Usage: log-repo.sh DIR   (DIR must not exist or be empty)
 set -eu
 
@@ -76,6 +77,10 @@ header's message preview has something to show."
     [ -n "$prev" ] && printf 'from :%d\n' "$prev"
     printf 'M 644 inline %s\n' "$file"
     data "revision $i of $file"
+    if ((i % 100 == 98)); then # two files, for next file in a Show window
+      printf 'M 644 inline src/main/java/shop/payment/RequestId.java\n'
+      data "class RequestId { int revision = $i; }"
+    fi
     prev=$mark
     if ((i == 250)); then echo "reset refs/tags/v2026.11.24"; printf 'from :%d\n\n' "$mark"; fi
     if ((i == 290)); then echo "reset refs/remotes/origin/main"; printf 'from :%d\n\n' "$mark"; fi

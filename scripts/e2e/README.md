@@ -130,6 +130,13 @@ XWayland is unverified. The app itself is not X11-specific.
   moves to the next file (a binary one is skipped); a blocked row says why;
   closing asks while a file is open; a merge's parent picker; a path limit;
   an empty commit
+- `log.sh` — `mergediff log` on `scripts/dev/log-repo.sh`'s repository: exit
+  codes and usage errors (no commits yet, an empty range, `-n`, Git's log
+  options), the commit list and the selected commit's panel, a file window,
+  a commit in its own Show window where F7 twice moves to the next file,
+  closing the log closes them all, `-n 5`, a range, a path limit, paging to
+  the end, and a generated 5,000-commit history opened and scrolled to its
+  end within 10 s each
 - `perf.sh` — a 10,000-line merge with ~430 changes: time to interactive,
   responsiveness right after fast scrolling, typing and "apply all", saving;
   and a 20,000-file directory diff (500 changed) shown within 3 s of starting

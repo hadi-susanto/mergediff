@@ -42,7 +42,7 @@ open_and_close() {
 cd "$WORK" || exit 1
 printf 'one\ntwo\n' >a.txt
 printf 'one\nTWO\n' >b.txt
-for name in help version settings resolve show; do printf '%s\n' "$name" >"$name"; done
+for name in help version settings resolve show log; do printf '%s\n' "$name" >"$name"; done
 mkdir dir
 
 section "help and version"
@@ -62,6 +62,8 @@ cli resolve --help
 check "resolve --help: resolve's own usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'no conflicts to resolve' '$WORK/out' && ! grep -qF 'mergediff LEFT RIGHT' '$WORK/out'"
 cli show --help
 check "show --help: show's own usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'first parent' '$WORK/out' && ! grep -qF 'mergediff LEFT RIGHT' '$WORK/out'"
+cli log --help
+check "log --help: log's own usage, exit 0" bash -c "test $RC -eq 0 && grep -qF -- '--max-count N' '$WORK/out' && ! grep -qF 'mergediff LEFT RIGHT' '$WORK/out'"
 
 section "usage errors (exit 2, message and usage on stderr)"
 expect_usage() { # MESSAGE ARGS...
@@ -89,6 +91,11 @@ expect_usage "--auto-apply is not valid with show" show --auto-apply
 expect_usage "show takes one revision, got 2" show a b
 expect_usage "show takes one revision, got 2" show a src
 expect_usage "show takes one revision, not the range" show a..b
+expect_usage "-o is not valid with log" log -o m.txt
+expect_usage "log takes one range, got 2" log a b
+expect_usage "-n needs a number of commits (1 or more)" log -n x
+expect_usage "-n is only valid with log" a.txt b.txt -n 2
+expect_usage "-n is only valid with log" show -n 2
 expect_usage "LEFT dir is a directory but RIGHT a.txt is a file" dir a.txt
 expect_usage "LEFT a.txt is a file but RIGHT dir is a directory" a.txt dir
 
@@ -108,6 +115,8 @@ open_and_close "resolve ↔ b.txt" ./resolve b.txt
 check "./resolve b.txt: diff closes with exit 0" test $RC -eq 0
 open_and_close "show ↔ b.txt" -- show b.txt
 check "-- show b.txt: diff closes with exit 0" test $RC -eq 0
+open_and_close "log ↔ b.txt" -- log b.txt
+check "-- log b.txt: diff closes with exit 0" test $RC -eq 0
 open_and_close "help ↔ version" -- help version
 check "-- help version: diff closes with exit 0" test $RC -eq 0
 open_and_close "b.txt ↔ settings" b.txt settings
@@ -127,6 +136,8 @@ cli help resolve
 check "help resolve: resolve's own usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'no conflicts to resolve' '$WORK/out' && ! grep -qF 'mergediff LEFT RIGHT' '$WORK/out'"
 cli help show
 check "help show: show's own usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'first parent' '$WORK/out' && ! grep -qF 'mergediff LEFT RIGHT' '$WORK/out'"
+cli help log
+check "help log: log's own usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'A...B' '$WORK/out' && ! grep -qF 'mergediff LEFT RIGHT' '$WORK/out'"
 cli version
 check "version: exit 0" test $RC -eq 0
 check "version: 'mergediff DATE (COMMIT)'" grep -qE '^mergediff [^ ]+ \([^)]+\)$' "$WORK/out"
