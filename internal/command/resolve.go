@@ -16,17 +16,53 @@ type Resolve struct {
 	settings  []cliargs.Setting
 }
 
+// resolveUsage is "mergediff help resolve" and "mergediff resolve --help".
+var resolveUsage = `Usage:
+  mergediff resolve [--auto-apply] [--] [PATH...]
+
+Lists the merge conflicts of the Git working tree containing the current
+directory in one window, and opens each file in a 3-way merge window. Files
+that cannot be merged line by line (binary, symlink, submodule, not UTF-8)
+are accepted whole from one side. With no conflicts, it prints
+"mergediff: no conflicts to resolve" and opens no window.
+
+Arguments:
+  PATH...           only the conflicts under these paths, relative to the current
+                    directory (put -- before a path that starts with "-")
+
+Options:
+      --auto-apply  apply all non-conflicting changes when a merge window opens
+  -o                not valid: each file is written where it is
+  -h, --help        show this help
+  -v, --version     print the version
+
+` + settingsFlagsUsage() + `
+Examples:
+  mergediff resolve
+  mergediff resolve src/ docs/README.md
+  mergediff resolve --auto-apply -- -odd-name.txt
+
+Exit codes:
+  0  no conflicts left within PATH... when the window closes, or none at start
+  1  closed with conflicts left
+  2  usage or I/O error, not in a Git working tree, git missing or older than 2.11
+`
+
+func resolveUsagef(format string, args ...any) *UsageError {
+	return &UsageError{Msg: fmt.Sprintf(format, args...), Usage: resolveUsage}
+}
+
 // newResolve checks "mergediff resolve ..."; args are the positionals
-// after "resolve" (PATH limits). --help shows the general usage and
-// --version the version, as before resolve was a command of its own.
+// after "resolve" (PATH limits). --help shows the resolve usage and
+// --version the version.
 func newResolve(opt cliargs.Option, args []string) (Command, error) {
 	switch {
 	case opt.Help():
-		return Help{}, nil
+		return Help{text: resolveUsage}, nil
 	case opt.Version():
 		return Version{}, nil
 	case opt.HasOutput():
-		return nil, usagef("-o is not valid with resolve: each file is written where it is")
+		return nil, resolveUsagef("-o is not valid with resolve: each file is written where it is")
 	}
 	return Resolve{paths: args, autoApply: opt.AutoApply(), settings: opt.Settings()}, nil
 }

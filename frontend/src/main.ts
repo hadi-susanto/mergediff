@@ -8,6 +8,7 @@ import { renderDirView } from "./dirview.ts";
 import { takeLandLast, type FileEdgeBackend } from "./fileedge.ts";
 import { renderMerge, type Rendered } from "./merge.ts";
 import { renderResolveView } from "./resolveview.ts";
+import { renderShowView } from "./showview.ts";
 import type { CharSpan, MergeChunk } from "./model.ts";
 import { languageMenu } from "./langmenu.ts";
 import { setLanguage } from "./panes.ts";
@@ -185,6 +186,24 @@ async function main(): Promise<void> {
         onChanged: (handler) => {
           onWindowEvent(CONFLICTS_CHANGED, handler).catch((err) => console.error("listening for changes failed", err));
         },
+        guardClose,
+        quit,
+      },
+    });
+    return;
+  }
+  if (session.mode === Mode.Show) {
+    renderShowView({
+      version,
+      backend: {
+        commit: () => Backend.ShowCommit(),
+        changes: (parent) => Backend.CommitChanges(parent).then((c) => c ?? []),
+        open: (parent, path) => Backend.OpenCommitFile(parent, path),
+        rowCopyChoices: (path) => Backend.RowCopyChoices(path).then((c) => c ?? []),
+        copy: (text) => Clipboard.SetText(text),
+        setNavOrder: (rows) => Backend.SetNavOrder(rows),
+        onChildSwitched,
+        openChildren: () => Backend.OpenChildren().then((p) => p ?? []),
         guardClose,
         quit,
       },

@@ -9,7 +9,34 @@ import * as dirdiff$0 from "../dirdiff/models.js";
 import * as gitconflict$0 from "../gitconflict/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as githistory$0 from "../githistory/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as merge$0 from "../merge/models.js";
+
+/**
+ * CommitView is the header of the shown commit.
+ */
+export interface CommitView {
+    "hash": string;
+    "short": string;
+    "subject": string;
+
+    /**
+     * the whole message, subject first
+     */
+    "message": string;
+    "author": string;
+    "email": string;
+
+    /**
+     * RFC 3339, in the author's own offset
+     */
+    "date": string;
+    "merge": boolean;
+    "refs": githistory$0.Ref[] | null;
+    "parents": ParentView[] | null;
+}
 
 /**
  * ConflictList is the Conflicts window's content.
@@ -75,6 +102,51 @@ export interface EntryUpdate {
 }
 
 /**
+ * FileChange is one row of the commit's file list.
+ */
+export interface FileChange {
+    "path": string;
+
+    /**
+     * renames only
+     */
+    "oldPath": string;
+
+    /**
+     * Status is "modified", "added", "deleted" or "renamed".
+     */
+    "status": string;
+
+    /**
+     * renames: similarity, 0-100
+     */
+    "score": number;
+    "oldMode": string;
+    "mode": string;
+
+    /**
+     * lines; -1 for a binary file
+     */
+    "added": number;
+
+    /**
+     * lines; -1 for a binary file
+     */
+    "deleted": number;
+
+    /**
+     * ModeOnly: only the file's mode or type changed.
+     */
+    "modeOnly": boolean;
+
+    /**
+     * Blocked is why the file cannot be opened as a text diff ("binary",
+     * "symlink", "submodule", "larger than 5 MB"); "" when it can.
+     */
+    "blocked": string;
+}
+
+/**
  * MergeCounts describes a text conflict's merge, for the side panel.
  */
 export interface MergeCounts {
@@ -131,6 +203,11 @@ export enum Mode {
      * different files differently from run to run.
      */
     Resolve = "resolve",
+
+    /**
+     * Show lists the files one Git commit changed (mergediff show).
+     */
+    Show = "show",
 };
 
 /**
@@ -165,6 +242,16 @@ export interface PaneFile {
      * Save writes the file (false in scratch)
      */
     "saveable": boolean;
+}
+
+/**
+ * ParentView is a parent of the shown commit.
+ */
+export interface ParentView {
+    "hash": string;
+    "short": string;
+    "subject": string;
+    "refs": githistory$0.Ref[] | null;
 }
 
 /**

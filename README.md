@@ -4,7 +4,8 @@ A lightweight, cross-platform **3-way merge** and **2-way diff** tool with a
 native window, inspired by the JetBrains merge tool. One small binary for
 Windows, macOS and Linux that works as a Git `mergetool` and `difftool`,
 including `git difftool -d`, and lists all of a merge's conflicts in one
-window with `mergediff resolve` (see [Git integration](GIT.md)).
+window with `mergediff resolve`; `mergediff show` opens a Git commit with the
+files it changed (see [Git integration](GIT.md)).
 
 - Three panes, **Local | Result | Remote**, with an editable Result in the middle
 - Non-conflicting changes applied in one click (and undone in one step)
@@ -20,6 +21,9 @@ window with `mergediff resolve` (see [Git integration](GIT.md)).
   with conflicts (`mergediff resolve`): every conflicted file with what each
   branch did to it, *Accept Yours* / *Accept Theirs* for several files at once,
   or *Merge…* one in the 3-way view
+- A Git commit window (`mergediff show`): the commit's message and refs, the
+  files it changed (renames included), each opening in a read-only diff of the
+  file before and after the commit
 - Editable 2-way diffs: each pane has its own *Load* and *Save*, and the
   texts are compared again as you type
 - Windows open on the first change (a merge on its first unresolved conflict)
@@ -99,9 +103,10 @@ mergediff BASE LOCAL REMOTE -o MERGED [--auto-apply]    3-way merge
 mergediff LEFT RIGHT                                    2-way diff (editable)
 mergediff LEFTDIR RIGHTDIR                              directory diff (git difftool -d)
 mergediff resolve [--auto-apply] [--] [PATH...]         conflicts of a stopped merge, in this repository
+mergediff show [REV] [-- PATH...]                       one Git commit and the files it changed
 mergediff                                               scratch diff of pasted text
 mergediff settings [list | get KEY | set KEY VALUE | unset KEY | path]
-mergediff help [settings]                               this help, or the settings commands
+mergediff help [resolve | show | settings]              this help, or one command's help
 mergediff version                                       same as --version
 mergediff --help | --version
 ```
@@ -109,7 +114,7 @@ mergediff --help | --version
 Any window can also take `--theme system|light|dark` and
 `--window-state normal|maximized` (see [Settings](#settings)).
 
-`help`, `version`, `settings` and `resolve` are **reserved words**: as the
+`help`, `version`, `settings`, `resolve` and `show` are **reserved words**: as the
 first path they name a command, not a file. To use a file with one of these
 names, put `--` before the paths (preferred) or write `./help`:
 
@@ -152,6 +157,19 @@ are not affected.
   edited and saved like any diff; saving updates the file's row. Closing the
   list closes the files opened from it, asking first while one is open
   (about its unsaved edits, if it has any). A directory and a file together are a usage error.
+- **Show:** `mergediff show [REV] [-- PATH...]`, run inside a Git working
+  tree, opens `REV` (default `HEAD`: a hash, branch, tag, `HEAD~3`, ...). The
+  header has the subject, refs, author, date and message; the list has the
+  files the commit changed, with their status (**M**odified, **A**dded,
+  **D**eleted, **R**enamed) and lines, the filters of the directory diff and
+  `Group by directory`. `PATH...` (relative to the current directory) limits
+  the files. Double-click a file or press `Enter` to open it in a read-only
+  diff window of the file before and after the commit; `F7` twice at its last
+  change loads the next file. A merge commit is compared with its first
+  parent; *Changes against* picks another. Binary files, symlinks,
+  submodules and files over 5 MB are listed but cannot be opened. It reads
+  the repository and never changes it. Closing the list closes the files
+  opened from it, asking first while one is open.
 - **Resolve:** run inside a Git working tree stopped by conflicts (a merge,
   rebase, cherry-pick, revert or `git stash pop`). The window names the
   operation ("Merging origin/main into feature/checkout") and lists every
@@ -236,11 +254,11 @@ Exit codes:
 
 | Code | Meaning                                                                                                                  |
 |------|--------------------------------------------------------------------------------------------------------------------------|
-| `0`  | merge saved with all conflicts resolved, the diff, directory or scratch window closed, or a `settings` command succeeded |
+| `0`  | merge saved with all conflicts resolved, the diff, directory, show or scratch window closed, or a `settings` command succeeded |
 |      | `resolve`: no conflicts left within its paths when the window closed, or none to begin with ("no conflicts to resolve")  |
 | `1`  | cancelled, or closed with unresolved conflicts or unsaved changes                                                        |
 |      | `resolve`: closed with conflicts left                                                                                    |
-| `2`  | usage, I/O or config file error (message on stderr); `resolve` outside a Git working tree, or Git missing or too old     |
+| `2`  | usage, I/O or config file error (message on stderr); `resolve` or `show` outside a Git working tree, or Git missing or too old; `show` of an unknown revision |
 
 Keyboard shortcuts (Cmd instead of Ctrl on macOS):
 
@@ -355,10 +373,12 @@ git config --global difftool.mergediff.cmd 'mergediff "$LOCAL" "$REMOTE"'
 
 Then `git mergetool` resolves conflicts, `git difftool` shows changes file
 by file and `git difftool -d` shows them all in one directory diff.
-`mergediff resolve` needs no configuration; to run it as `git resolve`:
+`mergediff resolve` and `mergediff show` need no configuration; to run them as
+`git resolve` and `git showgui`:
 
 ```sh
 git config --global alias.resolve '!f() { cd "${GIT_PREFIX:-.}" && mergediff resolve "$@"; }; f'
+git config --global alias.showgui '!f() { cd "${GIT_PREFIX:-.}" && mergediff show "$@"; }; f'
 ```
 
 [GIT.md](GIT.md) explains each of them, the exit codes Git sees, useful
@@ -373,6 +393,7 @@ make dev               # run with hot reload on testdata/dev (ARGS="..." for oth
 make dev-resolve       # the Conflicts window on a freshly conflicted sample repository
 make dev-dirdiff       # the directory diff of testdata/dev/dirdiff
 make dev-difftool      # a real git difftool -d on a fresh sample repository with changes
+make dev-show          # mergediff show on a fresh sample repository with history (REV=v1)
 make build             # production binary in bin/
 make check             # go vet, gofmt check, type-check, Go and frontend tests
 make test              # clean, check (uncached), then end-to-end tests
@@ -382,7 +403,7 @@ make clean             # remove build output and Wails' task cache
 ```
 
 - Go code lives in `internal/` (`cliargs`, `command`, `gui`, `session`, `config`,
-  `textio`, `diff`, `merge`, `dirdiff`, `gitconflict`; `testrepo` for tests); the
+  `textio`, `diff`, `merge`, `dirdiff`, `gitexec`, `gitconflict`, `githistory`; `testrepo` for tests); the
   root package only wires them together: parse the arguments (`cliargs`), run the
   command (`command`), open the window (`gui`, the only package using Wails).
 - The frontend (`frontend/src`) is vanilla TypeScript with CodeMirror 6. Logic

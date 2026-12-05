@@ -123,6 +123,13 @@ XWayland is unverified. The app itself is not X11-specific.
   all-resolved banner and Copy; exit 0 from the window's close button when
   all are resolved, exit 1 with conflicts left, exit 2 outside a
   repository, "no conflicts" with exit 0
+- `show.sh` — `mergediff show` on `scripts/dev/history-repo.sh`'s repository:
+  exit 2 outside a repository, for an unknown revision, a path outside the
+  tree and a tree; the header, chips, rename and Lines labels; a file opens
+  in a read-only window with the revisions in its pane headers; F7 twice
+  moves to the next file (a binary one is skipped); a blocked row says why;
+  closing asks while a file is open; a merge's parent picker; a path limit;
+  an empty commit
 - `perf.sh` — a 10,000-line merge with ~430 changes: time to interactive,
   responsiveness right after fast scrolling, typing and "apply all", saving;
   and a 20,000-file directory diff (500 changed) shown within 3 s of starting
@@ -142,7 +149,8 @@ to send keys, clicks or wheel events unless a mergediff window is active,
 so input can never land in another application.
 
 Every app run and UI step is time-limited (`APP_TIMEOUT`, default 60 s), so
-a step that fails reports `FAIL` instead of leaving a window open.
+a step that fails reports `FAIL` instead of leaving a window open. Ctrl+C stops a script, or the whole `run.sh`, at
+once and closes its window.
 
 ## Writing checks
 

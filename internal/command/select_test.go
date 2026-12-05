@@ -42,15 +42,25 @@ func TestSelect(t *testing.T) {
 		{"resolve with paths and options", []string{"resolve", "src", "--auto-apply", "--theme", "dark", "--", "-x"},
 			Resolve{autoApply: true, paths: []string{"src", "-x"}, settings: theme("dark")}},
 		{"resolve with a path named settings", []string{"resolve", "settings"}, Resolve{paths: []string{"settings"}}},
-		{"resolve --help", []string{"resolve", "--help"}, Help{}},
+		{"resolve --help", []string{"resolve", "--help"}, Help{text: resolveUsage}},
 		{"./resolve is a path", []string{"./resolve", "b"}, Diff{left: "./resolve", right: "b"}},
 		{"resolve after -- is a path", []string{"--", "resolve", "b"}, Diff{left: "resolve", right: "b"}},
 		{"resolve not first is a path", []string{"a", "resolve"}, Diff{left: "a", right: "resolve"}},
 
+		{"show", []string{"show"}, Show{}},
+		{"show a revision", []string{"show", "HEAD~3"}, Show{rev: "HEAD~3"}},
+		{"show with paths", []string{"show", "--", "src", "pom.xml"}, Show{paths: []string{"src", "pom.xml"}}},
+		{"show a revision and paths", []string{"show", "v1", "--", "src"}, Show{rev: "v1", paths: []string{"src"}}},
+		{"show with a theme", []string{"--theme", "dark", "show", "v1"}, Show{rev: "v1", settings: theme("dark")}},
+		{"show --help", []string{"show", "--help"}, Help{text: showUsage}},
+		{"show --version", []string{"show", "--version"}, Version{}},
+		{"help show", []string{"help", "show"}, Help{text: showUsage}},
+		{"./show is a path", []string{"./show", "b"}, Diff{left: "./show", right: "b"}},
+
 		// New: help and version subcommands, reserved words after options.
 		{"help subcommand", []string{"help"}, Help{}},
 		{"help settings", []string{"help", "settings"}, Help{text: settingsUsage}},
-		{"help resolve", []string{"help", "resolve"}, Help{text: Usage}},
+		{"help resolve", []string{"help", "resolve"}, Help{text: resolveUsage}},
 		{"version subcommand", []string{"version"}, Version{}},
 		{"version --help", []string{"version", "--help"}, Help{}},
 		{"subcommand after an option", []string{"--auto-apply", "resolve"}, Resolve{autoApply: true, paths: []string{}}},
@@ -97,6 +107,12 @@ func TestSelectErrors(t *testing.T) {
 		{"--theme dark settings list", []string{"--theme", "dark", "settings", "list"}, "--theme is not valid with settings", true},
 		{"settings -o", []string{"settings", "-o", "m"}, "-o is not valid with settings", true},
 		{"one path after --", []string{"--", "help"}, "got 1", false},
+		{"show with output", []string{"show", "-o", "m"}, "-o is not valid with show", false},
+		{"show with auto apply", []string{"show", "--auto-apply"}, "--auto-apply is not valid with show", false},
+		{"show two revisions", []string{"show", "a", "b"}, "show takes one revision, got 2", false},
+		{"show paths without --", []string{"show", "v1", "src"}, "put PATHs after --", false},
+		{"show a range", []string{"show", "a..b"}, "not the range", false},
+		{"show a three-dot range", []string{"show", "a...b"}, "not the range", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

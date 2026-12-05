@@ -22,24 +22,26 @@ type CopyChoice struct {
 
 // Copy choice kinds, in the order the menu lists them.
 const (
-	CopyName   = "name"   // the file name (the default)
-	CopyCommon = "common" // the path below the folder both panes' files share
-	CopyRepo   = "repo"   // the path from the top of the Git working tree
-	CopyFull   = "full"   // the absolute path
-	CopyEntry  = "entry"  // a directory comparison's entry path
-	CopyLeft   = "left"   // a directory comparison's left file, absolute
-	CopyRight  = "right"  // a directory comparison's right file, absolute
+	CopyName     = "name"     // the file name (the default)
+	CopyCommon   = "common"   // the path below the folder both panes' files share
+	CopyRepo     = "repo"     // the path from the top of the Git working tree
+	CopyFull     = "full"     // the absolute path
+	CopyEntry    = "entry"    // a directory comparison's entry path
+	CopyLeft     = "left"     // a directory comparison's left file, absolute
+	CopyRight    = "right"    // a directory comparison's right file, absolute
+	CopyRevision = "revision" // a Git commit's file as "<short>:<path>"
 )
 
 // The copy choices' labels, and the reasons one is disabled.
 const (
-	labelName   = "File name"
-	labelCommon = "Path from common folder"
-	labelRepo   = "Path from repository root"
-	labelFull   = "Full path"
-	labelEntry  = "Path in the comparison"
-	labelLeft   = "Full path (left)"
-	labelRight  = "Full path (right)"
+	labelName     = "File name"
+	labelCommon   = "Path from common folder"
+	labelRepo     = "Path from repository root"
+	labelFull     = "Full path"
+	labelEntry    = "Path in the comparison"
+	labelLeft     = "Full path (left)"
+	labelRight    = "Full path (right)"
+	labelRevision = "Path at revision"
 
 	reasonNoCommon = "no common folder"
 	reasonSameFile = "both panes are the same file"
@@ -194,6 +196,9 @@ func (s *DiffSession) CopyChoices(side string) ([]CopyChoice, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.git != nil {
+		return s.git.choices(i), nil
+	}
 	if s.sides[0] == nil || s.sides[1] == nil {
 		return copyChoices(copyPane{path: s.view.Paths[i], hideCommon: true}), nil
 	}

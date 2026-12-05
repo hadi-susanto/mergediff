@@ -2,6 +2,7 @@ package session
 
 import (
 	"errors"
+	"github.com/hadi-susanto/mergediff/internal/gitexec"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -176,7 +177,7 @@ func TestStartResolvePathLimits(t *testing.T) {
 	if _, err := StartResolve(dir, []string{"sub"}, false); !errors.Is(err, ErrNoConflicts) {
 		t.Errorf("no conflicts left under sub: %v, want ErrNoConflicts", err)
 	}
-	if _, err := StartResolve(dir, []string{"../elsewhere"}, false); !errors.Is(err, gitconflict.ErrOutsideRepo) {
+	if _, err := StartResolve(dir, []string{"../elsewhere"}, false); !errors.Is(err, gitexec.ErrOutsideRepo) {
 		t.Errorf("path outside: %v, want ErrOutsideRepo", err)
 	}
 }
@@ -185,7 +186,7 @@ func TestStartResolveErrors(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not installed")
 	}
-	if _, err := StartResolve(t.TempDir(), nil, false); !errors.Is(err, gitconflict.ErrNotWorkTree) {
+	if _, err := StartResolve(t.TempDir(), nil, false); !errors.Is(err, gitexec.ErrNotWorkTree) {
 		t.Errorf("outside a repository: %v, want ErrNotWorkTree", err)
 	}
 	dir := conflictRepo(t, map[string][3]string{"a.txt": {"a\n", "a main\n", "a feature\n"}})

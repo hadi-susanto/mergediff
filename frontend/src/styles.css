@@ -23,6 +23,10 @@
   --conflict-fg: #b42318;
   --added-fg: #2b6a32;
   --deleted-fg: #6b6a64;
+  --renamed-bg: #ece4f6;
+  --renamed-fg: #6b3fa0;
+  --tag-bg: #fbf0cf;
+  --tag-fg: #7a4f00;
   --modified-fg: #1f5fa8;
 
   --btn-bg: #ffffff;
@@ -72,6 +76,10 @@
   --conflict-fg: #f4b4b0;
   --added-fg: #a9dca3;
   --deleted-fg: #a3a29c;
+  --renamed-bg: #33264a;
+  --renamed-fg: #d2b8f2;
+  --tag-bg: #4a3a12;
+  --tag-fg: #f0d68a;
   --modified-fg: #a8c8ec;
 
   --btn-bg: #2b2b29;
@@ -1000,6 +1008,11 @@ body {
   color: var(--deleted-fg);
 }
 
+.st-renamed {
+  background: var(--renamed-bg);
+  color: var(--renamed-fg);
+}
+
 .st-error {
   background: var(--conflict-bg);
   color: var(--conflict-fg);
@@ -1321,4 +1334,154 @@ body {
 
 .pane-editor .cm-searchMatch.cm-searchMatch-selected {
   background: var(--search-match-selected);
+}
+
+/* Show window (showview.ts) */
+.toolbar-show {
+  align-items: flex-start;
+  padding: 12px 16px;
+}
+
+.toolbar-show .toolbar-left {
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.show-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.show-title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.show-subject {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--chrome-fg);
+}
+
+.show-merge {
+  background: var(--deleted-bg);
+  color: var(--deleted-fg);
+  font-size: 12px;
+}
+
+.ref {
+  padding: 1px 9px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--deleted-bg);
+  color: var(--deleted-fg);
+}
+
+.ref-head {
+  background: var(--added-bg);
+  color: var(--added-fg);
+}
+
+.ref-branch,
+.ref-remote {
+  background: var(--modified-bg);
+  color: var(--modified-fg);
+}
+
+.ref-tag {
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+}
+
+.show-meta {
+  color: var(--chrome-muted);
+}
+
+.show-hash,
+.show-body {
+  user-select: text;
+}
+
+.show-copy,
+.show-toggle {
+  font: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.show-copy {
+  color: var(--chrome-muted);
+}
+
+.show-toggle {
+  align-self: flex-start;
+  padding: 0;
+  color: var(--focus-ring);
+}
+
+.show-copy:focus-visible,
+.show-toggle:focus-visible,
+.seg-item:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.show-body {
+  white-space: pre-wrap;
+  color: var(--chrome-fg);
+}
+
+.show-against {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.show-against-label {
+  color: var(--chrome-muted);
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--btn-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.seg-item {
+  font: inherit;
+  border: 0;
+  background: var(--btn-bg);
+  color: var(--chrome-muted);
+  padding: 5px 12px;
+  cursor: pointer;
+}
+
+.seg-item + .seg-item {
+  border-left: 1px solid var(--btn-border);
+}
+
+.seg-active {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+}
+
+.rename-from {
+  margin-left: 10px;
+  color: var(--chrome-muted);
+  white-space: nowrap;
 }

@@ -2,46 +2,13 @@ package gitconflict
 
 import (
 	"errors"
+	"github.com/hadi-susanto/mergediff/internal/gitexec"
 	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
 	"testing"
 )
-
-func TestParseVersion(t *testing.T) {
-	cases := []struct {
-		in   string
-		want Version
-	}{
-		{"git version 2.43.0", Version{2, 43, 0}},
-		{"git version 2.39.3 (Apple Git-145)", Version{2, 39, 3}},
-		{"git version 2.45.1.windows.1", Version{2, 45, 1}},
-		{"git version 2.11", Version{2, 11, 0}},
-		{"git version 2.50.0.rc1", Version{2, 50, 0}},
-		{"git version 2.9.5\n", Version{2, 9, 5}},
-	}
-	for _, c := range cases {
-		got, err := parseVersion(c.in)
-		if err != nil || got != c.want {
-			t.Errorf("parseVersion(%q) = %v, %v; want %v", c.in, got, err, c.want)
-		}
-	}
-	for _, bad := range []string{"", "hub version 2.43", "git version x.y"} {
-		if _, err := parseVersion(bad); err == nil {
-			t.Errorf("parseVersion(%q): want an error", bad)
-		}
-	}
-}
-
-func TestVersionLess(t *testing.T) {
-	if !(Version{2, 10, 9}).Less(MinVersion) {
-		t.Error("2.10.9 should be older than 2.11.0")
-	}
-	if (Version{2, 11, 0}).Less(MinVersion) || (Version{3, 0, 0}).Less(MinVersion) {
-		t.Error("2.11.0 and 3.0.0 are not older than 2.11.0")
-	}
-}
 
 func TestOpenTopAndSubdirectory(t *testing.T) {
 	tr := newTestRepo(t)
@@ -71,12 +38,12 @@ func TestOpenTopAndSubdirectory(t *testing.T) {
 func TestOpenOutsideWorkTree(t *testing.T) {
 	requireGit(t)
 	dir := t.TempDir()
-	if _, err := Open(dir); !errors.Is(err, ErrNotWorkTree) {
+	if _, err := Open(dir); !errors.Is(err, gitexec.ErrNotWorkTree) {
 		t.Errorf("Open(plain dir) = %v, want ErrNotWorkTree", err)
 	}
 
 	tr := newTestRepo(t)
-	if _, err := Open(filepath.Join(tr.dir, ".git")); !errors.Is(err, ErrNotWorkTree) {
+	if _, err := Open(filepath.Join(tr.dir, ".git")); !errors.Is(err, gitexec.ErrNotWorkTree) {
 		t.Errorf("Open(.git) = %v, want ErrNotWorkTree", err)
 	}
 
@@ -84,7 +51,7 @@ func TestOpenOutsideWorkTree(t *testing.T) {
 	if out, err := (&testRepo{t: t, dir: t.TempDir()}).run("init", "-q", "--bare", bare); err != nil {
 		t.Fatalf("init --bare: %v\n%s", err, out)
 	}
-	if _, err := Open(bare); !errors.Is(err, ErrNotWorkTree) {
+	if _, err := Open(bare); !errors.Is(err, gitexec.ErrNotWorkTree) {
 		t.Errorf("Open(bare) = %v, want ErrNotWorkTree", err)
 	}
 }
@@ -105,14 +72,14 @@ func fakeGit(t *testing.T, version string) {
 
 func TestOpenGitTooOld(t *testing.T) {
 	fakeGit(t, "2.10.0")
-	if _, err := Open(t.TempDir()); !errors.Is(err, ErrGitTooOld) {
+	if _, err := Open(t.TempDir()); !errors.Is(err, gitexec.ErrGitTooOld) {
 		t.Errorf("Open with git 2.10.0 = %v, want ErrGitTooOld", err)
 	}
 }
 
 func TestOpenNoGit(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
-	if _, err := Open(t.TempDir()); !errors.Is(err, ErrNoGit) {
+	if _, err := Open(t.TempDir()); !errors.Is(err, gitexec.ErrNoGit) {
 		t.Errorf("Open without git = %v, want ErrNoGit", err)
 	}
 }
@@ -144,7 +111,7 @@ func TestPathspecs(t *testing.T) {
 		}
 	}
 	for _, bad := range [][]string{{"../.."}, {"../../x"}, {filepath.Dir(tr.dir)}} {
-		if _, err := r.Pathspecs(bad); !errors.Is(err, ErrOutsideRepo) {
+		if _, err := r.Pathspecs(bad); !errors.Is(err, gitexec.ErrOutsideRepo) {
 			t.Errorf("Pathspecs(%q) = %v, want ErrOutsideRepo", bad, err)
 		}
 	}

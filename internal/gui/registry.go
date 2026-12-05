@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -304,6 +305,40 @@ func (w *Windows) showChanges(parent string, win *window, path string) error {
 	return w.openChild(parent, key, sess)
 }
 
+// commitKeyPrefix starts the child-window key of a file of the commit a Show
+// window lists: "commit:" + the parent it is compared with (0-based) + ":" +
+// the path.
+const commitKeyPrefix = "commit:"
+
+// commitKey is the key of the window for path against parent.
+func commitKey(parent int, path string) string {
+	return commitKeyPrefix + strconv.Itoa(parent) + ":" + path
+}
+
+// openCommitFile opens path of the commit shown by window parent, compared
+// with its parent number n (0-based), in a read-only diff window, or focuses
+// the window already showing it.
+func (w *Windows) openCommitFile(parent string, win *window, n int, path string) error {
+	key := commitKey(n, path)
+	if w.focusChild(parent, key) {
+		return nil
+	}
+	show, err := as[*session.ShowSession](win, "OpenCommitFile")
+	if err != nil {
+		return err
+	}
+	release, err := w.reserve(parent, key)
+	if err != nil {
+		return err
+	}
+	defer release()
+	sess, err := show.OpenFile(n, path)
+	if err != nil {
+		return err
+	}
+	return w.openChild(parent, key, sess)
+}
+
 // openMerges returns the paths parent has open in merge windows, sorted;
 // with dirtyOnly, only those whose result has unsaved edits.
 func (w *Windows) openMerges(parent string, dirtyOnly bool) []string {
@@ -311,11 +346,11 @@ func (w *Windows) openMerges(parent string, dirtyOnly bool) []string {
 }
 
 // openWindows returns the paths of every file parent has open in a child
-// window (directory entries, merges, Show changes), sorted, so a list can
-// ask before closing them with it.
+// window (directory entries, merges, Show changes, a commit's files), sorted,
+// so a list can ask before closing them with it.
 func (w *Windows) openWindows(parent string) []string {
 	var out []string
-	for _, prefix := range []string{entryKeyPrefix, mergeKeyPrefix, changesKeyPrefix} {
+	for _, prefix := range []string{entryKeyPrefix, mergeKeyPrefix, changesKeyPrefix, commitKeyPrefix} {
 		out = append(out, w.openChildren(parent, prefix, false)...)
 	}
 	sort.Strings(out)
@@ -332,7 +367,11 @@ func (w *Windows) openChildren(parent, prefix string, dirtyOnly bool) []string {
 	for _, e := range w.wins {
 		if e.parent == parent && strings.HasPrefix(e.key, prefix) {
 			apps = append(apps, e.win)
-			paths = append(paths, strings.TrimPrefix(e.key, prefix))
+			p := strings.TrimPrefix(e.key, prefix)
+			if prefix == commitKeyPrefix { // drop the parent number: "0:src/a.go"
+				_, p, _ = strings.Cut(p, ":")
+			}
+			paths = append(paths, p)
 		}
 	}
 	w.mu.Unlock()

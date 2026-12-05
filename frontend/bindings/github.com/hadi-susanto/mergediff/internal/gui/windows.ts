@@ -69,6 +69,15 @@ export function CloseRequestSeen(): $CancellablePromise<void> {
 }
 
 /**
+ * CommitChanges returns the files the calling Show window's commit changed
+ * against its parent number parent (0-based; a root commit has one, the
+ * empty tree).
+ */
+export function CommitChanges(parent: number): $CancellablePromise<session$0.FileChange[] | null> {
+    return $Call.ByID(1159651379, parent);
+}
+
+/**
  * Compare diffs two texts for the scratch view.
  */
 export function Compare(left: string, right: string): $CancellablePromise<merge$0.Chunk[] | null> {
@@ -155,11 +164,20 @@ export function MergeCounts(path: string): $CancellablePromise<session$0.MergeCo
 
 /**
  * OpenChildren returns the files the calling list window has open in child
- * windows (diff, merge or Show changes), so it can ask before closing
+ * windows (diff, merge, Show changes or a commit's file), so it can ask before closing
  * them with it.
  */
 export function OpenChildren(): $CancellablePromise<string[] | null> {
     return $Call.ByID(624838428);
+}
+
+/**
+ * OpenCommitFile opens a file of the calling Show window's commit, compared
+ * with its parent number parent, in a read-only diff window of its own, or
+ * focuses the window already showing it.
+ */
+export function OpenCommitFile(parent: number, path: string): $CancellablePromise<void> {
+    return $Call.ByID(2521107980, parent, path);
 }
 
 /**
@@ -258,6 +276,14 @@ export function Settings(): $CancellablePromise<{ [_ in string]?: string } | nul
  */
 export function ShowChanges(path: string): $CancellablePromise<void> {
     return $Call.ByID(3741482463, path);
+}
+
+/**
+ * ShowCommit returns the header of the commit the calling Show window lists:
+ * its message, refs and parents.
+ */
+export function ShowCommit(): $CancellablePromise<session$0.CommitView> {
+    return $Call.ByID(1509082815);
 }
 
 /**

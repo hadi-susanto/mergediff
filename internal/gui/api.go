@@ -123,6 +123,38 @@ func (w *Windows) OpenMerge(ctx context.Context, path string) error {
 	return w.openMerge(name, win, path)
 }
 
+// ShowCommit returns the header of the commit the calling Show window lists:
+// its message, refs and parents.
+func (w *Windows) ShowCommit(ctx context.Context) (session.CommitView, error) {
+	show, err := callerAs[*session.ShowSession](w, ctx, "ShowCommit")
+	if err != nil {
+		return session.CommitView{}, err
+	}
+	return show.Commit()
+}
+
+// CommitChanges returns the files the calling Show window's commit changed
+// against its parent number parent (0-based; a root commit has one, the
+// empty tree).
+func (w *Windows) CommitChanges(ctx context.Context, parent int) ([]session.FileChange, error) {
+	show, err := callerAs[*session.ShowSession](w, ctx, "CommitChanges")
+	if err != nil {
+		return nil, err
+	}
+	return show.Changes(parent)
+}
+
+// OpenCommitFile opens a file of the calling Show window's commit, compared
+// with its parent number parent, in a read-only diff window of its own, or
+// focuses the window already showing it.
+func (w *Windows) OpenCommitFile(ctx context.Context, parent int, path string) error {
+	name, win, err := w.callerName(ctx)
+	if err != nil {
+		return err
+	}
+	return w.openCommitFile(name, win, parent, path)
+}
+
 // ShowChanges opens a modify/delete conflict's changes in a diff window.
 func (w *Windows) ShowChanges(ctx context.Context, path string) error {
 	name, win, err := w.callerName(ctx)
@@ -153,7 +185,7 @@ func (w *Windows) UnsavedEntries(ctx context.Context) ([]string, error) {
 }
 
 // OpenChildren returns the files the calling list window has open in child
-// windows (diff, merge or Show changes), so it can ask before closing
+// windows (diff, merge, Show changes or a commit's file), so it can ask before closing
 // them with it.
 func (w *Windows) OpenChildren(ctx context.Context) ([]string, error) {
 	name, _, err := w.callerName(ctx)
@@ -315,7 +347,7 @@ func (w *Windows) CopyChoices(ctx context.Context, pane string) ([]session.CopyC
 }
 
 // rowCopyChooser is a list window whose selected row has a copy-path menu:
-// a directory comparison or the Conflicts window.
+// a directory comparison, the Conflicts window or a Show window.
 type rowCopyChooser interface {
 	session.Session
 	RowCopyChoices(path string) ([]session.CopyChoice, error)

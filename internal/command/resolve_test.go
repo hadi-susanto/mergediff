@@ -83,11 +83,13 @@ func TestResolveErrors(t *testing.T) {
 	}
 
 	_, err := runResolve(t, f, "-o", "m")
-	wantUsageError(t, err, "-o is not valid with resolve: each file is written where it is")
+	if ue := wantUsageError(t, err, "-o is not valid with resolve: each file is written where it is"); ue.Usage != resolveUsage {
+		t.Errorf("Usage is not resolveUsage")
+	}
 }
 
 func TestResolveHelpAndVersion(t *testing.T) {
-	for args, want := range map[string]Command{"--help": Help{}, "-v": Version{}, "--version --help": Help{}} {
+	for args, want := range map[string]Command{"--help": Help{text: resolveUsage}, "-v": Version{}, "--version --help": Help{text: resolveUsage}} {
 		opt := parse(t, append([]string{"resolve"}, strings.Fields(args)...)...)
 		if cmd, err := newResolve(opt, nil); err != nil || cmd != want {
 			t.Errorf("resolve %s = %#v, %v; want %#v", args, cmd, err, want)

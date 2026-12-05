@@ -14,7 +14,7 @@ func TestUsageListsSettingsFlags(t *testing.T) {
 }
 
 func TestUsageExplainsReservedWords(t *testing.T) {
-	for _, want := range []string{"help, version, settings and resolve are reserved words", "mergediff -- help other.txt", "mergediff -o MERGED -- help local remote"} {
+	for _, want := range []string{"help, version, settings, resolve and show are reserved words", "mergediff -- help other.txt", "mergediff -o MERGED -- help local remote"} {
 		if !strings.Contains(Usage, want) {
 			t.Errorf("usage is missing %q", want)
 		}
@@ -28,7 +28,8 @@ func TestHelp(t *testing.T) {
 	}{
 		{nil, "mergediff resolve [--auto-apply]"},
 		{[]string{"settings"}, "mergediff settings unset KEY"},
-		{[]string{"resolve"}, "mergediff resolve [--auto-apply]"},
+		{[]string{"resolve"}, "no conflicts to resolve"},
+		{[]string{"show"}, "A merge commit compares with its first parent"},
 	}
 	for _, tt := range tests {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
@@ -44,12 +45,26 @@ func TestHelp(t *testing.T) {
 	}
 }
 
+// A command's help is its own: it does not repeat the general usage.
+func TestCommandHelpIsDedicated(t *testing.T) {
+	for topic, text := range map[string]string{"resolve": resolveUsage, "show": showUsage} {
+		if text == Usage || strings.Contains(text, "mergediff LEFT RIGHT") {
+			t.Errorf("help %s is the general usage", topic)
+		}
+		for _, want := range []string{"Usage:\n  mergediff " + topic, "Exit codes:", "--theme system|light|dark"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("help %s is missing %q", topic, want)
+			}
+		}
+	}
+}
+
 func TestHelpErrors(t *testing.T) {
 	tests := []struct {
 		args []string
 		msg  string
 	}{
-		{[]string{"help", "nope"}, `unknown help topic "nope" (known: resolve, settings)`},
+		{[]string{"help", "nope"}, `unknown help topic "nope" (known: resolve, settings, show)`},
 		{[]string{"help", "settings", "resolve"}, "help takes at most one topic, got 2"},
 		{[]string{"help", "-o", "m"}, "-o is not valid with help"},
 		{[]string{"help", "--auto-apply"}, "--auto-apply is not valid with help"},

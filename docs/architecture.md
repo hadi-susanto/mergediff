@@ -28,9 +28,10 @@ mergediff/
   internal/
     cliargs/              # Command-line tokenizer: flags (one table) and positionals → immutable Option
     command/              # The commands: Select (reserved words, --), one file per command
-                          #   (help, version, settings, diff, scratch, merge, resolve), Env, usage text,
-                          #   exit codes; window.go loads settings and opens the window via Env
-    testrepo/             # Tests only: a Git repository stopped by a conflicted merge
+                          #   (help, version, settings, diff, scratch, merge, resolve, show), Env, usage texts,
+                          #   exit codes, one usage text per command; window.go loads settings and opens the window via Env
+    testrepo/             # Tests only: Conflicted (a Git repository stopped by a conflicted merge) and
+                          #   History (commits to read: renames, a merge, binary, symlink, submodule, ...)
     gui/                  # The window layer, the only internal package importing Wails:
                           #   run.go (Run, Options), options.go (window options), registry.go
                           #   (Windows: windows by name, child windows), api.go (every bound
@@ -39,11 +40,17 @@ mergediff/
     config/               # Settings registry, TOML config file, flag/file/default layering
     session/              # What a window shows: the Session interface (View, ExitCode) and one
                           #   type per file: DiffSession, ScratchSession (Compare), MergeSession,
-                          #   DirDiffSession (comparison in the background), ResolveSession;
+                          #   DirDiffSession (comparison in the background), ResolveSession,
+                          #   ShowSession (show.go: a commit's header and files);
                           #   view.go: View / Texts / MergeView, the JSON the frontend gets;
                           #   copypath.go: copy-path choices (name, common folder, repo, full)
     gitconflict/          # Git access for `resolve`: repo, unmerged list, stages, accept, operation,
                           #   labels, the rebase swap (sides.go), edited-since-stopped check
+    gitexec/              # Running git for the packages below: Run (one runner, read and write alike),
+                          #   errors (ErrNoGit, ErrNotWorkTree, ErrGitTooOld, ErrOutsideRepo,
+                          #   ErrUnknownRevision), Version, Repo (Open, Top, Pathspecs, Abs)
+    githistory/           # Read-only Git history for `show`: Resolve, Message, Changes (two trees),
+                          #   RootChanges, Content (a file at a revision), Sizes
     textio/               # Reading/writing files, line endings, binary detection, atomic writes
     crash/                # crash.Go / crash.Guard: background goroutines' panics reach main's report
     diff/                 # Line diff wrapper + character-level diff
@@ -95,11 +102,14 @@ mergediff/
       listwindow.ts       # The list windows' close flow, Esc order, filter-box keys
       resolve-core.ts     # DOM-free Conflicts window logic: chips, texts, actions, confirmations
       resolveview.ts      # Conflicts window (mergediff resolve)
+      show-core.ts        # DOM-free Show window logic: rows, Lines column, chips, header texts
+      showview.ts         # Show window (mergediff show)
       styles.css
   bin/                    # Build output (gitignored)
   scripts/e2e/            # End-to-end UI tests (make e2e; Linux/X11)
   scripts/dev/            # conflict-repo.sh: the mockups' conflicted sample repository;
-                          #   difftool-repo.sh: a repository with uncommitted changes (make dev-difftool)
+                          #   difftool-repo.sh: a repository with uncommitted changes (make dev-difftool);
+                          #   history-repo.sh: a repository with history (make dev-show)
   scripts/ci/             # Release workflow helpers (version-from-tag.sh)
   .github/workflows/release.yml   # Triggered by pushing a vYYYY-MM-DD tag
   docs/mockups/           # UI design reference (CLAUDE.md, "Design reference")
@@ -109,6 +119,7 @@ mergediff/
     mergediff-dir-merge{,-grouped}-{light,dark}.png   # conflicts window (docs/specs/02-resolve-conflicts.md)
     mergediff-copy-path-{diff,difftool,merge}-{light,dark}.png  # copy path (docs/specs/06-…)
     mergediff-copy-path-{dirdiff,resolve}-{light,dark}.png      # copy path in lists (docs/specs/07-…)
+    mergediff-show-{light,dark}.png                             # show a commit (docs/specs/09-…)
   docs/screenshots/       # Screenshots of the real app (shown in SCREENSHOT.md)
     mergediff-{light,dark}.png                        # testdata/dev merge, 1280×400
     mergediff-resolve{,-grouped}-{light,dark}.png     # conflict-repo.sh, 1400×860
@@ -126,6 +137,7 @@ mergediff/
     06-first-change-and-copy-path.md  # Feature 4: open on the first change, copy path (done)
     07-copy-path-in-lists.md          # Feature 5: copy path in the directory diff and Conflicts window (done)
     08-next-file.md                   # Feature 6: next / previous file with F7 twice (done)
+    09-git-show.md                    # Feature 7: mergediff show, one Git commit (done)
   .gitignore              # Must cover all build/dev output (docs/release.md, "Makefile")
   Makefile                # Dev, build, test and release automation
   LICENSE                 # MIT
@@ -218,10 +230,11 @@ type Session interface {
 }
 // DiffSession (files, a directory diff's entry, Show changes), ScratchSession,
 // MergeSession (Save), DirDiffSession (DirEntries, DirStats, DirProgress, Entry, RowCopyChoices),
-// ResolveSession (Conflicts, Accept, Remaining, MergeCounts, Edited, Merge, Changes, RowCopyChoices)
+// ResolveSession (Conflicts, Accept, Remaining, MergeCounts, Edited, Merge, Changes, RowCopyChoices),
+// ShowSession (Commit, Changes, OpenFile, RowCopyChoices)
 
 type View struct {
-	Mode  Mode       `json:"mode"`  // "merge" | "diff" | "scratch" | "dirdiff" | "resolve"
+	Mode  Mode       `json:"mode"`  // "merge" | "diff" | "scratch" | "dirdiff" | "resolve" | "show"
 	Title string     `json:"title"` // file name(s) for the window title
 	Paths []string   `json:"paths"` // merge: BASE LOCAL REMOTE MERGED; diff, dirdiff: LEFT RIGHT; resolve: top level
 	Text  *Texts     `json:"text"`  // diff, scratch, merge: the two side panes; null otherwise
@@ -269,16 +282,19 @@ MergeCounts(ctx, path) (session.MergeCounts, error) // resolve: conflicts / non-
 Edited(ctx, paths) ([]string, error)      // resolve: those edited since Git stopped
 OpenMerge(ctx, path) error                // resolve: merge window (child key "merge:"+path), or focus it
 ShowChanges(ctx, path) error              // resolve: modify/delete diff window ("changes:"+path)
+ShowCommit(ctx) (session.CommitView, error) // show: the header: message, refs, parents
+CommitChanges(ctx, parent int) ([]session.FileChange, error) // show: the files against parent (0-based)
+OpenCommitFile(ctx, parent int, path string) error // show: read-only diff window ("commit:<parent>:<path>")
 UnsavedMerges(ctx) ([]string, error)      // resolve: merge windows with unsaved edits
 SetDirty(ctx, dirty bool) error           // merge or diff window: unsaved edits
 SaveSide(ctx, side, text string, force bool) error // diff: write one pane's file; scratch: refused
 OpenFile(ctx, side string) (session.PaneFile, error) // diff, scratch: file dialog + OpenSide; Path "" = cancelled
 DirRecheck(ctx) ([]session.EntryUpdate, error) // dirdiff: entries saved from their windows, compared again
 UnsavedEntries(ctx) ([]string, error)     // dirdiff: diff windows with unsaved edits
-OpenChildren(ctx) ([]string, error)       // dirdiff, resolve: files open in child windows (entry, merge, changes)
+OpenChildren(ctx) ([]string, error)       // dirdiff, resolve, show: files open in child windows (entry, merge, changes, commit)
 CopyChoices(ctx, pane string) ([]session.CopyChoice, error) // diff: "left" | "right"; merge: "result"
-RowCopyChoices(ctx, path string) ([]session.CopyChoice, error) // dirdiff, resolve: one listed file
-SetNavOrder(ctx, rows []NavRow) error      // dirdiff, resolve: the files in the order shown
+RowCopyChoices(ctx, path string) ([]session.CopyChoice, error) // dirdiff, resolve, show: one listed file
+SetNavOrder(ctx, rows []NavRow) error      // dirdiff, resolve, show: the files in the order shown
 AdjacentFile(ctx, dir int) (Adjacent, error) // entry / merge child: next (1) / previous (-1) file
 SwitchFile(ctx, path string) error         // entry / merge child: show path instead (then reload)
 ```
@@ -294,7 +310,10 @@ Merge`), re-keys the window and replaces its session together (under
 `Windows.mu`, so `entrySaved` credits a save only to the session that
 made it), retitles it, resets its dirty flag and close guard, and emits `mergediff:child-switched:<parent>` with the path (the
 list selects the row) plus, for a merge, `conflicts-changed`. Show
-changes windows never take part.
+changes windows never take part. A Show window's file windows do: their key
+is `commit:<n>:<path>` and `navPrefix` keeps `commit:<n>:` as the prefix
+(`n` the parent the window compares with, so the next file is compared with
+the same parent), `navSession` builds `ShowSession.OpenFile(n, path)`.
 
 **Copy path** (`internal/session/copypath.go`): `CopyChoices` lists, in
 order, `name`, `common` (path below the deepest folder both panes' files
@@ -322,6 +341,14 @@ reads text only. After a save from a child keyed `entry:<path>` (not
 untied), `Windows` emits `mergediff:entry-saved:<parent>` and the list calls
 `DirRecheck`.
 
+**Copy path in a Show window** (`gitFile` in `session/show.go`): a file
+window of a commit has no file on disk, so its menu is `name`, `repo` (the
+path in the repository at that revision) and `revision` (`<short>:<path>`,
+the form `git show` takes), no `common` and no `full`; the old side of a
+rename gives the old path and an absent side (before an add, after a
+delete) keeps the name and disables the rest ("the file does not exist on
+this side"). `RowCopyChoices` gives the same three for a listed file.
+
 **Resolve sessions** (`session.StartResolve`, `internal/session/resolve.go`):
 a `ResolveSession` holds the `gitconflict.Repo`, the `PATH` limits and the
 rows. Every `Conflicts` call re-runs `ls-files --unmerged`: rows listed
@@ -333,6 +360,33 @@ base against the side that kept a modify/delete file. When a merge window
 opens or closes, `Windows` emits `mergediff:conflicts-changed:<parent>` and
 the list refreshes (locks, resolved rows). The main window's exit code is
 asked from Git when it closes (`ResolveSession.ExitCode`).
+
+**Show sessions** (`session.StartShow`, `internal/session/show.go`): the
+revision (default `HEAD`) is resolved once to a full hash, so the window
+never shows a moving target. A `ShowSession` computes each parent's file list
+once (`githistory.Changes`, `RootChanges` for a commit with no parent) and
+describes the rows: status (`modified`, `added`, `deleted`, `renamed`),
+modes, lines, and `Blocked` (`binary`, `symlink`, `submodule`, `larger than
+5 MB`; the sizes come from one `cat-file --batch-check` for the whole list).
+`OpenFile(parent, path)` reads the file at both revisions through
+`githistory.Content` (`cat-file --filters`: the same line-ending conversion
+a checkout applies), decodes it (binary and invalid UTF-8 fail with
+textio's errors, found when the file opens) and returns a read-only
+`DiffSession` labelled `<file name> · <short revision>` (`absent` for a
+missing side), titled `<path> · <short>`. A merge commit is compared with
+its first parent unless the window asks for another; there is no combined
+diff.
+
+**`internal/gitexec` and `internal/githistory`** (no Wails imports):
+`gitexec` is the one place git is run (`-C <dir> -c core.quotepath=off
+--literal-pathspecs`, `LC_ALL=C`) and finds the working tree; `gitconflict`
+embeds its `Repo`. `githistory` runs only read commands
+(`rev-parse`, `log`, `diff-tree`, `cat-file`, `hash-object` on stdin): a test
+compares the repository and the working tree byte for byte before and after
+every method. `Changes` is `diff-tree -r -z -M --raw` joined with `--numstat
+-z` by path (renames come with two paths in both; a binary file counts `-1`);
+decorations are read with `--decorate=full` so a branch with a slash is not
+mistaken for a remote.
 
 **`internal/gitconflict`** (no Wails imports): every call is
 `git -C <top> -c core.quotepath=off --literal-pathspecs …` with `LC_ALL=C`.
@@ -461,6 +515,28 @@ the existing theme tokens (deleted is gray, as everywhere), not the mockups.
   ids and `aria-rowindex`, the grid `aria-rowcount` and
   `aria-activedescendant` (the current row), and the focused list's cue is
   a `--focus-ring` bar on the selected row.
+
+### Show window (`showview.ts`)
+
+`docs/mockups/mergediff-show-*.png` are the visual reference; docs/specs/09-git-show.md
+has the full behaviour. Colours follow the theme tokens (`--renamed-*` purple
+and `--tag-*` for tag chips are new).
+
+- Title `mergediff — Show <short> · <repo>`. The toolbar holds the header
+  (a heading: subject, a `Merge` tag, ref chips; author, date and the hash
+  with a copy control; the message body, two lines then *Show full message ▸*;
+  for a merge, *Changes against* with one segment per parent).
+- Filter bar as the directory diff's with chips `All changes`, `Modified`,
+  `Added`, `Deleted`, `Renamed`; columns badge (`M` `A` `D` `R`), File (a
+  rename: `new ← old`, both paths in the tooltip), Lines (`+N −N`, or a muted
+  label: `binary`, `symlink`, `submodule`, `mode 100644 → 100755`, `type
+  change`), Status.
+- Status bar: the keyboard hint (or why a file cannot be opened); right,
+  `N files · +A −D · mergediff <version>`.
+- Opening, keys, copy path, filter and closing as the directory diff's
+  (`listClose` asks while a file window is open; nothing can be unsaved);
+  choosing another parent loads that list (an older answer is dropped by a
+  ticket) and sends the new order for next file.
 
 ### Conflicts window (`resolveview.ts`)
 

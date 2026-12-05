@@ -135,6 +135,19 @@ Note: the Makefile's `build`, `test`, `check` and `version` targets are useful e
    quitting, `landingLast`), `nextfile.sh`.
 3. README, GIT.md, this file.
 
+## Feature 7 — Show a commit (docs/specs/09-git-show.md, done)
+
+1. `internal/gitexec` out of `gitconflict` (runner, errors, version,
+   working tree; `gitconflict` keeps its names and tests), `testrepo.History`.
+2. `internal/githistory`: `Resolve`, `Message`, `Changes`, `RootChanges`,
+   `Content`, `Sizes`, with a test that the repository is unchanged.
+3. `ShowSession`, the `revision` copy kind, `command.Show`, the bound
+   methods (`ShowCommit`, `CommitChanges`, `OpenCommitFile`), `commit:`
+   child windows in the close flow and next file, bindings.
+4. `show-core.ts`, `showview.ts`, the renamed and tag tokens,
+   `history-repo.sh`, `make dev-show`.
+5. `show.sh`, cli.sh cases; README, GIT.md, CLAUDE.md, this file.
+
 ## Closing a list asks while its windows are open (no spec)
 
 Closing the directory diff or the Conflicts window (Close, `Esc`, the

@@ -2,7 +2,7 @@
 // texts, chunks, initial result, language and line-ending style of a diff
 // or merge, a directory comparison, or Git's conflicts. Each kind of
 // window has its own type (DiffSession, ScratchSession, MergeSession,
-// DirDiffSession, ResolveSession) behind the Session interface; the
+// DirDiffSession, ResolveSession, ShowSession) behind the Session interface; the
 // frontend gets their View.
 package session
 
@@ -31,6 +31,8 @@ const (
 	// It stays in this block: the bindings generator orders constants from
 	// different files differently from run to run.
 	Resolve Mode = "resolve"
+	// Show lists the files one Git commit changed (mergediff show).
+	Show Mode = "show"
 )
 
 // Session is what a window shows.

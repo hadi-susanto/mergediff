@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
+	"github.com/hadi-susanto/mergediff/internal/gitexec"
 	"io"
 	"sort"
 	"strconv"
@@ -111,7 +112,7 @@ func (r *Repo) List(pathspecs []string, sides Sides) ([]Conflict, error) {
 		if err != nil {
 			return nil, err
 		}
-		recs = append(recs, splitNUL(out)...)
+		recs = append(recs, gitexec.SplitNUL(out)...)
 	}
 	byPath := map[string]*Conflict{}
 	var order []string

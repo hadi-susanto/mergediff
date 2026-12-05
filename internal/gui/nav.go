@@ -4,13 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/hadi-susanto/mergediff/internal/session"
 )
 
 // NavRow is one file row of a list window (directory diff, Conflicts
-// window) in the order the list shows it, for moving between its files
+// window, Show) in the order the list shows it, for moving between its files
 // from a file window (F7 pressed twice at the last change).
 type NavRow struct {
 	Path string `json:"path"`
@@ -33,7 +34,7 @@ func (w *Windows) SetNavOrder(ctx context.Context, rows []NavRow) error {
 // setNavOrder records list window name's file order.
 func (w *Windows) setNavOrder(name string, win *window, rows []NavRow) error {
 	switch win.session().(type) {
-	case *session.DirDiffSession, *session.ResolveSession:
+	case *session.DirDiffSession, *session.ResolveSession, *session.ShowSession:
 	default:
 		return fmt.Errorf("SetNavOrder: %w", errWrongMode)
 	}
@@ -66,18 +67,36 @@ func adjacent(order []NavRow, current string, dir int, taken func(string) bool) 
 }
 
 // navPrefixes are the child-window keys that take part in moving between
-// a list's files: a directory comparison's entry and a conflict's merge.
+// a list's files: a directory comparison's entry and a conflict's merge (a
+// commit's files are keyed commit:<n>:, see navPrefix).
 var navPrefixes = []string{entryKeyPrefix, mergeKeyPrefix}
 
 // navPrefix returns the key prefix of a child that can move between its
-// list's files, or "".
+// list's files, or "". A commit's file window keeps the parent it is
+// compared with in the prefix ("commit:1:"), so the path that follows is
+// the list's own.
 func navPrefix(key string) string {
 	for _, p := range navPrefixes {
 		if strings.HasPrefix(key, p) {
 			return p
 		}
 	}
+	if rest, ok := strings.CutPrefix(key, commitKeyPrefix); ok {
+		if i := strings.IndexByte(rest, ':'); i > 0 {
+			return commitKeyPrefix + rest[:i+1]
+		}
+	}
 	return ""
+}
+
+// commitParent is the parent number in a "commit:<n>:" prefix.
+func commitParent(prefix string) (int, bool) {
+	rest, ok := strings.CutPrefix(prefix, commitKeyPrefix)
+	if !ok {
+		return 0, false
+	}
+	n, err := strconv.Atoi(strings.TrimSuffix(rest, ":"))
+	return n, err == nil
 }
 
 // Adjacent is the file a file window would move to (AdjacentFile).
@@ -221,8 +240,15 @@ func (w *Windows) switchFile(name string, win *window, path string) error {
 }
 
 // navSession builds the session list window list would open for path:
-// a directory comparison's entry, or a conflict's merge.
+// a directory comparison's entry, a conflict's merge, or a commit's file.
 func (w *Windows) navSession(list *window, prefix, path string) (session.Session, error) {
+	if parent, ok := commitParent(prefix); ok {
+		show, err := as[*session.ShowSession](list, "SwitchFile")
+		if err != nil {
+			return nil, err
+		}
+		return show.OpenFile(parent, path)
+	}
 	if prefix == mergeKeyPrefix {
 		res, err := as[*session.ResolveSession](list, "SwitchFile")
 		if err != nil {
