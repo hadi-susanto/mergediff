@@ -404,6 +404,16 @@ func TestOnlyReads(t *testing.T) {
 		}
 	}
 	_, _ = r.ParseRange("nope..main")
+	for _, three := range []bool{false, true} {
+		c, err := r.ParseCompare("v1", "feature", three)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := r.Ahead(c, []string{"src"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, _ = r.ParseCompare("nope", "", false)
 
 	if after := snapshot(t, h.Dir); !reflect.DeepEqual(before, after) {
 		for p, v := range after {
