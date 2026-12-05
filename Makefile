@@ -14,7 +14,7 @@ WAILS3 ?= wails3
 ARGS ?= testdata/dev/local.go testdata/dev/remote.go
 
 .DEFAULT_GOAL := help
-.PHONY: help deps dev dev-resolve dev-dirdiff dev-difftool dev-show dev-log build test test-backend test-frontend vet typecheck check e2e version clean \
+.PHONY: help deps dev dev-resolve dev-dirdiff dev-difftool dev-show dev-log dev-compare build test test-backend test-frontend vet typecheck check e2e version clean \
 	release release-dry-run release-preflight
 REPO_URL := https://github.com/hadi-susanto/mergediff
 
@@ -69,6 +69,16 @@ dev-log: ## Run mergediff log (RANGE=main..feature/checkout, or empty) with hot 
 	rm -rf "$(DEV_LOG)"
 	scripts/dev/log-repo.sh "$(DEV_LOG)"
 	MERGEDIFF_DEV_DIR="$(DEV_LOG)" MERGEDIFF_DEV_ARGS="log $(RANGE)" $(WAILS3) dev
+
+# compare's sides, three dots as in the mockup: A...B (DOTS=.. for A..B).
+A ?= main
+B ?= feature/checkout-session
+DOTS ?= ...
+
+dev-compare: ## Run mergediff compare (A=main B=feature/checkout-session DOTS=...) with hot reload on a fresh log repository
+	rm -rf "$(DEV_LOG)"
+	scripts/dev/log-repo.sh "$(DEV_LOG)"
+	MERGEDIFF_DEV_DIR="$(DEV_LOG)" MERGEDIFF_DEV_ARGS="compare $(A)$(DOTS)$(B)" $(WAILS3) dev
 
 build: ## Build the production binary into bin/ (UNIVERSAL=1: macOS arm64+amd64)
 ifeq ($(UNIVERSAL),1)
