@@ -391,6 +391,19 @@ func TestOnlyReads(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	for _, spec := range []string{"", "feature..main", "v1...feature", h.Commit["main2"] + "...feature"} {
+		rg, err := r.ParseRange(spec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.Commits(rg, []string{"src"}, 1, 5); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.Count(rg, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, _ = r.ParseRange("nope..main")
 
 	if after := snapshot(t, h.Dir); !reflect.DeepEqual(before, after) {
 		for p, v := range after {
