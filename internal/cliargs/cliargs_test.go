@@ -85,6 +85,12 @@ func TestParseErrors(t *testing.T) {
 		{"bad window state", []string{"--window-state=full"}, `--window-state: invalid value "full" for window-state (allowed: normal, maximized)`},
 		{"settings key needs two dashes", []string{"-theme", "dark"}, "unknown option -theme"},
 		{"not a setting", []string{"--nope", "x"}, "unknown option --nope"},
+		{"-n missing value", []string{"log", "-n"}, "-n needs a number"},
+		{"-n zero", []string{"log", "-n", "0"}, `-n needs a number of commits (1 or more), got "0"`},
+		{"-n negative", []string{"log", "--max-count=-3"}, `--max-count needs a number of commits (1 or more), got "-3"`},
+		{"-n not a number", []string{"log", "-n", "x"}, `-n needs a number of commits (1 or more), got "x"`},
+		{"a git log option", []string{"log", "--graph"}, "unknown option --graph: mergediff log takes only a range, -n and PATHs; its window filters the commits it lists"},
+		{"-n twice", []string{"log", "-n", "1", "--max-count", "2"}, "--max-count given more than once"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -138,8 +144,13 @@ func TestGetters(t *testing.T) {
 		o.DashDash() != 1 || strings.Join(o.Positionals(), " ") != "x y" || len(o.Settings()) != 0 {
 		t.Fatalf("getters: %+v", o)
 	}
+	for _, args := range [][]string{{"log", "-n", "5"}, {"-n=5", "log"}, {"log", "--max-count", "5"}} {
+		if n, err := Parse(args); err != nil || n.MaxCount() != 5 {
+			t.Errorf("%v: MaxCount = %d, %v", args, n.MaxCount(), err)
+		}
+	}
 	var zero Option
-	if z, _ := Parse(nil); z.HasOutput() || z.DashDash() != -1 || zero.Positionals() != nil {
+	if z, _ := Parse(nil); z.HasOutput() || z.MaxCount() != 0 || z.DashDash() != -1 || zero.Positionals() != nil {
 		t.Fatalf("empty: %+v", z)
 	}
 }

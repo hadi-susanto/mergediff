@@ -63,6 +63,8 @@ func newResolve(opt cliargs.Option, args []string) (Command, error) {
 		return Version{}, nil
 	case opt.HasOutput():
 		return nil, resolveUsagef("-o is not valid with resolve: each file is written where it is")
+	case opt.MaxCount() > 0:
+		return nil, resolveUsagef(errMaxCount)
 	}
 	return Resolve{paths: args, autoApply: opt.AutoApply(), settings: opt.Settings()}, nil
 }

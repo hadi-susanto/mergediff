@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/hadi-susanto/mergediff/internal/config"
@@ -22,7 +23,10 @@ type Option struct {
 	dashDash int
 	// output is the -o / --output value; Parse rejects an empty one, so
 	// "" means the flag was not given.
-	output    string
+	output string
+	// maxCount is the -n / --max-count value; Parse rejects one below 1, so
+	// 0 means the flag was not given.
+	maxCount  int
 	autoApply bool
 	help      bool
 	version   bool
@@ -46,6 +50,9 @@ func (o Option) Output() string { return o.output }
 
 // HasOutput reports whether -o / --output was given.
 func (o Option) HasOutput() bool { return o.output != "" }
+
+// MaxCount returns the -n / --max-count value (0 when not given).
+func (o Option) MaxCount() int { return o.maxCount }
 
 // AutoApply reports whether --auto-apply was given.
 func (o Option) AutoApply() bool { return o.autoApply }
@@ -107,10 +114,33 @@ var output = flag{takesValue: true, missing: "%s needs a file name", set: func(o
 	return nil
 }}
 
+var maxCount = flag{takesValue: true, missing: "%s needs a number", set: func(o *Option, name, value string) error {
+	n, err := strconv.Atoi(value)
+	if err != nil || n < 1 {
+		return usagef("%s needs a number of commits (1 or more), got %q", name, value)
+	}
+	if o.maxCount != 0 {
+		return usagef("%s given more than once", name)
+	}
+	o.maxCount = n
+	return nil
+}}
+
+// gitLogOptions are git log options people may try with mergediff log; the
+// error for one says what log takes instead.
+var gitLogOptions = map[string]bool{
+	"--author": true, "--since": true, "--until": true, "--after": true, "--before": true,
+	"--grep": true, "-S": true, "-G": true, "--all": true, "--graph": true, "--oneline": true,
+	"--first-parent": true, "--follow": true, "-p": true, "--patch": true, "--stat": true,
+}
+
 // lookup returns the flag a name (without "=value") stands for.
 func lookup(name string) (flag, bool) {
-	if name == "-o" || name == "--output" {
+	switch name {
+	case "-o", "--output":
 		return output, true
+	case "-n", "--max-count":
+		return maxCount, true
 	}
 	if f, ok := switches[name]; ok {
 		return f, true
@@ -160,6 +190,9 @@ func Parse(args []string) (Option, error) {
 		f, ok := lookup(name)
 		switch {
 		case !ok:
+			if gitLogOptions[name] {
+				return Option{}, usagef("unknown option %s: mergediff log takes only a range, -n and PATHs; its window filters the commits it lists", arg)
+			}
 			return Option{}, usagef("unknown option %s", arg)
 		case inline && !f.takesValue:
 			return Option{}, usagef("%s does not take a value", name)

@@ -69,6 +69,8 @@ func newShow(opt cliargs.Option, args []string) (Command, error) {
 		return nil, showUsagef("-o is not valid with show: it only reads the repository")
 	case opt.AutoApply():
 		return nil, showUsagef("--auto-apply is not valid with show")
+	case opt.MaxCount() > 0:
+		return nil, showUsagef(errMaxCount)
 	}
 	// DashDash is an index into the positionals, which started with "show".
 	revs, paths := args, []string(nil)
@@ -81,7 +83,7 @@ func newShow(opt cliargs.Option, args []string) (Command, error) {
 	s := Show{paths: paths, settings: opt.Settings()}
 	if len(revs) == 1 {
 		if strings.Contains(revs[0], "..") {
-			return nil, showUsagef("show takes one revision, not the range %q", revs[0])
+			return nil, showUsagef("show takes one revision, not the range %q (use: mergediff log %s)", revs[0], revs[0])
 		}
 		s.rev = revs[0]
 	}
