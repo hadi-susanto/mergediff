@@ -47,6 +47,7 @@ export interface CommitRow {
      */
     "date": string;
     "merge": boolean;
+    "parents": number;
     "refs": githistory$0.Ref[] | null;
 }
 

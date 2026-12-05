@@ -67,6 +67,7 @@ type CommitRow struct {
 	Email   string           `json:"email"`
 	Date    string           `json:"date"` // RFC 3339, in the author's own offset
 	Merge   bool             `json:"merge"`
+	Parents int              `json:"parents"`
 	Refs    []githistory.Ref `json:"refs"`
 }
 
@@ -217,7 +218,7 @@ func (s *LogSession) Commits(offset, n int) (CommitPage, error) {
 func commitRow(c githistory.Commit) CommitRow {
 	return CommitRow{
 		Hash: c.Hash, Short: c.Short, Subject: c.Subject, Author: c.Author, Email: c.Email,
-		Date: c.Date.Format(time.RFC3339), Merge: c.IsMerge(), Refs: nonNilRefs(c.Refs),
+		Date: c.Date.Format(time.RFC3339), Merge: c.IsMerge(), Parents: len(c.Parents), Refs: nonNilRefs(c.Refs),
 	}
 }
 
