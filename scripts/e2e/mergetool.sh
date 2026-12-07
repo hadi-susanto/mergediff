@@ -92,6 +92,17 @@ mergetool main.go click "✦ Apply non-conflicting changes" click Save click "Sa
 check "git mergetool exit non-zero" test $RC -ne 0
 check "main.go still unmerged" test -n "$(git ls-files -u main.go)"
 
+section "save then Esc at once: Git still sees a resolved merge (spec 12 B14)"
+new_repo "$WORK/repo3"
+mergetool main.go \
+  click "✦ Apply non-conflicting changes" \
+  click "Apply this change to the result#0" \
+  click "Ignore this change#0" \
+  key ctrl+s key Escape
+check "git mergetool exit 0" test $RC -eq 0
+check "main.go no longer unmerged" test -z "$(git ls-files -u main.go)"
+check "main.go content saved" test "$(cat main.go)" = "$EXPECT_MAIN"
+
 section "--auto-apply matches the engine's helper"
 cd "$ROOT" || exit 1
 start_app testdata/dev/base.go testdata/dev/local.go testdata/dev/remote.go -o "$WORK/auto.go" --auto-apply

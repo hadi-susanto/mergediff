@@ -34,7 +34,8 @@ import { createEditablePane, createReadOnlyPane, searchActions, type Pane } from
 import { ScrollSync } from "./scrollsync.ts";
 import { CODE_CHANGED_ON_DISK, errorCode } from "./diffedit.ts";
 import { createMergeToolbar, type MergeToolbarActions } from "./toolbar.ts";
-import { baseName, EXIT_CANCEL, EXIT_OK, plural } from "./util.ts";
+import { CloseFlow } from "./closeflow.ts";
+import { baseName, plural } from "./util.ts";
 
 /** What the merge view needs from the backend. */
 export interface MergeBackend {
@@ -44,7 +45,8 @@ export interface MergeBackend {
    * unless force is set.
    */
   save(result: string, force: boolean): Promise<void>;
-  quit(code: number): void;
+  /** Closes the window with code; false when the backend refused (it has shown why). */
+  quit(code: number): Promise<boolean>;
   charDiff(left: string, right: string): Promise<CharSpan[]>;
   /**
    * Routes the window's close button to handler instead of closing (the
@@ -178,13 +180,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   // At the last / first change: the list's next / previous file (fileedge.ts).
   let edge: ((dir: Direction) => void) | null = null;
 
-  /**
-   * Saves the result after its confirmations (edited since Git stopped,
-   * conflicts left); returns whether it was saved and how many conflicts
-   * are left.
-   */
   let editedOnDisk = input.editedOnDisk;
-  let closing = false;
   // Whether the backend was told the result has unsaved edits.
   let dirty = false;
   const markDirty = (now: boolean): void => {
@@ -195,6 +191,11 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   // A save (or save and close) in progress: a second click or Ctrl+S waits
   // for nothing and does nothing.
   let saving = false;
+  /**
+   * Saves the result after its confirmations (edited since Git stopped,
+   * conflicts left); returns whether it was saved and how many conflicts
+   * are left.
+   */
   const saveResult = async (): Promise<{ saved: boolean; left: number }> => {
     if (saving) return { saved: false, left: 0 };
     saving = true;
@@ -249,6 +250,16 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     return { saved: true, left };
   };
 
+  // Save-and-close and Cancel: one at a time, nothing once the window is
+  // closing (Cancel right after Save must not make Git see "cancelled").
+  const closeFlow = new CloseFlow({
+    save: saveResult,
+    saving: () => saving,
+    edited: () => edited(result.view.state.doc),
+    confirmDiscard: () => confirmDialog("Discard your changes to the result?", "Discard", "Keep editing"),
+    quit: (code) => backend.quit(code),
+  });
+
   // Before moving to the list's next file: unsaved result edits ask Save,
   // Discard or Cancel. False: stay.
   const settleUnsaved = async (): Promise<boolean> => {
@@ -269,21 +280,8 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
       if (!goTo("change", dir) && !repeat) edge?.(dir);
     },
     conflict: (dir) => goTo("conflict", dir),
-    async save() {
-      if (closing) return;
-      const { saved, left } = await saveResult();
-      if (saved) {
-        closing = true; // the window is closing: later clicks do nothing
-        backend.quit(left === 0 ? EXIT_OK : EXIT_CANCEL);
-      }
-    },
-    async cancel() {
-      if (edited(result.view.state.doc)) {
-        const ok = await confirmDialog("Discard your changes to the result?", "Discard", "Keep editing");
-        if (!ok) return;
-      }
-      backend.quit(EXIT_CANCEL);
-    },
+    save: () => closeFlow.saveAndClose(),
+    cancel: () => closeFlow.cancel(),
   };
   const toolbar = createMergeToolbar(document.getElementById("toolbar-left")!, document.getElementById("toolbar-right")!, actions);
   if (backend.edge) {

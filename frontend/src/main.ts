@@ -16,7 +16,7 @@ import { languageMenu } from "./langmenu.ts";
 import { setLanguage } from "./panes.ts";
 import { installTheme, themeFromURL } from "./theme.ts";
 import "./styles.css";
-import { baseName, EXIT_ERROR, EXIT_OK } from "./util.ts";
+import { baseName, errorMessage, EXIT_ERROR, EXIT_OK } from "./util.ts";
 
 /**
  * Prefix of the event the backend emits when a window's close button is
@@ -74,8 +74,15 @@ function guardClose(handler: () => void): void {
     .catch((err) => console.error("guarding close failed", err));
 }
 
-function quit(code: number): void {
-  Backend.Quit(code).catch((err) => console.error("quit failed", err));
+/** Closes this window with code; false (after saying why) when the backend refused. */
+function quit(code: number): Promise<boolean> {
+  return Backend.Quit(code).then(
+    () => true,
+    (err) => {
+      showError(`Could not close the window: ${errorMessage(err)}`);
+      return false;
+    },
+  );
 }
 
 /** The generated Chunk type uses enums; the frontend logic uses string unions. */
