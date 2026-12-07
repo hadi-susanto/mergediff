@@ -174,6 +174,10 @@ func TestStampUnchanged(t *testing.T) {
 	os.Chtimes(path, later.Add(time.Second), later.Add(time.Second))
 	check(false, "same size, new content")
 
+	writeRaw(t, path, "six\n", 0o644) // same size, and the time set back
+	os.Chtimes(path, st.ModTime, st.ModTime)
+	check(false, "same size and time, new content (coarse timestamps)")
+
 	writeRaw(t, path, "longer\n", 0o644)
 	check(false, "new size")
 
@@ -195,6 +199,24 @@ func TestReplaceFileCreatesMissingFile(t *testing.T) {
 	}
 	if tmp := leftovers(t, dir); len(tmp) != 0 {
 		t.Errorf("temporary files left: %v", tmp)
+	}
+}
+
+func TestReplaceFileNewFileFailure(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "new.txt")
+	failed := errors.New("disk full")
+	old := writeNew
+	writeNew = func(f *os.File, data []byte) error {
+		f.Write(data[:1]) // half written
+		return failed
+	}
+	t.Cleanup(func() { writeNew = old })
+	if err := ReplaceFile(path, []byte("abc\n"), 0o644); !errors.Is(err, failed) {
+		t.Fatalf("ReplaceFile = %v, want %v", err, failed)
+	}
+	if _, err := os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a half-written new file is left: %v", err)
 	}
 }
 

@@ -210,7 +210,7 @@ Details (Makefile targets, `make release` steps, the release workflow):
   (`SaveSide`), via `textio.WriteFileAtomic`: a temporary file in the same
   directory, synced, given the old mode and renamed over the target; a
   symlink is resolved first, so the link stays and its target changes. A
-  file changed on disk since it was read or saved (size, mtime, then
+  file changed on disk since it was read or saved (size, then always
   SHA-256: `textio.Stamp`) is not overwritten without `force`.
 - Every write of a user's file goes through `textio.ReplaceFile` (the
   temporary-file-and-rename above): diff panes (`WriteFileAtomic`), MERGED
