@@ -7,6 +7,7 @@ package command
 import (
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/hadi-susanto/mergediff/internal/cliargs"
 	"github.com/hadi-susanto/mergediff/internal/config"
@@ -57,6 +58,19 @@ func usagef(format string, args ...any) error {
 
 // errMaxCount is the message for -n given to a command other than log.
 const errMaxCount = "-n is only valid with log"
+
+// revProblem checks a revision or range given to show, log or compare (cmd)
+// and returns what is wrong with it, or "". An empty one would otherwise
+// quietly mean HEAD, and ^REV is git log syntax mergediff does not take.
+func revProblem(cmd, rev string) string {
+	switch {
+	case rev == "":
+		return cmd + ": an empty revision"
+	case strings.HasPrefix(rev, "^"):
+		return "^REV is not supported: use A..B"
+	}
+	return ""
+}
 
 // rejectFlags returns a usage error naming the first of -o, --auto-apply,
 // -n and the settings flags that opt has; cmd is the command that does not

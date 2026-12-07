@@ -2,9 +2,9 @@ package command
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/hadi-susanto/mergediff/internal/cliargs"
+	"github.com/hadi-susanto/mergediff/internal/githistory"
 	"github.com/hadi-susanto/mergediff/internal/session"
 )
 
@@ -76,7 +76,10 @@ func newShow(opt cliargs.Option, args []string) (Command, error) {
 	}
 	s := Show{paths: paths, settings: opt.Settings()}
 	if len(revs) == 1 {
-		if strings.Contains(revs[0], "..") {
+		if msg := revProblem("show", revs[0]); msg != "" {
+			return nil, showUsagef("%s", msg)
+		}
+		if _, _, _, isRange := githistory.SplitRange(revs[0]); isRange {
 			return nil, showUsagef("show takes one revision, not the range %q (use: mergediff log %s)", revs[0], revs[0])
 		}
 		s.rev = revs[0]

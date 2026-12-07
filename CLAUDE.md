@@ -132,13 +132,13 @@ number of paths (3 merge, 2 diff, 0 scratch).
 - `resolve` takes `--auto-apply` (passed to every merge window it opens),
   settings flags and `PATH...` limits relative to the cwd; `-o` is a usage
   error.
-- `show` takes `[REV]` (one revision, default `HEAD`; a range is a usage error),
-  `PATH...` after `--` (relative to the cwd) and settings flags; `-o` and
-  `--auto-apply` are usage errors.
+- `show` takes `[REV]` (one revision, default `HEAD`; a range, an empty
+  revision and `^REV` are usage errors), `PATH...` after `--` (relative to
+  the cwd) and settings flags; `-o` and `--auto-apply` are usage errors.
 - `log` takes `[RANGE]` (`REF`, `A..B`, `A...B`; default `HEAD`), `-n N` /
   `--max-count N` (the only command taking it; every other one rejects it),
   `PATH...` after `--` and settings flags; `-o`, `--auto-apply`, two ranges,
-  `^REV` and Git's log options (`--graph`, `--author`, …) are usage errors.
+  an empty range, `^REV` and Git's log options (`--graph`, `--author`, …) are usage errors.
 - `compare` takes `A [B]` (B defaults to `HEAD`) or `A..B` / `A...B` (an
   empty side is `HEAD`; `...` compares their merge base with B), `PATH...`
   after `--` and settings flags; no revision, three, a range plus a
