@@ -128,3 +128,12 @@ export function keepSelection(
   const i = hash ? commits.findIndex((c) => c.hash === hash) : -1;
   return i >= 0 ? i : 0;
 }
+
+/**
+ * How many commits "Load all" asks for after loaded: up to the cap, and
+ * none when the list is complete or at the cap (a held End, or a second
+ * Load all waiting behind the first, asks for nothing).
+ */
+export function loadAllCount(loaded: number, done: boolean): number {
+  return done ? 0 : Math.max(0, LOAD_ALL_CAP - loaded);
+}

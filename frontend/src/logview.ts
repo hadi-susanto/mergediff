@@ -22,7 +22,7 @@ import { el } from "./dom.ts";
 import { installShortcuts } from "./keys.ts";
 import { listClose } from "./listwindow.ts";
 import {
-  LOAD_ALL_CAP,
+  loadAllCount,
   PAGE_SIZE,
   SELECT_DELAY_MS,
   commitCopyChoices,
@@ -262,10 +262,13 @@ export function renderLogView(o: LogViewOptions): void {
   async function loadAll(): Promise<void> {
     if (done) return;
     while (busy) await new Promise((r) => setTimeout(r, 50));
+    // Another Load all may have finished while this one waited.
+    const n = loadAllCount(loaded.length, done);
+    if (n <= 0) return;
     busy = true;
     const gen = generation;
     try {
-      const page = await b.commits(loaded.length, LOAD_ALL_CAP - loaded.length);
+      const page = await b.commits(loaded.length, n);
       if (gen !== generation) return;
       addPage(page);
       done = true; // the cap is the end

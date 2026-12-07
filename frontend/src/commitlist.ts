@@ -239,7 +239,7 @@ export class CommitList {
         this.select(0);
         break;
       case "End":
-        this.o.end();
+        if (!e.repeat) this.o.end(); // held: one Load all, not one per repeat
         break;
       case "Enter":
       case "ArrowRight":
