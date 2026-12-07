@@ -371,8 +371,10 @@ guard are in `docs/architecture.md`, "Bound API". The invariants:
   type per kind of window; `View` (`view.go`) is the JSON `LoadSession`
   returns. Adding a bound method means regenerating the bindings
   (`wails3 generate bindings`) and listing it in `docs/architecture.md`.
-- `internal/gitconflict` runs every command as `git -C <top> -c
-  core.quotepath=off --literal-pathspecs …` with `LC_ALL=C`. The only writes:
+- Git runs only through `gitexec.Run`: `git -C <top> -c core.quotepath=off
+  -c log.showSignature=false -c log.follow=false --literal-pathspecs …` with
+  `LC_ALL=C` (user settings that would change parsed output are pinned).
+  `internal/gitconflict`'s only writes:
   `checkout --ours|--theirs`, `add`, `rm`, and writing a merged file. `Sides`
   is the only place that knows the rebase swap.
 - Close guard: merge, file diff, directory diff and Conflicts windows call

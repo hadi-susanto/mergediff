@@ -448,7 +448,10 @@ compare → log → show → a Show window's files.
 
 **`internal/gitexec` and `internal/githistory`** (no Wails imports):
 `gitexec` is the one place git is run (`-C <dir> -c core.quotepath=off
---literal-pathspecs`, `LC_ALL=C`) and finds the working tree; `gitconflict`
+-c log.showSignature=false -c log.follow=false --literal-pathspecs`,
+`LC_ALL=C`: the user's `log.showSignature` would print a signature line
+before each commit, and `log.follow` would make `git log` but not
+`rev-list --count` follow a path through renames) and finds the working tree; `gitconflict`
 embeds its `Repo`. `githistory` runs only read commands
 (`rev-parse`, `log`, `rev-list`, `merge-base`, `symbolic-ref`, `diff-tree`,
 `cat-file`, `hash-object` on stdin): a test
@@ -458,8 +461,8 @@ every method. `Changes` is `diff-tree -r -z -M --raw` joined with `--numstat
 decorations are read with `--decorate=full` so a branch with a slash is not
 mistaken for a remote.
 
-**`internal/gitconflict`** (no Wails imports): every call is
-`git -C <top> -c core.quotepath=off --literal-pathspecs …` with `LC_ALL=C`.
+**`internal/gitconflict`** (no Wails imports): every call goes through
+`gitexec.Run` (above).
 Allowed write commands: `checkout --ours|--theirs`, `add`, `rm`, and writing
 a merged file; nothing else changes the repository. `Accept` and
 `SaveMerged` run one at a time (`Repo.writes`: index.lock). An absolute

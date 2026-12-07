@@ -206,7 +206,7 @@ func (r *Repo) short(rev string) string {
 
 // commitSummary returns a commit's short hash and subject.
 func (r *Repo) commitSummary(rev string) (short, subject string) {
-	out, err := r.git("log", "-1", "--no-show-signature", "--format=%h%x00%s", rev, "--")
+	out, err := r.git("log", "-1", "--format=%h%x00%s", rev, "--")
 	if err == nil {
 		if h, s, ok := strings.Cut(gitexec.FirstLine(out), "\x00"); ok && h != "" {
 			return h, s

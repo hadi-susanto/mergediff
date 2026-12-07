@@ -4,9 +4,14 @@
 //
 // Git always runs through exec (never a shell) as
 //
-//	git -C <dir> -c core.quotepath=off --literal-pathspecs ...
+//	git -C <dir> -c core.quotepath=off -c log.showSignature=false \
+//	    -c log.follow=false --literal-pathspecs ...
 //
-// with LC_ALL=C, paths after "--" and -z output where Git offers it.
+// with LC_ALL=C, paths after "--" and -z output where Git offers it. The
+// pinned settings are those of the user's config that would change the
+// output callers parse: log.showSignature prints a signature line before
+// each commit, and log.follow makes git log (but not rev-list --count)
+// follow a single path through renames.
 package gitexec
 
 import (
@@ -70,14 +75,23 @@ func Env() []string {
 	return append(env, "LC_ALL=C")
 }
 
+// fixedOptions come before every command's own arguments (see the package
+// doc).
+var fixedOptions = []string{
+	"-c", "core.quotepath=off",
+	"-c", "log.showSignature=false",
+	"-c", "log.follow=false",
+	"--literal-pathspecs",
+}
+
 // Run runs the git executable at exe in dir (as -C dir) with args and
 // returns its standard output. stdin may be nil.
 func Run(exe, dir string, stdin io.Reader, args ...string) ([]byte, error) {
-	full := make([]string, 0, len(args)+6)
+	full := make([]string, 0, len(args)+len(fixedOptions)+2)
 	if dir != "" {
 		full = append(full, "-C", dir)
 	}
-	full = append(full, "-c", "core.quotepath=off", "--literal-pathspecs")
+	full = append(full, fixedOptions...)
 	full = append(full, args...)
 	cmd := exec.Command(exe, full...)
 	cmd.Env = Env()
