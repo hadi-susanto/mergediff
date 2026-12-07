@@ -1,10 +1,12 @@
 package gitconflict
 
 import (
-	"github.com/hadi-susanto/mergediff/internal/gitexec"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+
+	"github.com/hadi-susanto/mergediff/internal/gitexec"
 )
 
 // OpKind is the operation that stopped with conflicts.
@@ -53,15 +55,73 @@ func (o Operation) Text() string {
 // Sides returns the Yours / Theirs mapping for the operation.
 func (o Operation) Sides() Sides { return SidesFor(o.Kind) }
 
+// stateFiles are the Git state files Operation reads ("HEAD" for the
+// current branch).
+var stateFiles = []string{"HEAD", "rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD"}
+
+// rebaseFiles are the files of a rebase directory Operation reads.
+var rebaseFiles = []string{"applying", "head-name", "orig-head", "onto"}
+
+// opCache is the last Operation and the state files' contents it was
+// detected from. The Conflicts window asks on every call (each row
+// selection), and naming the sides takes several git processes (name-rev
+// is slow in a large repository); reading the small state files is enough
+// to tell whether anything changed.
+type opCache struct {
+	mu    sync.Mutex
+	paths map[string]string // stateFiles' file names, from rev-parse --git-path
+	key   string            // the state files' contents op was detected from
+	op    Operation
+	valid bool
+}
+
 // Operation detects the operation in progress from Git's state files and
 // names its sides. It is best effort: a label that cannot be determined
-// falls back to a short hash or "HEAD", and it never fails.
+// falls back to a short hash or "HEAD", and it never fails. The result is
+// kept until a state file changes.
 func (r *Repo) Operation() Operation {
-	names := []string{"rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD"}
-	paths, err := r.gitPaths(names...)
-	if err != nil {
-		paths = map[string]string{}
+	c := &r.op
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.paths == nil {
+		paths, err := r.gitPaths(stateFiles...)
+		if err != nil {
+			return r.detectOperation(map[string]string{}) // not cached: try again next time
+		}
+		c.paths = paths
 	}
+	key := stateKey(c.paths)
+	if c.valid && key == c.key {
+		return c.op
+	}
+	c.op, c.key, c.valid = r.detectOperation(c.paths), key, true
+	return c.op
+}
+
+// stateKey is the contents of the state files (and of a rebase
+// directory's files) at paths, one after another; a missing file counts
+// as empty.
+func stateKey(paths map[string]string) string {
+	var b strings.Builder
+	add := func(name string) {
+		data, _ := os.ReadFile(name)
+		b.Write(data)
+		b.WriteByte(0)
+	}
+	for _, n := range stateFiles {
+		if n == "rebase-merge" || n == "rebase-apply" {
+			for _, f := range rebaseFiles {
+				add(filepath.Join(paths[n], f))
+			}
+			continue
+		}
+		add(paths[n])
+	}
+	return b.String()
+}
+
+// detectOperation is Operation without the cache.
+func (r *Repo) detectOperation(paths map[string]string) Operation {
 	current := r.currentBranch()
 	mergeHead := readLine(paths["MERGE_HEAD"])
 	pickHead := readLine(paths["CHERRY_PICK_HEAD"])

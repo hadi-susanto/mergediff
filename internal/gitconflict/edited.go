@@ -37,6 +37,7 @@ func (r *Repo) Edited(c *Conflict) (bool, error) {
 	if !exists {
 		return c.Has(StageOurs) || c.Has(StageTheirs), nil
 	}
+	stages := map[int][]byte{}
 	for s := StageBase; s <= StageTheirs; s++ {
 		if !c.Has(s) {
 			continue
@@ -48,11 +49,12 @@ func (r *Repo) Edited(c *Conflict) (bool, error) {
 		if bytes.Equal(work, data) {
 			return false, nil
 		}
+		stages[s] = data
 	}
 	if c.State != StateConflict || c.Kind != KindText {
 		return true, nil
 	}
-	merged, err := r.remerge(c)
+	merged, err := r.remerge(stages)
 	if err != nil {
 		return false, err
 	}
@@ -100,10 +102,11 @@ func (r *Repo) stageContent(c *Conflict, stage int) ([]byte, error) {
 	return r.Content(c, stage)
 }
 
-// remerge merges the text conflict's stages again the way Git did when it
-// stopped, with "git merge-file -p" on temporary copies (an empty base for
-// add/add). Stage 2 is the "ours" Git wrote first, rebase or not.
-func (r *Repo) remerge(c *Conflict) ([]byte, error) {
+// remerge merges a text conflict's stages (as read by Content, by stage
+// number; a missing one is empty, the base of an add/add) again the way Git
+// did when it stopped, with "git merge-file -p" on temporary copies.
+// Stage 2 is the "ours" Git wrote first, rebase or not.
+func (r *Repo) remerge(stages map[int][]byte) ([]byte, error) {
 	dir, err := os.MkdirTemp("", "mergediff-remerge-")
 	if err != nil {
 		return nil, err
@@ -111,12 +114,8 @@ func (r *Repo) remerge(c *Conflict) ([]byte, error) {
 	defer os.RemoveAll(dir)
 	var files [3]string
 	for i, s := range []int{StageOurs, StageBase, StageTheirs} {
-		data, err := r.Content(c, s) // nil for a missing stage
-		if err != nil {
-			return nil, err
-		}
 		files[i] = filepath.Join(dir, fmt.Sprintf("stage%d", s))
-		if err := os.WriteFile(files[i], data, 0o600); err != nil {
+		if err := os.WriteFile(files[i], stages[s], 0o600); err != nil {
 			return nil, err
 		}
 	}
@@ -144,13 +143,15 @@ func (r *Repo) remerge(c *Conflict) ([]byte, error) {
 }
 
 // conflictStyle is merge.conflictStyle ("merge", "diff3", "zdiff3"), or
-// "merge" when unset.
+// "merge" when unset; read once per Repo.
 func (r *Repo) conflictStyle() string {
-	out, err := r.git("config", "--get", "merge.conflictStyle")
-	if err != nil {
-		return "merge"
-	}
-	return strings.ToLower(gitexec.FirstLine(out))
+	r.styleOnce.Do(func() {
+		r.style = "merge"
+		if out, err := r.git("config", "--get", "merge.conflictStyle"); err == nil {
+			r.style = strings.ToLower(gitexec.FirstLine(out))
+		}
+	})
+	return r.style
 }
 
 // markers are the conflict marker prefixes. Git writes 7 characters unless

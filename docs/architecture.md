@@ -479,7 +479,13 @@ Windows' command-line limit. `Sides` is the only
 place that knows the rebase swap. `Repo.Edited` re-merges the stages with
 `git merge-file -p` in temporary files (never the working tree) and compares
 with the file, marker labels and CRs ignored; a file equal to a stage is
-not edited.
+not edited. It reads each stage once (the stages it compared are the ones
+it merges) and `merge.conflictStyle` once per `Repo`. `Repo.Operation` is
+cached until a state file changes (`opCache`: the contents of `HEAD`,
+`MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `REBASE_HEAD` and a rebase
+directory's `head-name`, `onto`, `orig-head`, `applying`), so the Conflicts
+window's calls (every row selection asks) run no `rev-parse`, `symbolic-ref`
+or `name-rev` while Git's state is unchanged.
 
 **Close guard:** in merge mode, diffs of files, directory diffs and the
 Conflicts window the frontend calls `GuardClose(true)` once it
