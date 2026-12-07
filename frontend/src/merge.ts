@@ -35,7 +35,7 @@ import { ScrollSync } from "./scrollsync.ts";
 import { CODE_CHANGED_ON_DISK, errorCode } from "./diffedit.ts";
 import { createMergeToolbar, type MergeToolbarActions } from "./toolbar.ts";
 import { CloseFlow } from "./closeflow.ts";
-import { baseName, plural } from "./util.ts";
+import { baseName, errorMessage, plural } from "./util.ts";
 
 /** What the merge view needs from the backend. */
 export interface MergeBackend {
@@ -240,7 +240,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
           force = true;
           continue;
         }
-        showError(`Could not save the result:\n${err}`);
+        showError(`Could not save the result:\n${errorMessage(err)}`);
         return { saved: false, left };
       }
     }
@@ -295,6 +295,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     edgeBackend
       .adjacent(1)
       .then((a) => toolbar.setInList(a.inList))
+      // Only logged: the ↑ / ↓ buttons then follow the changes alone.
       .catch((err) => console.error("asking for the list failed", err));
   }
 
@@ -379,6 +380,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     if (!document.querySelector("dialog[open]")) void actions.cancel();
   });
 
+  // Only logged: character highlights are cosmetic; the chunks stand.
   const logCharDiffError = (err: unknown) => console.error("character diff failed", err);
   paintCharMarks(localPane, "local", init.tracked, input.base, input.local, backend.charDiff).catch(logCharDiffError);
   paintCharMarks(remotePane, "remote", init.tracked, input.base, input.remote, backend.charDiff).catch(logCharDiffError);

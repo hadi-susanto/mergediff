@@ -79,6 +79,7 @@ export function fileEdge(o: FileEdgeOptions): (dir: Dir) => void {
         if (!first) return;
         showNotice(o.anchor(dir), first.text, SECOND_PRESS_MS, { closeOnInput: true, onClose: () => nf.cancel() });
       })
+      // Only logged: F7 at the last change then just stays (no next-file notice).
       .catch((err) => console.error("finding the next file failed", err));
   };
 }

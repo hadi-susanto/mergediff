@@ -36,7 +36,7 @@ import {
   unsavedText,
 } from "./resolve-core.ts";
 import { el } from "./dom.ts";
-import { EXIT_ERROR, EXIT_OK } from "./util.ts";
+import { errorMessage, EXIT_ERROR, EXIT_OK } from "./util.ts";
 import { filterToList, listClose, listEsc } from "./listwindow.ts";
 
 /** The rows and operation the backend reports (session.ConflictList). */
@@ -226,6 +226,7 @@ export function renderResolveView(o: ResolveViewOptions): void {
           const now = selected();
           if (now.length === 1 && now[0].path === path) warn.hidden = !edited.get(path);
         })
+        // Only logged: the panel lacks the note, and Accept asks anyway (confirmText).
         .catch((err) => console.error("checking for edits failed", err));
     }
     if (one && !one.resolved && one.state === "conflict" && !counts.has(one.path)) {
@@ -239,6 +240,7 @@ export function renderResolveView(o: ResolveViewOptions): void {
           const now = selected();
           if (now.length === 1 && now[0].path === path) desc.textContent = describe(now, n, locked);
         })
+        // Only logged: the description then lacks the counts (cosmetic).
         .catch((err) => console.error("counting conflicts failed", err));
     }
   };
@@ -281,7 +283,7 @@ export function renderResolveView(o: ResolveViewOptions): void {
       open: (row) => {
         setHint();
         o.backend.openMerge(row.path).catch((err) => {
-          showError(`Could not open ${row.path}: ${err}`);
+          showError(`Could not open ${row.path}: ${errorMessage(err)}`);
           refresh();
         });
       },
@@ -311,7 +313,7 @@ export function renderResolveView(o: ResolveViewOptions): void {
         if (latest.current(ticket)) apply(data);
       })
       .catch((err) => {
-        if (latest.current(ticket)) showError(`Could not read the conflicts: ${err}`);
+        if (latest.current(ticket)) showError(`Could not read the conflicts: ${errorMessage(err)}`);
       });
   };
 
@@ -337,7 +339,7 @@ export function renderResolveView(o: ResolveViewOptions): void {
       if (latest.current(ticket)) apply(data);
       else refresh();
     } catch (err) {
-      showError(`Could not resolve ${paths.length === 1 ? paths[0] : `${paths.length} files`}: ${err}`);
+      showError(`Could not resolve ${paths.length === 1 ? paths[0] : `${paths.length} files`}: ${errorMessage(err)}`);
       refresh();
     } finally {
       busy = false;
@@ -352,13 +354,13 @@ export function renderResolveView(o: ResolveViewOptions): void {
   changesBtn.addEventListener("click", () => {
     const sel = selected();
     if (!canShowChanges(sel)) return;
-    o.backend.showChanges(sel[0].path).catch((err) => showError(`Could not show the changes of ${sel[0].path}: ${err}`));
+    o.backend.showChanges(sel[0].path).catch((err) => showError(`Could not show the changes of ${sel[0].path}: ${errorMessage(err)}`));
   });
   copyBtn.addEventListener("click", () => {
     o.backend
       .copy(bannerCmd.textContent ?? "")
       .then(() => setHint(`Copied: ${bannerCmd.textContent}`))
-      .catch((err) => showError(`Could not copy: ${err}`));
+      .catch((err) => showError(`Could not copy: ${errorMessage(err)}`));
   });
 
   /** Closes the window, asking first while windows opened from it are open. */
@@ -405,7 +407,7 @@ export function renderResolveView(o: ResolveViewOptions): void {
       list?.focus();
     })
     .catch((err) => {
-      if (latest.current(first)) showError(`Could not read the conflicts: ${err}`, () => o.backend.quit(EXIT_ERROR));
+      if (latest.current(first)) showError(`Could not read the conflicts: ${errorMessage(err)}`, () => o.backend.quit(EXIT_ERROR));
     });
 
   // The repository path in the status bar, shortened in the middle when long.

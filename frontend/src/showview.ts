@@ -15,7 +15,7 @@ import { showError } from "./dialogs.ts";
 import { installShortcuts } from "./keys.ts";
 import { listClose } from "./listwindow.ts";
 import { statsText } from "./show-core.ts";
-import { EXIT_ERROR, EXIT_OK } from "./util.ts";
+import { errorMessage, EXIT_ERROR, EXIT_OK } from "./util.ts";
 
 /** What the Show window needs from the backend and the window. */
 export interface ShowBackend {
@@ -73,7 +73,7 @@ export function renderShowView(o: ShowViewOptions): void {
     try {
       changes = await o.backend.changes(parent);
     } catch (err) {
-      if (mine === ticket) showError(`Could not list the files: ${err}`);
+      if (mine === ticket) showError(`Could not list the files: ${errorMessage(err)}`);
       return;
     }
     if (mine !== ticket) return;
@@ -127,7 +127,7 @@ export function renderShowView(o: ShowViewOptions): void {
       void loadChanges().then(() => list.focus());
     })
     .catch((err) =>
-      showError(`Could not read the commit: ${err}`, () =>
+      showError(`Could not read the commit: ${errorMessage(err)}`, () =>
         o.backend.quit(EXIT_ERROR),
       ),
     );

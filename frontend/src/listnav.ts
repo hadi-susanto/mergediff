@@ -34,6 +34,7 @@ export function listNav<T extends { path: string }>(list: FileList<T>, o: ListNa
   return () => {
     clearTimeout(timer);
     timer = window.setTimeout(() => {
+      // Only logged: next file then follows the backend's own order.
       o.send(navRows(list.all(), o.blocked)).catch((err) => console.error("sending the file order failed", err));
     }, SEND_DELAY_MS);
   };

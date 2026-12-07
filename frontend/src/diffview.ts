@@ -397,6 +397,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
         inList = a.inList;
         for (const b of navButtons) b.disabled = starts.length === 0 && !inList;
       })
+      // Only logged: the ↑ / ↓ buttons then follow the changes alone.
       .catch((err) => console.error("asking for the list failed", err));
   }
 
@@ -462,6 +463,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
         views[0].dispatch({ effects: setCharMarks.of(l) });
         views[1].dispatch({ effects: setCharMarks.of(r) });
       })
+      // Only logged: character highlights are cosmetic; the line diff stands.
       .catch((err) => console.error("character diff failed", err));
     const summary = diffSummary(chunks);
     o.status(summary);

@@ -69,6 +69,9 @@ describe("linesCell", () => {
   it("waits for the counts", () => {
     assert.deepEqual(linesCell(entry("modified")), { label: "…" });
   });
+  it("shows ? when the counts failed, instead of waiting forever", () => {
+    assert.deepEqual(linesCell(entry("modified"), undefined, true), { label: "?" });
+  });
   it("shows the note of errors and symlinks to directories", () => {
     assert.deepEqual(linesCell(entry("error", { note: "permission denied" })), { label: "permission denied" });
   });

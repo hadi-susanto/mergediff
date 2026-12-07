@@ -17,6 +17,7 @@ import { makeFilterBar, type FilterBar } from "./filterbar.ts";
 import { listNav, selectPath } from "./listnav.ts";
 import { filterToList, listEsc } from "./listwindow.ts";
 import { rowCopy } from "./rowcopy.ts";
+import { errorMessage } from "./util.ts";
 import {
   BADGES,
   STATUS_NAMES,
@@ -172,7 +173,7 @@ export function makeChangeList(o: ChangeListOptions): ChangeList {
     open: (row) => {
       o.setHint();
       o.open(row.path).catch((err) =>
-        showError(`Could not open ${row.path}: ${err}`),
+        showError(`Could not open ${row.path}: ${errorMessage(err)}`),
       );
     },
     refused: (row, reason) =>
