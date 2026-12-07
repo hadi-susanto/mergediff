@@ -2,6 +2,8 @@ package session
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -86,4 +88,35 @@ func TestRevCompareCountsStop(t *testing.T) {
 	waitDone(t, first, "Reload")
 	s.Close()
 	waitDone(t, second, "Close")
+}
+
+// TestLogFailedRefreshKeepsList: a Refresh that fails half way (git log
+// cannot read the history) leaves the window's list and count as they were.
+func TestLogFailedRefreshKeepsList(t *testing.T) {
+	h := testrepo.History(t)
+	s, err := StartLog(h.Dir, "", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := s.Commits(0, 100)
+	if err != nil || len(before.Commits) != 6 {
+		t.Fatalf("Commits = %+v, %v", before, err)
+	}
+	root := h.Commit["root"]
+	if err := os.Remove(filepath.Join(h.Dir, ".git", "objects", root[:2], root[2:])); err != nil {
+		t.Skipf("root is not a loose object: %v", err)
+	}
+	if err := s.Refresh(); err == nil {
+		t.Fatal("Refresh with a missing commit succeeded")
+	}
+	after, err := s.Commits(0, 100)
+	if err != nil || len(after.Commits) != 6 || after.Total != 6 {
+		t.Errorf("after a failed Refresh: Commits = %d rows, total %d, %v; want the 6 from before", len(after.Commits), after.Total, err)
+	}
+	if n, err := s.Count(); n != 6 || err != nil {
+		t.Errorf("Count = %d, %v; want 6", n, err)
+	}
+	if _, err := s.ShowFor(h.Commit["change"]); err != nil { // still listed
+		t.Errorf("ShowFor(change) = %v", err)
+	}
 }
