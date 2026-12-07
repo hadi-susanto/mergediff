@@ -3,9 +3,12 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -133,7 +136,49 @@ func TestCrashLogName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if filepath.Base(path) != "crash-20261120-090807.123.log" {
-		t.Fatalf("crash log name %q", filepath.Base(path))
+	want := fmt.Sprintf("crash-20261120-090807.123000000-%d.log", os.Getpid())
+	if filepath.Base(path) != want {
+		t.Fatalf("crash log name %q, want %q", filepath.Base(path), want)
+	}
+	// Two logs in the same nanosecond: the second is refused, not written
+	// over the first.
+	if _, err := writeCrashLog("r2", time.Date(2026, 11, 20, 9, 8, 7, 123e6, time.UTC)); !errors.Is(err, fs.ErrExist) {
+		t.Errorf("second log with the same name: %v, want fs.ErrExist", err)
+	}
+}
+
+// TestCrashOnlyOnce: panics in several goroutines at once (dirdiff workers
+// hitting the same bug) give one report, then the exit; the others wait.
+func TestCrashOnlyOnce(t *testing.T) {
+	dir := t.TempDir()
+	old := crashDir
+	crashDir = func() (string, error) { return dir, nil }
+	t.Cleanup(func() { crashDir = old })
+
+	var stderr bytes.Buffer
+	var mu sync.Mutex
+	exits, waits := 0, 0
+	c := &crasher{
+		stderr: &stderr,
+		exit:   func(int) { mu.Lock(); exits++; mu.Unlock() },
+		wait:   func() { mu.Lock(); waits++; mu.Unlock() },
+	}
+	var wg sync.WaitGroup
+	for i := range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			c.crash("panic in background work", i, nil)
+		}()
+	}
+	wg.Wait()
+	if exits != 1 || waits != 3 {
+		t.Errorf("exits %d waits %d, want 1 and 3", exits, waits)
+	}
+	if n := strings.Count(stderr.String(), "panic in background work"); n != 1 {
+		t.Errorf("%d reports on stderr, want 1:\n%s", n, stderr.String())
+	}
+	if logs, _ := filepath.Glob(filepath.Join(dir, "crash-*.log")); len(logs) != 1 {
+		t.Errorf("crash logs %v, want 1", logs)
 	}
 }

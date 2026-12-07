@@ -26,15 +26,13 @@ var assets embed.FS
 func main() {
 	defer func() {
 		if r := recover(); r != nil {
-			reportCrash(os.Stderr, "panic", r, debug.Stack())
-			os.Exit(command.ExitError)
+			crashes.crash("panic", r, debug.Stack())
 		}
 	}()
 	// Panics in background work (the directory comparison) are reported
 	// the same way; recover above only covers this goroutine.
 	crash.SetHandler(func(value any, stack []byte) {
-		reportCrash(os.Stderr, "panic in background work", value, stack)
-		os.Exit(command.ExitError)
+		crashes.crash("panic in background work", value, stack)
 	})
 	os.Exit(run(devArgs(os.Args[1:]), command.Env{
 		Stdout:     os.Stdout,
@@ -52,14 +50,12 @@ var guiOptions = gui.Options{
 	Assets:  assets,
 	Version: Version(),
 	OnPanic: func(value any, stack []byte) {
-		reportCrash(os.Stderr, "panic in bound method", value, stack)
-		os.Exit(command.ExitError)
+		crashes.crash("panic in bound method", value, stack)
 	},
 	// Wails exits with 1 after a fatal error, which would read as
 	// "cancelled" to Git; exit with 2 first.
 	OnFatal: func(err error) {
-		reportCrash(os.Stderr, "fatal error", err, debug.Stack())
-		os.Exit(command.ExitError)
+		crashes.crash("fatal error", err, debug.Stack())
 	},
 	OnError: func(err error) { fmt.Fprintf(os.Stderr, "mergediff: %v\n", err) },
 }

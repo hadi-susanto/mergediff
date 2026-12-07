@@ -268,8 +268,10 @@ libraries; adding one needs approval like any other dependency.
   itself and turns them into a rejected promise, and exits with `1` after a
   fatal error; without the hooks the app would keep running, or look
   "cancelled" to Git.) They write the panic value and stack trace to stderr **and** to a
-  crash log (`<os.UserCacheDir()>/mergediff/crash-<timestamp>.log`, because a
-  GUI app may have no visible stderr), then exit `2`.
+  crash log (`<os.UserCacheDir()>/mergediff/crash-<timestamp>-<pid>.log`,
+  never overwritten, because a GUI app may have no visible stderr), then
+  exit `2`. Only the first crash is reported (`crashes` in `crash.go`); a
+  panic in another goroutine meanwhile waits for that exit.
 - Goroutines we start (the directory comparison, worker pools) use
   `crash.Go` or `defer crash.Guard()` (`internal/crash`): their panics go
   to the handler `main` installs, with the same report and exit `2`.
