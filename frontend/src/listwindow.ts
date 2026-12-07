@@ -3,8 +3,8 @@
 // list, which closes its child windows, after asking when one has unsaved
 // edits or is open at all.
 
+import { mayCloseList } from "./closeflow.ts";
 import { confirmDialog } from "./dialogs.ts";
-import { openWindowsText } from "./util.ts";
 
 export interface ListCloseOptions {
   /** The child windows with unsaved edits (Backend.UnsavedEntries / UnsavedMerges). */
@@ -22,8 +22,8 @@ export interface ListCloseOptions {
 /**
  * Returns the list's close flow (Esc, Close, the window's close button):
  * asks first while a child window has unsaved edits, or else while one is
- * open (closing the list closes it too); one at a time, and not while a
- * dialog is open.
+ * open (closing the list closes it too), and when the backend cannot tell
+ * (mayCloseList); one at a time, and not while a dialog is open.
  */
 export function listClose(o: ListCloseOptions): () => Promise<void> {
   let closing = false;
@@ -31,19 +31,9 @@ export function listClose(o: ListCloseOptions): () => Promise<void> {
     if (closing || document.querySelector("dialog[open]")) return;
     closing = true;
     try {
-      const unsaved = await o.unsaved().catch(() => [] as string[]);
-      if (unsaved.length > 0 && !(await confirmDialog(o.question(unsaved), "Close", "Keep open"))) {
-        o.focus();
-        return;
-      }
-      if (unsaved.length === 0) {
-        const open = await o.open().catch(() => [] as string[]);
-        if (open.length > 0 && !(await confirmDialog(openWindowsText(open), "Close", "Keep open"))) {
-          o.focus();
-          return;
-        }
-      }
-      o.quit();
+      const ok = await mayCloseList({ ...o, confirm: (q) => confirmDialog(q, "Close", "Keep open") });
+      if (ok) o.quit();
+      else o.focus();
     } finally {
       closing = false;
     }

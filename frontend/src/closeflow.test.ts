@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { CloseFlow, type CloseFlowDeps } from "./closeflow.ts";
+import { CloseFlow, mayCloseList, UNSURE_OPEN_TEXT, UNSURE_UNSAVED_TEXT, type CloseFlowDeps } from "./closeflow.ts";
 
 /** A deferred promise: resolve it from the test. */
 function deferred<T>(): { promise: Promise<T>; resolve: (v: T) => void } {
@@ -94,5 +94,44 @@ describe("CloseFlow", () => {
     save.resolve({ saved: true, left: 0 });
     await first;
     assert.equal(saves, 1);
+  });
+});
+
+describe("mayCloseList", () => {
+  const ask = (answer: boolean) => {
+    const asked: string[] = [];
+    return { asked, confirm: async (q: string) => (asked.push(q), answer) };
+  };
+  const failing = () => Promise.reject(new Error("backend gone"));
+
+  it("closes without asking when nothing is open", async () => {
+    const a = ask(false);
+    assert.equal(await mayCloseList({ unsaved: async () => [], question: () => "?", open: async () => [], ...a }), true);
+    assert.deepEqual(a.asked, []);
+  });
+
+  it("asks about unsaved edits first", async () => {
+    const a = ask(false);
+    const ok = await mayCloseList({ unsaved: async () => ["a.txt"], question: (p) => `unsaved ${p}`, open: async () => ["a.txt"], ...a });
+    assert.equal(ok, false);
+    assert.deepEqual(a.asked, ["unsaved a.txt"]);
+  });
+
+  it("asks about open windows", async () => {
+    const a = ask(true);
+    assert.equal(await mayCloseList({ unsaved: async () => [], question: () => "?", open: async () => ["b.txt"], ...a }), true);
+    assert.match(a.asked[0], /b\.txt is still open/);
+  });
+
+  it("asks when the backend cannot say what is unsaved", async () => {
+    const a = ask(false);
+    assert.equal(await mayCloseList({ unsaved: failing, question: () => "?", open: async () => [], ...a }), false);
+    assert.deepEqual(a.asked, [UNSURE_UNSAVED_TEXT]);
+  });
+
+  it("asks when the backend cannot say what is open", async () => {
+    const a = ask(true);
+    assert.equal(await mayCloseList({ unsaved: async () => [], question: () => "?", open: failing, ...a }), true);
+    assert.deepEqual(a.asked, [UNSURE_OPEN_TEXT]);
   });
 });
