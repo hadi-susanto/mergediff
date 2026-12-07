@@ -11,12 +11,14 @@ var subcommands = map[string]func(cliargs.Option, []string) (Command, error){
 	"resolve":  newResolve,
 	"show":     newShow,
 	"log":      newLog,
+	"compare":  newCompare,
 }
 
 // Select picks the command a parsed command line asks for and checks its
 // arguments, so a mistake is reported before any window opens.
 //
-// A reserved word (help, version, settings, resolve, show, log) is a subcommand only
+// A reserved word (help, version, settings, resolve, show, log, compare) is a
+// subcommand only
 // as the first positional and before "--"; otherwise it is a path. A
 // subcommand handles --help and --version itself. Without one, --help
 // wins, then --version, then the number of paths decides: 3 a merge, 2 a

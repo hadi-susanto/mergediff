@@ -211,8 +211,9 @@ export function MergeCounts(path: string): $CancellablePromise<session$0.MergeCo
 
 /**
  * OpenChildren returns the files the calling list window has open in child
- * windows (diff, merge, Show changes, a commit's file, or a Log window's
- * file or commit), so it can ask before closing them with it.
+ * windows (diff, merge, Show changes, a commit's file, a Log window's file
+ * or commit, a compare window's file or log), so it can ask before closing
+ * them with it.
  */
 export function OpenChildren(): $CancellablePromise<string[] | null> {
     return $Call.ByID(624838428);
@@ -272,6 +273,22 @@ export function OpenMerge(path: string): $CancellablePromise<void> {
 }
 
 /**
+ * OpenRevFile opens a file the calling compare window lists in a read-only
+ * diff window.
+ */
+export function OpenRevFile(path: string): $CancellablePromise<void> {
+    return $Call.ByID(3351096522, path);
+}
+
+/**
+ * OpenRevLog opens the commits of one of the calling compare window's
+ * counts ("ahead": A..B, "behind": B..A) in a log window.
+ */
+export function OpenRevLog(which: string): $CancellablePromise<void> {
+    return $Call.ByID(944108478, which);
+}
+
+/**
  * Quit closes the calling window. For the main window the process then
  * exits with code; a child window just closes.
  */
@@ -285,6 +302,37 @@ export function Quit(code: number): $CancellablePromise<void> {
  */
 export function RefreshLog(): $CancellablePromise<void> {
     return $Call.ByID(537567800);
+}
+
+/**
+ * ReloadRevCompare resolves the calling compare window's names again and
+ * reads its list and counts again (F5).
+ */
+export function ReloadRevCompare(): $CancellablePromise<void> {
+    return $Call.ByID(2361935846);
+}
+
+/**
+ * RevChanges returns the files that differ between the calling compare
+ * window's revisions.
+ */
+export function RevChanges(): $CancellablePromise<session$0.FileChange[] | null> {
+    return $Call.ByID(3904385505);
+}
+
+/**
+ * RevCompareInfo returns the calling compare window's header: both
+ * revisions, the merge base and the commit counts so far.
+ */
+export function RevCompareInfo(): $CancellablePromise<session$0.RevCompareInfo> {
+    return $Call.ByID(667149291);
+}
+
+/**
+ * RevCounts waits for the calling compare window's commit counts.
+ */
+export function RevCounts(): $CancellablePromise<session$0.RevCounts> {
+    return $Call.ByID(4111498948);
 }
 
 /**

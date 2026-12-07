@@ -35,6 +35,9 @@ const (
 	Show Mode = "show"
 	// Log browses a range of Git commits (mergediff log).
 	Log Mode = "log"
+	// RevCompare lists the files that differ between two Git revisions
+	// (mergediff compare); "Compare" is taken by the text comparison.
+	RevCompare Mode = "compare"
 )
 
 // Session is what a window shows.

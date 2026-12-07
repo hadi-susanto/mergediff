@@ -180,7 +180,7 @@ func (s *ShowSession) change(parent int) (*parentChange, error) {
 	if err != nil {
 		return nil, err
 	}
-	if pc.files, err = s.describe(pc); err != nil {
+	if pc.files, err = describeChanges(s.repo, pc.from, s.commit.Hash, pc.raw); err != nil {
 		return nil, err
 	}
 	s.changes[parent] = pc
@@ -198,32 +198,33 @@ func (s *ShowSession) Changes(parent int) ([]FileChange, error) {
 
 var statusNames = map[string]string{"M": "modified", "A": "added", "D": "deleted", "R": "renamed"}
 
-// describe turns Git's changes into list rows, with the reason a file
-// cannot be opened (sizes with one cat-file for the whole list).
-func (s *ShowSession) describe(pc *parentChange) ([]FileChange, error) {
+// describeChanges turns Git's changes from the commit from ("" for the
+// empty tree) to the commit to into list rows, with the reason a file cannot
+// be opened (sizes with one cat-file for the whole list).
+func describeChanges(repo *githistory.Repo, from, to string, raw []githistory.Change) ([]FileChange, error) {
 	var objs []string
 	type at struct{ left, right int } // indexes into objs, -1 for none
-	idx := make([]at, len(pc.raw))
-	for i, c := range pc.raw {
+	idx := make([]at, len(raw))
+	for i, c := range raw {
 		idx[i] = at{-1, -1}
 		if c.IsSymlink() || c.IsSubmodule() {
 			continue
 		}
-		if c.Status != "A" && pc.from != "" {
+		if c.Status != "A" && from != "" {
 			idx[i].left = len(objs)
-			objs = append(objs, pc.from+":"+oldPath(c))
+			objs = append(objs, from+":"+oldPath(c))
 		}
 		if c.Status != "D" {
 			idx[i].right = len(objs)
-			objs = append(objs, s.commit.Hash+":"+c.Path)
+			objs = append(objs, to+":"+c.Path)
 		}
 	}
-	sizes, err := s.repo.Sizes(objs)
+	sizes, err := repo.Sizes(objs)
 	if err != nil {
 		return nil, err
 	}
-	files := make([]FileChange, len(pc.raw))
-	for i, c := range pc.raw {
+	files := make([]FileChange, len(raw))
+	for i, c := range raw {
 		f := FileChange{
 			Path: c.Path, OldPath: c.OldPath, Status: statusNames[c.Status], Score: c.Score,
 			OldMode: c.OldMode, Mode: c.Mode, Added: c.Added, Deleted: c.Deleted, ModeOnly: c.ModeOnly(),
@@ -260,17 +261,30 @@ func (s *ShowSession) OpenFile(parent int, path string) (*DiffSession, error) {
 	if err != nil {
 		return nil, err
 	}
+	g := &gitFile{rev: s.commit.Short, hash: s.commit.Hash}
+	if pc.from != "" {
+		g.oldRev = shortHash(pc.from)
+	}
+	return openGitFile(s.repo, pc.from, s.commit.Hash, pc.raw, pc.files, path, g, s.commit.Short)
+}
+
+// openGitFile loads the file at path, one of raw (whose rows are files),
+// from the commit from ("" for the empty tree) and the commit to, as a
+// read-only diff. g carries the sides' revisions and names; its path fields
+// are filled in here. what names the change in errors ("not changed by
+// <what>"). A blocked file fails with ErrCannotOpen.
+func openGitFile(repo *githistory.Repo, from, to string, raw []githistory.Change, files []FileChange, path string, g *gitFile, what string) (*DiffSession, error) {
 	var c githistory.Change
 	var f FileChange
 	found := false
-	for i := range pc.raw {
-		if pc.raw[i].Path == path {
-			c, f, found = pc.raw[i], pc.files[i], true
+	for i := range raw {
+		if raw[i].Path == path {
+			c, f, found = raw[i], files[i], true
 			break
 		}
 	}
 	if !found {
-		return nil, fmt.Errorf("%s: not changed by %s", path, s.commit.Short)
+		return nil, fmt.Errorf("%s: not changed by %s", path, what)
 	}
 	if f.Blocked != "" {
 		return nil, fmt.Errorf("%s %w: %s", path, ErrCannotOpen, f.Blocked)
@@ -281,14 +295,14 @@ func (s *ShowSession) OpenFile(parent int, path string) (*DiffSession, error) {
 		name, rev, p string
 		absent       bool
 	}{
-		{"LEFT", pc.from, old, c.Status == "A" || pc.from == ""},
-		{"RIGHT", s.commit.Hash, c.Path, c.Status == "D"},
+		{"LEFT", from, old, c.Status == "A" || from == ""},
+		{"RIGHT", to, c.Path, c.Status == "D"},
 	} {
 		if side.absent {
 			sides[i] = textio.File{EOL: textio.LF}
 			continue
 		}
-		data, err := s.repo.Content(side.rev, side.p)
+		data, err := repo.Content(side.rev, side.p)
 		if errors.Is(err, githistory.ErrTooLarge) {
 			return nil, fmt.Errorf("read %s: %s is %w", side.name, side.p, ErrTooLarge)
 		}
@@ -300,25 +314,23 @@ func (s *ShowSession) OpenFile(parent int, path string) (*DiffSession, error) {
 		}
 	}
 	l, r := sides[0], sides[1]
-	g := &gitFile{
-		rev: s.commit.Short, path: c.Path, oldPath: old, hash: s.commit.Hash,
-		deleted: c.Status == "D", added: c.Status == "A" || pc.from == "",
-	}
-	if pc.from != "" {
-		g.oldRev = pc.from[:min(7, len(pc.from))]
-	}
+	g.path, g.oldPath = c.Path, old
+	g.deleted, g.added = c.Status == "D", c.Status == "A" || from == ""
 	text := diffTexts(l.Text, r.Text, detect(c.Path, r.Text, l.Text), textio.DetectEOL(r, l))
 	text.LeftLabel, text.RightLabel = g.label(0), g.label(1)
 	return &DiffSession{
 		view: View{
 			Mode:  Diff,
 			Paths: []string{g.tooltip(0), g.tooltip(1)},
-			Title: c.Path + " · " + s.commit.Short,
+			Title: c.Path + " · " + g.title(),
 			Text:  text,
 		},
 		git: g,
 	}, nil
 }
+
+// shortHash is a full hash's first seven characters.
+func shortHash(h string) string { return h[:min(7, len(h))] }
 
 // RowCopyChoices lists the copy choices for the listed file at path: its
 // name, its path in the repository and its path at the commit.
@@ -335,15 +347,29 @@ func (s *ShowSession) RowCopyChoices(p string) ([]CopyChoice, error) {
 	return nil, fmt.Errorf("%s: not in the file list", p)
 }
 
-// gitFile is the Git side of a read-only diff of a commit's file.
+// gitFile is the Git side of a read-only diff of a commit's file, or of a
+// file differing between two revisions.
 type gitFile struct {
-	hash    string // the commit
+	hash    string // the commit (the right side)
 	rev     string // its short hash
-	oldRev  string // the parent's short hash; "" for a root commit
+	oldRev  string // the parent's (left side's) short hash; "" for a root commit
 	path    string // the file in the commit
 	oldPath string // the file in the parent (differs after a rename)
 	added   bool   // no left side
 	deleted bool   // no right side
+	// name and oldName, when set, stand for rev and oldRev in the pane
+	// labels and the title ("main (3f2a1b9)"); copies keep the hashes.
+	name, oldName string
+	// titleRev, when set, is the title's revision part instead of rev.
+	titleRev string
+}
+
+// title is the revision part of the window title.
+func (g *gitFile) title() string {
+	if g.titleRev != "" {
+		return g.titleRev
+	}
+	return g.rev
 }
 
 // absent reports whether the pane has no file (before an add, after a delete).
@@ -360,9 +386,17 @@ func (g *gitFile) label(side int) string {
 	case g.absent(side):
 		return "absent"
 	case side == 0:
-		return path.Base(g.oldPath) + " · " + g.oldRev
+		return path.Base(g.oldPath) + " · " + or(g.oldName, g.oldRev)
 	}
-	return path.Base(g.path) + " · " + g.rev
+	return path.Base(g.path) + " · " + or(g.name, g.rev)
+}
+
+// or is a unless it is empty, else b.
+func or(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
 }
 
 // tooltip is the pane's "<revision>:<path>"; "" for an absent side.

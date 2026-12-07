@@ -55,6 +55,17 @@ func TestSelect(t *testing.T) {
 		{"show --help", []string{"show", "--help"}, Help{text: showUsage}},
 		{"show --version", []string{"show", "--version"}, Version{}},
 		{"help show", []string{"help", "show"}, Help{text: showUsage}},
+		{"compare A B", []string{"compare", "main", "feature"}, Compare{a: "main", b: "feature"}},
+		{"compare A", []string{"compare", "v1"}, Compare{a: "v1"}},
+		{"compare A..B", []string{"compare", "main..feature"}, Compare{a: "main", b: "feature"}},
+		{"compare A...B", []string{"compare", "main...feature"}, Compare{a: "main", b: "feature", threeDot: true}},
+		{"compare A..", []string{"compare", "main.."}, Compare{a: "main", b: "HEAD"}},
+		{"compare ..B", []string{"compare", "..feature"}, Compare{a: "HEAD", b: "feature"}},
+		{"compare with paths", []string{"compare", "a", "b", "--", "src"}, Compare{a: "a", b: "b", paths: []string{"src"}}},
+		{"compare with a theme", []string{"--theme", "dark", "compare", "v1"}, Compare{a: "v1", settings: theme("dark")}},
+		{"compare --help", []string{"compare", "--help"}, Help{text: compareUsage}},
+		{"compare --version", []string{"compare", "--version"}, Version{}},
+		{"help compare", []string{"help", "compare"}, Help{text: compareUsage}},
 		{"help log", []string{"help", "log"}, Help{text: logUsage}},
 		{"log --help", []string{"log", "--help"}, Help{text: logUsage}},
 		{"log -v", []string{"log", "-v"}, Version{}},
@@ -129,6 +140,15 @@ func TestSelectErrors(t *testing.T) {
 		{"-n with scratch", []string{"-n", "3"}, "-n is only valid with log", false},
 		{"-n with resolve", []string{"resolve", "-n", "3"}, "-n is only valid with log", false},
 		{"-n with show", []string{"show", "-n", "3"}, "-n is only valid with log", false},
+		{"-n with compare", []string{"compare", "a", "-n", "3"}, "-n is only valid with log", false},
+		{"compare with output", []string{"compare", "a", "-o", "m"}, "-o is not valid with compare", false},
+		{"compare with auto apply", []string{"compare", "a", "--auto-apply"}, "--auto-apply is not valid with compare", false},
+		{"compare without a revision", []string{"compare"}, "compare needs a revision", false},
+		{"compare without a revision, paths", []string{"compare", "--", "src"}, "compare needs a revision", false},
+		{"compare three revisions", []string{"compare", "a", "b", "c"}, "two revisions at most, got 3", false},
+		{"compare a range and a revision", []string{"compare", "a..b", "c"}, "not both", false},
+		{"compare a revision and a range", []string{"compare", "a", "b...c"}, "not both", false},
+		{"compare ^REV", []string{"compare", "^a", "b"}, "^REV is not supported", false},
 		{"-n with settings", []string{"settings", "-n", "3"}, "-n is only valid with log", true},
 		{"-n with help", []string{"help", "-n", "3"}, "-n is only valid with log", false},
 		{"-n with version", []string{"version", "-n", "3"}, "-n is only valid with log", false},
@@ -157,7 +177,11 @@ func TestSelectReservedWords(t *testing.T) {
 		if cmd, err := Select(parse(t, "a", word)); err != nil || !reflect.DeepEqual(cmd, Diff{left: "a", right: word}) {
 			t.Errorf("a %s = %#v, %v; want a diff", word, cmd, err)
 		}
-		if cmd, err := Select(parse(t, word)); err != nil {
+		alone := []string{word}
+		if word == "compare" { // needs a revision
+			alone = append(alone, "main")
+		}
+		if cmd, err := Select(parse(t, alone...)); err != nil {
 			t.Errorf("%s alone: %v", word, err)
 		} else if _, isDiff := cmd.(Diff); isDiff {
 			t.Errorf("%s alone = %#v; want the subcommand", word, cmd)

@@ -1663,3 +1663,111 @@ body {
   text-align: center;
   color: var(--chrome-muted);
 }
+
+/* Compare window (compareview.ts) */
+.cmp-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cmp-sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+
+.cmp-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--chrome-border);
+  border-radius: 8px;
+  background: var(--editor-bg);
+}
+
+.cmp-caption {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--chrome-muted);
+}
+
+.cmp-rev {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cmp-rev .ref {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmp-hash {
+  user-select: text;
+  color: var(--chrome-fg);
+}
+
+.cmp-subject {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--chrome-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmp-meta,
+.cmp-middle,
+.cmp-note,
+.cmp-count {
+  color: var(--chrome-muted);
+}
+
+.cmp-middle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.cmp-multiple {
+  font-size: 12px;
+}
+
+.cmp-arrow {
+  font-size: 22px;
+  color: var(--chrome-fg);
+}
+
+.cmp-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 20px;
+}
+
+.cmp-link {
+  font: inherit;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--focus-ring);
+  cursor: pointer;
+}
+
+.cmp-link:hover {
+  text-decoration: underline;
+}
+
+.cmp-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

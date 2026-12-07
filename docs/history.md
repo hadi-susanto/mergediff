@@ -165,6 +165,23 @@ Note: the Makefile's `build`, `test`, `check` and `version` targets are useful e
 7. `log.sh`, cli.sh cases; README, GIT.md, CLAUDE.md, architecture, this
    file, screenshots.
 
+## Feature 9 — Compare two revisions (docs/specs/11-git-compare.md, done)
+
+1. `testrepo.CrissCross` (two merge bases, an unrelated root).
+2. `githistory`: `ParseCompare` (`ErrNoMergeBase`, the first of several
+   merge bases), `Ahead`; `tip` shares `side` with it.
+3. `ShowSession`'s list and file opening split into `describeChanges` and
+   `openGitFile`; `StartLog` into `newLogSession`; `RevCompareSession`.
+4. Bound methods (`RevCompareInfo`, `RevCounts`, `RevChanges`,
+   `OpenRevFile`, `OpenRevLog`, `ReloadRevCompare`), `compare:` (next file)
+   and `log:` child windows, bindings.
+5. `command.Compare` with `compareUsage`, the reserved word.
+6. `compare-core.ts`, `compareview.ts` (the counts a live region), styles;
+   `changelist.ts` takes the empty text.
+7. `log-repo.sh`'s `feature/checkout-session`, `make dev-compare`.
+8. `compare.sh`, cli.sh cases; README, GIT.md, CLAUDE.md, architecture,
+   this file, screenshots.
+
 ## Closing a list asks while its windows are open (no spec)
 
 Closing the directory diff or the Conflicts window (Close, `Esc`, the

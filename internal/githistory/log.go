@@ -85,17 +85,8 @@ func SplitRange(spec string) (a, b string, threeDot, isRange bool) {
 
 // tip resolves one side of a range to a full commit hash.
 func (r *Repo) tip(name string) (string, error) {
-	c, err := r.Resolve(name)
-	if err == nil {
-		return c.Hash, nil
-	}
-	if name == "HEAD" && errors.Is(err, gitexec.ErrUnknownRevision) {
-		// An unborn branch: HEAD names a branch that has no commit.
-		if _, serr := r.Git("symbolic-ref", "-q", "HEAD"); serr == nil {
-			return "", ErrNoCommitsYet
-		}
-	}
-	return "", err
+	c, err := r.side(name)
+	return c.Hash, err
 }
 
 // revArgs are rg's tips and exclusions as git log and rev-list take them.

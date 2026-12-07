@@ -397,6 +397,65 @@ func (w *Windows) openLogShow(parent string, win *window, hash string) error {
 	return w.openChild(parent, key, sess)
 }
 
+// compareKeyPrefix starts the child-window key of a file a compare window
+// lists: "compare:" + the path. Such windows take part in next file.
+const compareKeyPrefix = "compare:"
+
+// revLogKeyPrefix starts the child-window key of a log window a compare
+// window opened from a count: "log:" + the range, "A..B" or "B..A".
+const revLogKeyPrefix = "log:"
+
+// openRevFile opens path, listed by the compare window parent, in a
+// read-only diff window, or focuses the window already showing it.
+func (w *Windows) openRevFile(parent string, win *window, path string) error {
+	key := compareKeyPrefix + path
+	if w.focusChild(parent, key) {
+		return nil
+	}
+	cmp, err := as[*session.RevCompareSession](win, "OpenRevFile")
+	if err != nil {
+		return err
+	}
+	release, err := w.reserve(parent, key)
+	if err != nil {
+		return err
+	}
+	defer release()
+	sess, err := cmp.OpenFile(path)
+	if err != nil {
+		return err
+	}
+	return w.openChild(parent, key, sess)
+}
+
+// openRevLog opens the log of the compare window parent's count which
+// ("ahead": A..B, "behind": B..A) in a log window, or focuses the one
+// already showing it.
+func (w *Windows) openRevLog(parent string, win *window, which string) error {
+	cmp, err := as[*session.RevCompareSession](win, "OpenRevLog")
+	if err != nil {
+		return err
+	}
+	spec, err := cmp.LogRange(which)
+	if err != nil {
+		return err
+	}
+	key := revLogKeyPrefix + spec
+	if w.focusChild(parent, key) {
+		return nil
+	}
+	release, err := w.reserve(parent, key)
+	if err != nil {
+		return err
+	}
+	defer release()
+	sess, err := cmp.LogFor(spec)
+	if err != nil {
+		return err
+	}
+	return w.openChild(parent, key, sess)
+}
+
 // openMerges returns the paths parent has open in merge windows, sorted;
 // with dirtyOnly, only those whose result has unsaved edits.
 func (w *Windows) openMerges(parent string, dirtyOnly bool) []string {
@@ -405,11 +464,11 @@ func (w *Windows) openMerges(parent string, dirtyOnly bool) []string {
 
 // openWindows returns the paths of every file parent has open in a child
 // window (directory entries, merges, Show changes, a commit's files, a Log
-// window's files and commits), sorted,
+// window's files and commits, a compare window's files and logs), sorted,
 // so a list can ask before closing them with it.
 func (w *Windows) openWindows(parent string) []string {
 	var out []string
-	for _, prefix := range []string{entryKeyPrefix, mergeKeyPrefix, changesKeyPrefix, commitKeyPrefix, logFileKeyPrefix, logShowKeyPrefix} {
+	for _, prefix := range []string{entryKeyPrefix, mergeKeyPrefix, changesKeyPrefix, commitKeyPrefix, logFileKeyPrefix, logShowKeyPrefix, compareKeyPrefix, revLogKeyPrefix} {
 		out = append(out, w.openChildren(parent, prefix, false)...)
 	}
 	sort.Strings(out)
@@ -436,6 +495,8 @@ func (w *Windows) openChildren(parent, prefix string, dirtyOnly bool) []string {
 				p = shortHash(hash) + ":" + path
 			case logShowKeyPrefix: // "<hash>" → "commit <short>"
 				p = "commit " + shortHash(p)
+			case revLogKeyPrefix: // "A..B" → "log A..B"
+				p = "log " + p
 			}
 			paths = append(paths, p)
 		}

@@ -95,6 +95,24 @@ func StartLog(dir, spec string, paths []string, limit int) (*LogSession, error) 
 	if err != nil {
 		return nil, err
 	}
+	s, err := newLogSession(repo, spec, specs, limit)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	empty := len(s.commits) == 0
+	s.mu.Unlock()
+	if empty {
+		return nil, ErrNoCommits
+	}
+	return s, nil
+}
+
+// newLogSession is the Log session of the range spec in the open repo,
+// limited to specs (paths relative to the top level; nil for all) and limit
+// commits (0 for none), with its first page read. An empty range is not an
+// error here.
+func newLogSession(repo *githistory.Repo, spec string, specs []string, limit int) (*LogSession, error) {
 	s := &LogSession{
 		view:  View{Mode: Log, Paths: []string{repo.Top}, Title: "History · " + repo.Name()},
 		repo:  repo,
@@ -104,12 +122,6 @@ func StartLog(dir, spec string, paths []string, limit int) (*LogSession, error) 
 	}
 	if err := s.reload(); err != nil {
 		return nil, err
-	}
-	s.mu.Lock()
-	empty := len(s.commits) == 0
-	s.mu.Unlock()
-	if empty {
-		return nil, ErrNoCommits
 	}
 	return s, nil
 }

@@ -5,7 +5,10 @@
 # branch; tags; a remote-tracking ref; and branch feature/checkout with a
 # few commits of its own (try: mergediff log main..feature/checkout).
 # Commits touch src/, docs/ or README.md, so `-- src` limits the list;
-# every hundredth from #98 changes two files.
+# every hundredth from #98 changes two files. Branch feature/checkout-session
+# leaves main three commits back and changes files in every way (modified,
+# added, deleted, renamed, mode only, binary, symlink): try
+# mergediff compare main...feature/checkout-session (or: make dev-compare).
 # Usage: log-repo.sh DIR   (DIR must not exist or be empty)
 set -eu
 
@@ -103,4 +106,70 @@ header's message preview has something to show."
 git tag -a v1.0 -m "version 1.0" main~100
 git reset -q --hard main
 for b in $(git for-each-ref --format='%(refname:short)' 'refs/heads/topic-*'); do git branch -q -D "$b"; done
+
+# feature/checkout-session, made in the working tree (binary files, symlinks
+# and modes are simpler there), three commits from main~3.
+git checkout -q -b feature/checkout-session main~3
+# commit WHEN SUBJECT: commits everything as Dimas, WHEN seconds after the end.
+commit() {
+  GIT_AUTHOR_NAME="Dimas Prakoso" GIT_AUTHOR_EMAIL=dimas@example.invalid \
+    GIT_AUTHOR_DATE="@$((end + $1)) +0700" GIT_COMMITTER_DATE="@$((end + $1)) +0700" \
+    git -c commit.gpgsign=false commit -q -m "$2"
+}
+mkdir -p src/main/java/shop/checkout/service src/main/resources/db/migration
+cat >src/main/java/shop/checkout/service/CheckoutSessionRepository.java <<'JAVA'
+package shop.checkout.service;
+
+import java.time.Instant;
+import java.util.Optional;
+
+/** Stores checkout sessions until they expire. */
+public interface CheckoutSessionRepository {
+    void save(CheckoutSession session);
+
+    Optional<CheckoutSession> find(String id);
+
+    int deleteExpired(Instant now);
+}
+JAVA
+cat >src/main/resources/db/migration/V42__add_checkout_session_table.sql <<'SQL'
+CREATE TABLE checkout_session (
+    id          VARCHAR(64) PRIMARY KEY,
+    cart_id     BIGINT      NOT NULL,
+    expires_at  TIMESTAMP   NOT NULL
+);
+CREATE INDEX checkout_session_expires_at ON checkout_session (expires_at);
+SQL
+git rm -q src/main/java/shop/topic/Topic50.java
+git add -A
+commit 600 "Add the checkout session repository and table"
+git mv src/main/java/shop/payment/Gateway.java src/main/java/shop/payment/StripeGateway.java
+chmod +x src/main/resources/application.yml
+git add -A
+commit 1200 "Rename the gateway to StripeGateway"
+cat >src/main/java/shop/checkout/CheckoutService.java <<'JAVA'
+package shop.checkout;
+
+/** Starts checkout sessions and expires stale ones. */
+class CheckoutService {
+    private final CheckoutSessionRepository sessions;
+
+    CheckoutService(CheckoutSessionRepository sessions) {
+        this.sessions = sessions;
+    }
+
+    CheckoutSession start(long cartId) {
+        CheckoutSession s = CheckoutSession.forCart(cartId);
+        sessions.save(s);
+        return s;
+    }
+}
+JAVA
+mkdir -p frontend/public/images
+printf '\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01' >frontend/public/images/checkout-banner@2x.png
+ln -s checkout.md docs/current.md
+printf '%s\n' "# Shop" "" "Checkout uses Stripe sessions that expire after 30 minutes." >README.md
+git add -A
+commit 1800 "Stripe checkout session: persist and expire sessions"
+git checkout -q main
 echo "log-repo.sh: $(git rev-list --count --all) commits in $dir"

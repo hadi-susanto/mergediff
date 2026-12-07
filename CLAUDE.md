@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** and **2-way diff** GUI tool, inspired by the JetBrains merge tool. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3). Windows open on their first change, and a pane's file path can be copied in several forms (Feature 4), as can the selected file's in the directory diff and the Conflicts window (Feature 5). `F7` twice at a file's last change moves a window opened from a list to the list's next file (Feature 6). `mergediff show` opens one Git commit with the files it changed, each in a read-only diff (Feature 7), and `mergediff log` browses a range of history a commit at a time (Feature 8).
+Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** and **2-way diff** GUI tool, inspired by the JetBrains merge tool. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3). Windows open on their first change, and a pane's file path can be copied in several forms (Feature 4), as can the selected file's in the directory diff and the Conflicts window (Feature 5). `F7` twice at a file's last change moves a window opened from a list to the list's next file (Feature 6). `mergediff show` opens one Git commit with the files it changed, each in a read-only diff (Feature 7), `mergediff log` browses a range of history a commit at a time (Feature 8), and `mergediff compare` lists the files that differ between two revisions (Feature 9).
 
 ## Working rules
 
@@ -25,7 +25,7 @@ Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** 
   Windows needs none (Wails on Windows does not use cgo).
 - Linux: GTK4 and WebKitGTK 6.0 dev packages (Ubuntu/Debian:
   `libgtk-4-dev libwebkitgtk-6.0-dev`; confirm with `wails3 doctor`)
-- `git` 2.11+: used at runtime by `mergediff resolve`, `show` and `log` (only), and by tests
+- `git` 2.11+: used at runtime by `mergediff resolve`, `show`, `log` and `compare` (only), and by tests
 
 ## Stack
 
@@ -56,7 +56,7 @@ internal/
   dirdiff/      # directory comparison: walk, pair, compare, line stats, progress
   gitexec/      # running git (one runner, errors, version, the working tree), shared by gitconflict and githistory
   gitconflict/  # Git access for `resolve`
-  githistory/   # read-only Git history for `show` and `log`: a commit, a range, two trees' changes, a file at a revision
+  githistory/   # read-only Git history for `show`, `log` and `compare`: a commit, a range, two revisions, two trees' changes, a file at a revision
   session/      # what a window shows: Session interface, one type per kind of window
   gui/          # the window layer, the only internal package importing Wails
   testrepo/     # tests only: a Git repository stopped by a conflicted merge
@@ -105,10 +105,11 @@ mergediff resolve [--auto-apply] [--] [PATH...]
 mergediff show [REV] [-- PATH...]        # one Git commit and the files it changed (read-only)
 mergediff log [RANGE] [-n N] [-- PATH...]
                                        # Git history: commits, each one's files (read-only)
+mergediff compare A [B] [-- PATH...]     # files differing between two revisions (A..B, A...B too; read-only)
 mergediff settings [list | get KEY | set KEY VALUE | unset KEY | path]
                                        # view or change the config file (no window)
-mergediff help [resolve | show | log | settings]
-                                       # general usage, or one command's own usage
+mergediff help [COMMAND]                 # general usage, or one command's own usage
+                                       # (resolve, show, log, compare, settings)
 mergediff version                        # same as --version
 mergediff --help | --version            # --version prints e.g. "mergediff 2026-11-19 (a1b2c3d)"
 ```
@@ -117,14 +118,14 @@ Every setting with `Flag: true` in the registry is also a flag, valid with any
 window mode: `--theme system|light|dark`, `--window-state normal|maximized`
 (`--KEY VALUE` or `--KEY=VALUE`).
 
-**Reserved words** — `help`, `version`, `settings`, `resolve`, `show`, `log` — are
+**Reserved words** — `help`, `version`, `settings`, `resolve`, `show`, `log`, `compare` — are
 subcommands when they are the first positional argument **before `--`**
 (options may come first: `--theme dark settings list` is the settings
 command). For a file with such a name, put `--` before the paths (preferred,
 options go before it: `mergediff -o M -- help L R`) or write `./help`. A
 subcommand handles `--help` / `--version` itself: `settings --help`,
-`resolve --help`, `show --help` and `log --help` print that command's own usage
-(the same text as `help settings`, `help resolve`, `help show`, `help log`), `resolve --version` the
+`resolve --help`, `show --help`, `log --help` and `compare --help` print that command's own usage
+(the same text as `help settings`, `help resolve`, `help show`, `help log`, `help compare`), `resolve --version` the
 version. A usage error of one of these commands prints its usage. Without a subcommand `--help` wins, then `--version`, then the
 number of paths (3 merge, 2 diff, 0 scratch).
 
@@ -138,6 +139,10 @@ number of paths (3 merge, 2 diff, 0 scratch).
   `--max-count N` (the only command taking it; every other one rejects it),
   `PATH...` after `--` and settings flags; `-o`, `--auto-apply`, two ranges,
   `^REV` and Git's log options (`--graph`, `--author`, …) are usage errors.
+- `compare` takes `A [B]` (B defaults to `HEAD`) or `A..B` / `A...B` (an
+  empty side is `HEAD`; `...` compares their merge base with B), `PATH...`
+  after `--` and settings flags; no revision, three, a range plus a
+  revision, `^REV`, `-o`, `--auto-apply` and `-n` are usage errors.
 - `settings` rejects `-o`, `--auto-apply`, `--version` and settings flags
   (pointing at `settings set`). `help` takes one topic at most and no window
   flags; `version` takes no arguments.
@@ -160,7 +165,7 @@ Exit codes:
 
 - `0` — merge saved and all conflicts resolved (or diff / directory / scratch window closed normally, or a `settings` command succeeded). `resolve`: no conflicts left within its paths when the window closes (asked from Git, not the UI), or none at start (`mergediff: no conflicts to resolve` on stdout, no window)
 - `1` — user cancelled, or closed with unresolved conflicts / unsaved changes; `resolve`: closed with conflicts left
-- `2` — usage error or I/O error (message on stderr); `resolve`, `show`, `log`: not in a working tree, `git` missing or older than 2.11; `show`, `log`: unknown revision; `log`: a repository with no commits yet (`log` with no commits in its range prints `mergediff: no commits to show` and exits `0`)
+- `2` — usage error or I/O error (message on stderr); `resolve`, `show`, `log`, `compare`: not in a working tree, `git` missing or older than 2.11; `show`, `log`, `compare`: unknown revision; `log`, `compare`: a repository with no commits yet; `compare`: `A...B` with no merge base (`log` with no commits in its range prints `mergediff: no commits to show` and exits `0`)
 
 Two paths that are both directories mean a directory diff; one directory and
 one file is a usage error naming which is which (exit `2`). A path that
@@ -467,6 +472,7 @@ windows, navigation, polish and packaging; then, one spec each (all done;
 - Feature 6 — Next / previous file (`docs/specs/08-next-file.md`)
 - Feature 7 — Show a commit (`docs/specs/09-git-show.md`)
 - Feature 8 — Browse history (`docs/specs/10-git-log.md`)
+- Feature 9 — Compare two revisions (`docs/specs/11-git-compare.md`)
 
 ## Useful commands
 
@@ -477,6 +483,7 @@ make dev-dirdiff         # the directory diff of testdata/dev/dirdiff
 make dev-difftool        # a real git difftool -d (wails3 dev) on a fresh sample repository
 make dev-show            # mergediff show on a fresh sample repository with history (REV=v1)
 make dev-log             # mergediff log on a fresh repository of ~300 commits (RANGE=…)
+make dev-compare         # mergediff compare main...feature/checkout-session on it (A=… B=… DOTS=..)
 make build               # production binary in bin/
 make check               # vet + gofmt + type-check + Go and frontend tests
 make test                # clean, check (uncached), then e2e — the full run
@@ -487,4 +494,4 @@ make release             # tag vYYYY-MM-DD and push → triggers the release wor
 
 ## Out of scope (for now)
 
-Binary/image diff, ignore-whitespace options, encodings other than UTF-8, editing a merge's Local and Remote panes, Save As for scratch text, VCS features beyond mergetool/difftool (exception: `mergediff resolve` reads Git's conflicts and runs only `checkout --ours/--theirs`, `add` and `rm`; it never commits, continues, aborts or resolves submodules). In the directory diff: copying between sides, ignore patterns, a nested tree view, three-way directory merge. `mergediff show` and `log` (and the `compare` window planned after them) are read-only history views: they run only Git's read commands (`rev-parse`, `log`, `rev-list`, `merge-base`, `symbolic-ref`, `diff-tree`, `cat-file`, `hash-object` on stdin) and never change the repository; combined diffs of merges, the working tree or index as a side, a bare repository.
+Binary/image diff, ignore-whitespace options, encodings other than UTF-8, editing a merge's Local and Remote panes, Save As for scratch text, VCS features beyond mergetool/difftool (exception: `mergediff resolve` reads Git's conflicts and runs only `checkout --ours/--theirs`, `add` and `rm`; it never commits, continues, aborts or resolves submodules). In the directory diff: copying between sides, ignore patterns, a nested tree view, three-way directory merge. `mergediff show`, `log` and `compare` are read-only history views: they run only Git's read commands (`rev-parse`, `log`, `rev-list`, `merge-base`, `symbolic-ref`, `diff-tree`, `cat-file`, `hash-object` on stdin) and never change the repository; combined diffs of merges, the working tree or index as a side, a bare repository.
