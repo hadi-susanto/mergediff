@@ -14,6 +14,7 @@ import {
   CODE_CHANGED_ON_DISK,
   editable,
   errorCode,
+  exclusive,
   hasLoad,
   hasSave,
   Modified,
@@ -196,8 +197,9 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   }
 
   // Save, per pane: the backend writes the file, or refuses with a reason
-  // (scratch text, a side missing in a directory comparison).
-  const save = async (i: number, trigger: SaveTrigger, force = false): Promise<boolean> => {
+  // (scratch text, a side missing in a directory comparison). One at a time
+  // per pane: a second click or Ctrl+S meanwhile does nothing.
+  const saveNow = async (i: number, trigger: SaveTrigger, force = false): Promise<boolean> => {
     if (!o.saveSide) return false;
     const side = SIDES[i];
     const pane = i === 0 ? left : right;
@@ -208,7 +210,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
       if (errorCode(err) === CODE_CHANGED_ON_DISK) {
         const name = pane.title.textContent;
         if (await confirmDialog(`${name} changed on disk since it was opened. Overwrite it?`, "Overwrite", "Cancel"))
-          return save(i, trigger, true);
+          return saveNow(i, trigger, true);
         return false;
       }
       const shown = saveErrorDisplay(paneLabel(side), err, trigger);
@@ -222,6 +224,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     o.status(`Saved ${pane.title.textContent}`);
     return true;
   };
+  const save = exclusive(saveNow, false);
 
   // Before the window lets its files go (closing, moving to the list's
   // next file): each file pane with unsaved edits, left first, asks Save,

@@ -122,3 +122,24 @@ export function unsavedEntriesText(paths: readonly string[]): string {
   if (paths.length === 1) return `${paths[0]} has unsaved edits.\n\nClose anyway and discard them?`;
   return `${paths.length} files have unsaved edits:\n${paths.join("\n")}\n\nClose anyway and discard all of them?`;
 }
+
+/**
+ * Wraps f so that, while a call for a key runs, another call for the same
+ * key returns busy at once instead of running again (a double-clicked Save
+ * must not write the file twice).
+ */
+export function exclusive<K, A extends unknown[], R>(
+  f: (key: K, ...args: A) => Promise<R>,
+  busy: R,
+): (key: K, ...args: A) => Promise<R> {
+  const running = new Set<K>();
+  return async (key, ...args) => {
+    if (running.has(key)) return busy;
+    running.add(key);
+    try {
+      return await f(key, ...args);
+    } finally {
+      running.delete(key);
+    }
+  };
+}
