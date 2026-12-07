@@ -616,11 +616,8 @@ func (w *Windows) closed(name string) {
 	for _, h := range kids {
 		h.Close()
 	}
-	// Stop the session's background work (a Log window's count).
 	if e != nil {
-		if c, ok := e.win.session().(interface{ Close() }); ok {
-			c.Close()
-		}
+		closeSession(e.win)
 	}
 	// A merge window closed (saved or cancelled): its row is unlocked and
 	// maybe resolved.
@@ -629,6 +626,30 @@ func (w *Windows) closed(name string) {
 	}
 	if name == mainWindowName {
 		w.quitApp()
+	}
+}
+
+// closeSession stops win's session's background work (a Log window's
+// count), if it has any.
+func closeSession(win *window) {
+	if c, ok := win.session().(interface{ Close() }); ok {
+		c.Close()
+	}
+}
+
+// shutdown closes the sessions of the windows still open once the
+// application has ended: the main window's Quit ends Wails at once, with no
+// closing event for each window (closed).
+func (w *Windows) shutdown() {
+	w.mu.Lock()
+	open := make([]*window, 0, len(w.wins))
+	for _, e := range w.wins {
+		open = append(open, e.win)
+	}
+	w.wins = map[string]*winEntry{}
+	w.mu.Unlock()
+	for _, win := range open {
+		closeSession(win)
 	}
 }
 

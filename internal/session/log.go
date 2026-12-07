@@ -315,8 +315,17 @@ func (s *LogSession) Count() (int, error) {
 	}
 }
 
-// Close stops the background count; the window has closed.
-func (s *LogSession) Close() { s.end() }
+// Close stops the background count and waits for it to end (waitStopped);
+// the window has closed.
+func (s *LogSession) Close() {
+	s.end()
+	s.mu.Lock()
+	c := s.count
+	s.mu.Unlock()
+	if c != nil {
+		waitStopped(c.ready)
+	}
+}
 
 // show returns the Show session of the listed commit hash, keeping the
 // most recently used ones. A hash the list does not hold is refused, so a

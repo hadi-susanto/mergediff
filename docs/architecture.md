@@ -239,8 +239,11 @@ reach another window's session.)
 - A session with background work implements the optional `Close()`
   (`LogSession`, `RevCompareSession`: their counts). `Windows.closed` calls
   it once when the window closes, which kills the running git through its
-  context (`gitexec.Run(ctx, …)`); a reload (F5) stops the count it
-  replaces.
+  context (`gitexec.Run(ctx, …)`) and waits (at most 3 s) for the count to
+  return; a reload (F5) stops the count it replaces. The main window's
+  `Quit` ends Wails with no closing event per window, so `gui.Run` calls
+  `Windows.shutdown` after `wails.Run` returns: it closes every session
+  still open before `main` exits.
 - Wails delivers custom events to **every** window, so per-window events
   carry the window name (`events.go`): `mergediff:close-requested:<name>`;
   the frontend gets its name with `Window.Name()`.

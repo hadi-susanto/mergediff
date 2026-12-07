@@ -357,3 +357,20 @@ func TestClosedStopsSession(t *testing.T) {
 		t.Errorf("Close called %d times, want 1", sess.closes)
 	}
 }
+
+// TestShutdownStopsSessions: quitting from the main window ends Wails with
+// no closing event per window, so Run closes the sessions still open.
+func TestShutdownStopsSessions(t *testing.T) {
+	w, _, _ := fakeWindows()
+	main := &closingSession{fakeSession: *diffSession()}
+	w.openMain(newWindowState(main))
+	child := &closingSession{fakeSession: *diffSession()}
+	if err := w.openChild(mainWindowName, "log:a..b", child); err != nil {
+		t.Fatal(err)
+	}
+	w.shutdown()
+	w.closed(mainWindowName) // a late closing event changes nothing
+	if main.closes != 1 || child.closes != 1 {
+		t.Errorf("Close called main %d, child %d times; want 1 each", main.closes, child.closes)
+	}
+}

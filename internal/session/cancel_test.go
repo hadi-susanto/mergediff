@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,23 +13,40 @@ import (
 )
 
 // blockingCounts makes the background counts wait until their context
-// ends, and returns the contexts they were started with.
-func blockingCounts(t *testing.T) <-chan context.Context {
+// ends and then take a moment to return (as git being killed), and returns
+// the contexts they were started with. A count marks its context in
+// returned just before returning.
+func blockingCounts(t *testing.T) (started <-chan context.Context, returned *sync.Map) {
 	t.Helper()
-	started := make(chan context.Context, 8)
+	start := make(chan context.Context, 8)
+	ret := &sync.Map{}
+	stopped := func(ctx context.Context) {
+		<-ctx.Done()
+		time.Sleep(100 * time.Millisecond)
+		ret.Store(ctx, true)
+	}
 	oldLog, oldAhead := countCommits, countAhead
 	countCommits = func(ctx context.Context, _ *githistory.Repo, _ githistory.Range, _ []string) (int, error) {
-		started <- ctx
-		<-ctx.Done()
+		start <- ctx
+		stopped(ctx)
 		return 0, ctx.Err()
 	}
 	countAhead = func(ctx context.Context, _ *githistory.Repo, _ githistory.Compared, _ []string) (int, int, error) {
-		started <- ctx
-		<-ctx.Done()
+		start <- ctx
+		stopped(ctx)
 		return 0, 0, ctx.Err()
 	}
 	t.Cleanup(func() { countCommits, countAhead = oldLog, oldAhead })
-	return started
+	return start, ret
+}
+
+// closedAfterCount checks that Close returned only once the count started
+// with ctx had returned: closing the main window exits the process next.
+func closedAfterCount(t *testing.T, returned *sync.Map, ctx context.Context) {
+	t.Helper()
+	if _, ok := returned.Load(ctx); !ok {
+		t.Error("Close returned before the count did")
+	}
 }
 
 func next(t *testing.T, started <-chan context.Context) context.Context {
@@ -54,7 +72,7 @@ func waitDone(t *testing.T, ctx context.Context, what string) {
 // TestLogCountsStop: F5 stops the count it replaces, and closing the window
 // (Close) stops the running one, so git processes never pile up.
 func TestLogCountsStop(t *testing.T) {
-	started := blockingCounts(t)
+	started, returned := blockingCounts(t)
 	h := testrepo.Linear(t, LogPageSize+10) // more than a page: counted in the background
 	s, err := StartLog(h.Dir, "", nil, 0)
 	if err != nil {
@@ -70,11 +88,12 @@ func TestLogCountsStop(t *testing.T) {
 		t.Fatal("the new count was stopped too")
 	}
 	s.Close()
+	closedAfterCount(t, returned, second)
 	waitDone(t, second, "Close")
 }
 
 func TestRevCompareCountsStop(t *testing.T) {
-	started := blockingCounts(t)
+	started, returned := blockingCounts(t)
 	h := testrepo.History(t)
 	s, err := StartRevCompare(h.Dir, "feature", "main", false, nil)
 	if err != nil {
@@ -87,6 +106,7 @@ func TestRevCompareCountsStop(t *testing.T) {
 	second := next(t, started)
 	waitDone(t, first, "Reload")
 	s.Close()
+	closedAfterCount(t, returned, second)
 	waitDone(t, second, "Close")
 }
 

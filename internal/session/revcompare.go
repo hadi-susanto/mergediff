@@ -161,8 +161,31 @@ func (s *RevCompareSession) Reload() error {
 	return nil
 }
 
-// Close stops the background count; the window has closed.
-func (s *RevCompareSession) Close() { s.end() }
+// Close stops the background count and waits for it to end (waitStopped);
+// the window has closed.
+func (s *RevCompareSession) Close() {
+	s.end()
+	s.mu.Lock()
+	c := s.counts
+	s.mu.Unlock()
+	if c != nil {
+		waitStopped(c.ready)
+	}
+}
+
+// closeWait bounds how long Close waits for a stopped count to end.
+const closeWait = 3 * time.Second
+
+// waitStopped waits, at most closeWait, until ready is closed (the count
+// returned). exec.CommandContext kills git from a goroutine, and closing
+// the main window exits the process right after Close: without the wait,
+// git would be left running.
+func waitStopped(ready <-chan struct{}) {
+	select {
+	case <-ready:
+	case <-time.After(closeWait):
+	}
+}
 
 // Info returns the header: both revisions, the merge base and the counts
 // so far.
