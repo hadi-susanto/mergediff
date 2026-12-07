@@ -280,10 +280,17 @@ export const EDITED_NOTE = "Edited since Git stopped: accepting a side or saving
 
 /**
  * The confirmation before accepting, or null when none is needed: one
- * file that was not edited by hand. edited counts the edited targets.
+ * file that was not edited by hand. edited counts the edited targets;
+ * null when they could not be checked, which always asks: an accept
+ * replaces whatever is in the file.
  */
-export function confirmText(n: number, side: Side, edited = 0): string | null {
+export function confirmText(n: number, side: Side, edited: number | null = 0): string | null {
   const name = side === "yours" ? "Yours" : "Theirs";
+  if (edited === null) {
+    return n <= 1
+      ? `Could not check whether this file was edited since Git stopped.\n\nAccept ${name} anyway? Edits in it would be replaced.`
+      : `Accept ${name} for ${plural(n, "file")}?\n\nCould not check whether they were edited since Git stopped; edits in them would be replaced.`;
+  }
   if (n <= 1 && edited === 0) return null;
   if (n <= 1) return `This file was edited since Git stopped.\n\nAccept ${name} and replace those edits?`;
   const question = `Accept ${name} for ${plural(n, "file")}?`;

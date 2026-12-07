@@ -109,6 +109,10 @@ suite("texts", () => {
     assert.match(confirmText(3, "yours", 1) ?? "", /^Accept Yours for 3 files\?\n\n1 of them was edited/);
     assert.match(confirmText(3, "yours", 2) ?? "", /2 of them were edited/);
   });
+  it("asks when edits could not be checked (null), even for one file", () => {
+    assert.match(confirmText(1, "yours", null) ?? "", /^Could not check whether this file was edited since Git stopped\.\n\nAccept Yours anyway\?/);
+    assert.match(confirmText(3, "theirs", null) ?? "", /^Accept Theirs for 3 files\?\n\nCould not check whether they were edited/);
+  });
 });
 
 suite("actionsFor", () => {

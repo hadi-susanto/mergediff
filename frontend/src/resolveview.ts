@@ -323,11 +323,12 @@ export function renderResolveView(o: ResolveViewOptions): void {
     busy = true;
     updatePanel();
     try {
+      // Not knowing whether a file was edited asks, as an edited file does.
       const touched = await o.backend.edited(paths).catch((err) => {
         console.error("checking for edits failed", err);
-        return [] as string[];
+        return null;
       });
-      const question = confirmText(paths.length, s, touched.length);
+      const question = confirmText(paths.length, s, touched === null ? null : touched.length);
       if (question !== null && !(await confirmDialog(question, st.label, "Cancel"))) return;
       const ticket = latest.begin();
       const data = await o.backend.accept(paths, s);
