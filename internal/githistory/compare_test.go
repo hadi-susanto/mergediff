@@ -3,6 +3,8 @@ package githistory
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/hadi-susanto/mergediff/internal/gitexec"
@@ -132,5 +134,23 @@ func TestParseCompareErrors(t *testing.T) {
 	}
 	if _, err := er.ParseCompare("HEAD", "", true); !errors.Is(err, ErrNoCommitsYet) {
 		t.Errorf("unborn HEAD: %v, want ErrNoCommitsYet", err)
+	}
+}
+
+// TestMergeBaseFailure: a merge-base that fails (here a missing object) is an
+// error, not "no merge base" (compare) or "nothing to exclude" (log).
+func TestMergeBaseFailure(t *testing.T) {
+	r, h := open(t)
+	root := h.Commit["root"] // the merge base's parent: the tips still resolve
+	if err := os.Remove(filepath.Join(h.Dir, ".git", "objects", root[:2], root[2:])); err != nil {
+		t.Skipf("root is not a loose object: %v", err)
+	}
+	spec := h.Commit["feat"] + "..." + h.Commit["main2"]
+	if rg, err := r.ParseRange(spec); err == nil {
+		t.Errorf("ParseRange(A...B) = %+v, want an error", rg)
+	}
+	_, err := r.ParseCompare(h.Commit["feat"], h.Commit["main2"], true)
+	if err == nil || errors.Is(err, ErrNoMergeBase) {
+		t.Errorf("ParseCompare(A...B) = %v, want an error other than ErrNoMergeBase", err)
 	}
 }

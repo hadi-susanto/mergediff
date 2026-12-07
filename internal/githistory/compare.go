@@ -3,6 +3,7 @@ package githistory
 import (
 	"errors"
 	"fmt"
+	"os/exec"
 	"strings"
 
 	"github.com/hadi-susanto/mergediff/internal/gitexec"
@@ -49,14 +50,12 @@ func (r *Repo) ParseCompare(a, b string, threeDot bool) (Compared, error) {
 	if !threeDot {
 		return c, nil
 	}
-	out, err := r.Git("merge-base", "--all", c.A.Hash, c.Right.Hash)
-	bases := strings.Fields(string(out))
-	if err != nil || len(bases) == 0 {
-		// git merge-base exits 1 without output when there is none.
-		if len(bases) == 0 {
-			return Compared{}, fmt.Errorf("%s and %s have %w", a, b, ErrNoMergeBase)
-		}
+	bases, err := r.mergeBases(c.A.Hash, c.Right.Hash)
+	if err != nil {
 		return Compared{}, err
+	}
+	if len(bases) == 0 {
+		return Compared{}, fmt.Errorf("%s and %s have %w", a, b, ErrNoMergeBase)
 	}
 	base, err := r.Resolve(bases[0])
 	if err != nil {
@@ -64,6 +63,24 @@ func (r *Repo) ParseCompare(a, b string, threeDot bool) (Compared, error) {
 	}
 	c.Left, c.Base, c.MultipleBases = base, &base, len(bases) > 1
 	return c, nil
+}
+
+// mergeBases returns every merge base of the commits a and b (full
+// hashes), Git's choice first; none for unrelated histories. Git says
+// "none" by exiting 1 with no output; it also exits 1 when it cannot read
+// an object, but then says so on stderr, and that is an error.
+func (r *Repo) mergeBases(a, b string) ([]string, error) {
+	out, err := r.Git("merge-base", "--all", a, b)
+	if err == nil {
+		return strings.Fields(string(out)), nil
+	}
+	var gerr *gitexec.Error
+	var exit *exec.ExitError
+	if errors.As(err, &gerr) && strings.TrimSpace(gerr.Stderr) == "" && len(out) == 0 &&
+		errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return nil, nil
+	}
+	return nil, fmt.Errorf("merge base of %s and %s: %w", a, b, err)
 }
 
 // side resolves one side of a comparison or range, telling an unborn HEAD

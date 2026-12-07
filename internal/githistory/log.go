@@ -55,10 +55,9 @@ func (r *Repo) ParseRange(spec string) (Range, error) {
 		return rg, nil
 	}
 	rg.Tips = []string{left, right}
-	// No merge base (unrelated histories): exit 1, nothing to exclude.
-	out, err := r.Git("merge-base", "--all", left, right)
-	if err == nil {
-		rg.Exclude = strings.Fields(string(out))
+	// No merge base (unrelated histories): nothing to exclude.
+	if rg.Exclude, err = r.mergeBases(left, right); err != nil {
+		return Range{}, err
 	}
 	return rg, nil
 }
