@@ -192,7 +192,7 @@ func (r *Repo) label(rev string) string {
 	if s := r.short(rev); s != "" {
 		return s
 	}
-	return shortHash(rev)
+	return rev
 }
 
 // short returns rev's abbreviated hash, or "".
@@ -212,14 +212,10 @@ func (r *Repo) commitSummary(rev string) (short, subject string) {
 			return h, s
 		}
 	}
-	return shortHash(rev), ""
-}
-
-func shortHash(rev string) string {
-	if len(rev) > 7 {
-		return rev[:7]
+	if h := r.short(rev); h != "" {
+		return h, ""
 	}
-	return rev
+	return rev, ""
 }
 
 // readLine returns the first line of a file, trimmed, or "" if it cannot

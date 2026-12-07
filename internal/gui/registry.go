@@ -638,5 +638,7 @@ func (w *Windows) callerName(ctx context.Context) (string, *window, error) {
 	return wv.Name(), win, err
 }
 
-// shortHash is the first 7 digits of a commit hash.
+// shortHash is the first 7 digits of a commit hash. Only for naming open
+// windows in a close question, never for text the user copies (that uses
+// Git's abbreviation, githistory.Commit.Short).
 func shortHash(h string) string { return h[:min(7, len(h))] }

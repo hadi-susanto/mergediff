@@ -54,3 +54,29 @@ func TestUserLogConfig(t *testing.T) {
 		t.Errorf("Count = %d, %v; Commits listed %d", n, err, len(cs))
 	}
 }
+
+// TestShortHashIsGits: short hashes are Git's own abbreviation (core.abbrev,
+// longer where 7 digits are ambiguous), so a copied "<short>:<path>" names
+// one object.
+func TestShortHashIsGits(t *testing.T) {
+	r, h := open(t)
+	h.Git("config", "core.abbrev", "12")
+	c, err := r.Resolve(h.Commit["merge"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Short != c.Hash[:12] {
+		t.Errorf("Short = %q, want %q", c.Short, c.Hash[:12])
+	}
+	if len(c.ParentShorts) != 2 || c.ParentShorts[0] != c.Parents[0][:12] || c.ParentShorts[1] != c.Parents[1][:12] {
+		t.Errorf("ParentShorts = %q, parents %q", c.ParentShorts, c.Parents)
+	}
+	rg, err := r.ParseRange("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs, err := r.Commits(rg, nil, 0, 1)
+	if err != nil || len(cs) != 1 || len(cs[0].Short) != 12 {
+		t.Errorf("Commits = %+v, %v", cs, err)
+	}
+}
