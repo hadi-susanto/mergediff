@@ -155,4 +155,39 @@ describe("Recompare", () => {
     await c.advance(DELAY * 2);
     assert.equal(r.calls(), 1);
   });
+
+  it("now() during a comparison resolves only after the comparison it asked for", async () => {
+    const c = fakeClock();
+    const r = runner(c);
+    const rc = new Recompare(r.run, c.clock);
+    const first = rc.now();
+    let settled = false;
+    const asked = rc.now().then(() => (settled = true)); // Load during a comparison
+    await flush();
+    await r.finish(); // the first run ends; the asked one starts
+    assert.equal(r.calls(), 2);
+    assert.equal(settled, false, "resolved before the loaded text was compared");
+    await r.finish();
+    await Promise.all([first, asked]);
+    assert.equal(settled, true);
+  });
+
+  it("a failed comparison still runs the one asked for meanwhile", async () => {
+    const c = fakeClock();
+    let calls = 0;
+    let fail = true;
+    const rc = new Recompare(async () => {
+      calls++;
+      await flush();
+      if (fail) {
+        fail = false;
+        throw new Error("compare failed");
+      }
+    }, c.clock);
+    const first = rc.now();
+    const asked = rc.now();
+    await assert.rejects(first);
+    await asked;
+    assert.equal(calls, 2);
+  });
 });
