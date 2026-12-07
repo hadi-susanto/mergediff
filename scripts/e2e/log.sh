@@ -187,6 +187,13 @@ ui key End sleep 0.5 find "Commit 1"
 T1=$(date +%s.%N)
 check "End reaches the first commit within 10 s" awk "BEGIN { exit !($T1 - $T0 < 10) }"
 check "and the panel shows it" ui find "n.txt"
+# Spec 12 B26: clearing the filter brings the kept selection into view.
+# "Commit 4900" is loaded but far down; once selected, its subject shows in
+# the header and, only when its row is in view, in the list too.
+focus "mergediff — History · big"
+ui key Home sleep 0.3 key ctrl+f type "Commit 4900" sleep 0.3 key Down sleep 0.5 key Escape sleep 0.5
+check "the selection stays in view after clearing the filter" \
+  bash -c "[ \$(python3 '$E2E_DIR/ui.py' texts 2>/dev/null | grep -cxF 'Commit 4900') -ge 2 ]"
 focus "mergediff — History · big"
 ui key Escape
 finish_app

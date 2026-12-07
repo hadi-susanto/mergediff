@@ -119,6 +119,7 @@ export function renderLogView(o: LogViewOptions): void {
     open: (c) => openCommit(c),
     toFiles: () => files.list.focus(),
     scrolled: (last) => maybeMore(last),
+    onScroll: () => commitCopy.close(), // its menu would stay behind, away from its row
     end: () =>
       void loadAll().then(() => commits.select(commits.all().length - 1)),
     retry: () => {
