@@ -5,11 +5,12 @@ import type {
   ParentView,
 } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import {
-  bodyPreview,
   blockedReason,
+  bodyPreview,
   emptyText,
   groupTags,
   linesCell,
+  ListedFiles,
   messageBody,
   parentLabel,
   refLabel,
@@ -256,5 +257,41 @@ describe("header texts", () => {
     assert.equal(refLabel({ name: "main", kind: "head" }), "HEAD → main");
     assert.equal(refLabel({ name: "HEAD", kind: "head" }), "HEAD");
     assert.equal(refLabel({ name: "v1", kind: "tag" }), "v1");
+  });
+});
+
+describe("ListedFiles", () => {
+  it("lists nobody's files until they arrive", () => {
+    const l = new ListedFiles();
+    const t = l.want("a", 0);
+    assert.equal(l.listed, null);
+    assert.equal(l.arrived(t), true);
+    assert.deepEqual(l.listed, { hash: "a", parent: 0 });
+  });
+  it("drops the files of an older request: select, then open before the reply", () => {
+    const l = new ListedFiles();
+    const ta = l.want("a", 0);
+    l.arrived(ta);
+    const tb = l.want("b", 0); // the user moved to b
+    assert.equal(l.listed, null); // opening now asks for nothing (not b with a's path)
+    assert.equal(l.arrived(ta), false);
+    assert.equal(l.arrived(tb), true);
+    assert.deepEqual(l.listed, { hash: "b", parent: 0 });
+  });
+  it("a failed load leaves the list empty, not the previous commit's", () => {
+    const l = new ListedFiles();
+    l.arrived(l.want("a", 0));
+    const tb = l.want("b", 0);
+    assert.equal(l.current(tb), true); // the failure is shown
+    assert.equal(l.listed, null);
+  });
+  it("a parent click asks again; an older parent's reply is dropped", () => {
+    const l = new ListedFiles();
+    const t0 = l.want("m", 0);
+    const t1 = l.want("m", 1);
+    assert.equal(l.arrived(t0), false);
+    assert.equal(l.arrived(t1), true);
+    assert.deepEqual(l.listed, { hash: "m", parent: 1 });
+    assert.equal(l.wantedHash, "m");
   });
 });

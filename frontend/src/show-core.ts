@@ -194,3 +194,50 @@ export function bodyPreview(
 export function refLabel(r: { name: string; kind: string }): string {
   return r.kind === "head" && r.name !== "HEAD" ? `HEAD → ${r.name}` : r.name;
 }
+
+/** A commit and the parent (0-based) its files are compared with. */
+export interface CommitSide {
+  hash: string;
+  parent: number;
+}
+
+/**
+ * Whose files a commit file list holds (Show and Log windows). Opening or
+ * copying a row uses the commit and parent the rows came from, never the
+ * one just selected: until its files arrive (or after they failed) the
+ * list holds nobody's, and a reply for an older request is dropped.
+ */
+export class ListedFiles {
+  private ticket = 0;
+  private wanted: CommitSide | null = null;
+  private shown: CommitSide | null = null;
+
+  /** Asks for hash's files against parent; returns the request's ticket. */
+  want(hash: string, parent: number): number {
+    this.wanted = { hash, parent };
+    this.shown = null;
+    return ++this.ticket;
+  }
+
+  /** Whether request t is still the latest. */
+  current(t: number): boolean {
+    return t === this.ticket;
+  }
+
+  /** The files of request t arrived: whether to show them (it is the latest); they are then the listed ones. */
+  arrived(t: number): boolean {
+    if (t !== this.ticket) return false;
+    this.shown = this.wanted;
+    return true;
+  }
+
+  /** The commit whose files were last asked for (whose header is shown), or null. */
+  get wantedHash(): string | null {
+    return this.wanted?.hash ?? null;
+  }
+
+  /** The commit and parent the listed rows belong to; null while loading or after a failure. */
+  get listed(): CommitSide | null {
+    return this.shown;
+  }
+}

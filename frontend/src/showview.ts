@@ -14,7 +14,7 @@ import { renderCommitHeader } from "./commitpanel.ts";
 import { showError } from "./dialogs.ts";
 import { installShortcuts } from "./keys.ts";
 import { listClose } from "./listwindow.ts";
-import { statsText } from "./show-core.ts";
+import { ListedFiles, statsText } from "./show-core.ts";
 import { errorMessage, EXIT_ERROR, EXIT_OK } from "./util.ts";
 
 /** What the Show window needs from the backend and the window. */
@@ -53,12 +53,16 @@ export function renderShowView(o: ShowViewOptions): void {
   setHint();
   statusRight.textContent = `mergediff ${o.version}`;
 
-  let parent = 0; // the parent the list compares with
-  let ticket = 0; // a list that arrives after another parent was chosen is dropped
+  // Whose files the list holds: opening uses that parent, not the one just
+  // clicked whose files are still on their way.
+  const listed = new ListedFiles();
 
   const files = makeChangeList({
     filter: newShowFilter(),
-    open: (path) => o.backend.open(parent, path),
+    open: (path) => {
+      const l = listed.listed;
+      return l ? o.backend.open(l.parent, path) : Promise.resolve();
+    },
     rowCopyChoices: o.backend.rowCopyChoices,
     copy: o.backend.copy,
     setHint,
@@ -67,16 +71,20 @@ export function renderShowView(o: ShowViewOptions): void {
   const list = files.list;
   o.backend.onChildSwitched((path) => files.selectPath(path));
 
-  const loadChanges = async (): Promise<void> => {
-    const mine = ++ticket;
+  const loadChanges = async (parent: number): Promise<void> => {
+    const t = listed.want("", parent);
     let changes: FileChange[];
     try {
       changes = await o.backend.changes(parent);
     } catch (err) {
-      if (mine === ticket) showError(`Could not list the files: ${errorMessage(err)}`);
+      if (listed.current(t)) {
+        const msg = `Could not list the files: ${errorMessage(err)}`;
+        files.message(msg);
+        showError(msg);
+      }
       return;
     }
-    if (mine !== ticket) return;
+    if (!listed.arrived(t)) return;
     files.setChanges(changes);
     statusRight.textContent = `${statsText(files.rows() ?? [])} · mergediff ${o.version}`;
   };
@@ -119,12 +127,12 @@ export function renderShowView(o: ShowViewOptions): void {
         renderCommitHeader(c, {
           copy: o.backend.copy,
           parentChosen: (i) => {
-            parent = i;
-            void loadChanges();
+            files.message("Loading…");
+            void loadChanges(i);
           },
         }),
       );
-      void loadChanges().then(() => list.focus());
+      void loadChanges(0).then(() => list.focus());
     })
     .catch((err) =>
       showError(`Could not read the commit: ${errorMessage(err)}`, () =>

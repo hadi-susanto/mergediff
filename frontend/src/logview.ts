@@ -33,6 +33,7 @@ import {
   rangeText,
   wantsMore,
 } from "./log-core.ts";
+import { ListedFiles } from "./show-core.ts";
 import { EXIT_ERROR, EXIT_OK, errorMessage } from "./util.ts";
 
 /** What the Log window needs from the backend and the window. */
@@ -82,8 +83,8 @@ export function renderLogView(o: LogViewOptions): void {
   let generation = 0; // bumped by F5: replies for an older list are dropped
   let filterText = "";
   let selected: CommitRow | null = null;
-  let parent = 0;
-  let ticket = 0; // the commit shown; replies for another one are dropped
+  // Whose files the list holds: opening and copying use it, not selected.
+  const listed = new ListedFiles();
   let selectTimer: number | undefined;
 
   // --- top bar -------------------------------------------------------------
@@ -133,10 +134,14 @@ export function renderLogView(o: LogViewOptions): void {
   const header = el("div", "log-head");
   const files = makeChangeList({
     filter: newShowFilter(),
-    open: (path) =>
-      selected ? b.openFile(selected.hash, parent, path) : Promise.resolve(),
-    rowCopyChoices: (path) =>
-      selected ? b.rowCopyChoices(selected.hash, path) : Promise.resolve([]),
+    open: (path) => {
+      const l = listed.listed;
+      return l ? b.openFile(l.hash, l.parent, path) : Promise.resolve();
+    },
+    rowCopyChoices: (path) => {
+      const l = listed.listed;
+      return l ? b.rowCopyChoices(l.hash, path) : Promise.resolve([]);
+    },
     copy: b.copy,
     setHint,
   });
@@ -296,48 +301,52 @@ export function renderLogView(o: LogViewOptions): void {
     selected = c;
     commitCopy.close();
     clearTimeout(selectTimer);
+    // The previous commit's files must not stay openable meanwhile.
+    const t = listed.want(c.hash, 0);
+    files.message("Loading…");
     // A held ↓ reads the commit it stops at, not one per row.
-    selectTimer = window.setTimeout(() => void showCommit(c), SELECT_DELAY_MS);
+    selectTimer = window.setTimeout(() => void showCommit(c, t), SELECT_DELAY_MS);
   }
 
-  async function showCommit(c: CommitRow): Promise<void> {
-    const mine = ++ticket;
-    parent = 0;
+  async function showCommit(c: CommitRow, t: number): Promise<void> {
     let view: CommitView;
     try {
       view = await b.commit(c.hash);
     } catch (err) {
-      if (mine === ticket)
-        showError(`Could not read commit ${c.short}: ${errorMessage(err)}`);
+      if (listed.current(t)) {
+        const msg = `Could not read commit ${c.short}: ${errorMessage(err)}`;
+        files.message(msg);
+        showError(msg);
+      }
       return;
     }
-    if (mine !== ticket) return;
+    if (!listed.current(t)) return;
     header.replaceChildren(
       renderCommitHeader(view, {
         copy: b.copy,
         parentChosen: (i) => {
-          parent = i;
-          void loadChanges(c, mine);
+          if (listed.wantedHash !== c.hash) return; // a header left behind
+          files.message("Loading…");
+          void loadChanges(c, i, listed.want(c.hash, i));
         },
       }),
     );
-    await loadChanges(c, mine);
+    await loadChanges(c, 0, t);
   }
 
-  async function loadChanges(c: CommitRow, mine: number): Promise<void> {
-    const p = parent;
+  async function loadChanges(c: CommitRow, parent: number, t: number): Promise<void> {
     let changes: FileChange[];
     try {
-      changes = await b.changes(c.hash, p);
+      changes = await b.changes(c.hash, parent);
     } catch (err) {
-      if (mine === ticket)
-        showError(
-          `Could not list the files of ${c.short}: ${errorMessage(err)}`,
-        );
+      if (listed.current(t)) {
+        const msg = `Could not list the files of ${c.short}: ${errorMessage(err)}`;
+        files.message(msg);
+        showError(msg);
+      }
       return;
     }
-    if (mine !== ticket || p !== parent) return;
-    files.setChanges(changes);
+    if (listed.arrived(t)) files.setChanges(changes);
   }
 
   function openCommit(c: CommitRow): void {
