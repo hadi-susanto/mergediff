@@ -553,9 +553,17 @@ func (w *Windows) acceptSide(parent string, win *window, paths []string, side gi
 func (w *Windows) create(name string, win *window) windowHandle {
 	h := w.newWindow(name, win.session(), win)
 	w.mu.Lock()
-	defer w.mu.Unlock()
+	orphan := false
 	if e, ok := w.wins[name]; ok {
 		e.handle = h
+		// The parent closed while this window was being created: closed()
+		// skipped it then (no handle yet), so close it now.
+		_, alive := w.wins[e.parent]
+		orphan = e.parent != "" && !alive
+	}
+	w.mu.Unlock()
+	if orphan {
+		h.Close()
 	}
 	return h
 }

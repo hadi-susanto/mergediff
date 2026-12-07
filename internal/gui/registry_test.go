@@ -306,3 +306,30 @@ func TestWrongModeCalls(t *testing.T) {
 		t.Errorf("DirEntries from a diff window = %v, want errWrongMode", err)
 	}
 }
+
+// TestChildCreatedAfterParentClosed: a parent that closes while its child
+// window is being created (registered, no handle yet) still takes the child
+// with it.
+func TestChildCreatedAfterParentClosed(t *testing.T) {
+	w, created, _ := fakeWindows()
+	w.openMain(newWindowState(diffSession()))
+	if err := w.openChild(mainWindowName, "log:a..b", diffSession()); err != nil { // child-1, a list
+		t.Fatal(err)
+	}
+	inner := w.newWindow
+	w.newWindow = func(name string, sess session.Session, win *window) windowHandle {
+		if name == "child-2" {
+			created["child-1"].Close() // the parent closes in the gap
+		}
+		return inner(name, sess, win)
+	}
+	if err := w.openChild("child-1", "show:abc", diffSession()); err != nil {
+		t.Fatal(err)
+	}
+	if c := created["child-2"]; c == nil || c.closed != 1 {
+		t.Fatalf("child-2 = %+v, want it closed once", c)
+	}
+	if _, err := w.byName("child-2"); !errors.Is(err, errUnknownWindow) {
+		t.Errorf("child-2 still registered: %v", err)
+	}
+}
