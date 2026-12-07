@@ -39,6 +39,19 @@ func TestWindowExitCodes(t *testing.T) {
 	}
 }
 
+// TestQuitKeepsFirstCode: a second Quit (Cancel pressed after a Save that
+// is closing the window) does not change the exit code Git sees.
+func TestQuitKeepsFirstCode(t *testing.T) {
+	win := newWindowState(diffSession())
+	quits := 0
+	win.quit = func() { quits++ }
+	win.Quit(command.ExitOK)
+	win.Quit(command.ExitCancel)
+	if win.code() != command.ExitOK || quits != 2 {
+		t.Errorf("Quit(0), Quit(1): code %d, quits %d; want 0, 2", win.code(), quits)
+	}
+}
+
 func TestCharDiffNeverNil(t *testing.T) {
 	w := newWindows()
 	if spans := w.CharDiff("same", "same"); spans == nil || len(spans) != 0 {

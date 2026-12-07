@@ -21,7 +21,7 @@ type window struct {
 	sess     session.Session
 	exitCode int    // what Quit set; 0 until then
 	quitted  bool   // Quit was called
-	quit     func() // closes the application; set once Wails is created
+	quit     func() // closes the window (the main one: the application); set once Wails is created
 
 	// Close guard (see GuardClose): while on, the window's close button asks
 	// the frontend instead of closing. closeAsked is when a request was sent
@@ -51,13 +51,17 @@ func (win *window) settingValues() map[string]string {
 }
 
 // Quit closes the window; the process then exits with code. Codes other
-// than 0, 1 and 2 are treated as 2.
+// than 0, 1 and 2 are treated as 2. Only the first call sets the code: a
+// later one (Cancel pressed while a Save closes the window) closes again
+// but cannot turn a saved merge into a cancelled one.
 func (win *window) Quit(code int) {
 	if code != command.ExitOK && code != command.ExitCancel {
 		code = command.ExitError
 	}
 	win.mu.Lock()
-	win.exitCode = code
+	if !win.quitted {
+		win.exitCode = code
+	}
 	win.quitted = true
 	win.guarded = false
 	quit := win.quit

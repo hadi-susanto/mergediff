@@ -201,7 +201,8 @@ Standard Wails v3 project layout: `package main` at the repo root, built by
   compiles before the frontend is built; `go vet ./...` and `go test ./...`
   must work on a fresh clone.
 - **Exit codes:** Wails has no "quit with code" API. The bound `Quit(code)`
-  stores the code in the window's state and closes the window; for the main
+  stores the code in the window's state (the first call's code: a later
+  `Quit` closes again but keeps it) and closes the window; for the main
   window `gui.Run` returns the session's `ExitCode` after the Wails app ends,
   and `main` calls `os.Exit` with it.
 

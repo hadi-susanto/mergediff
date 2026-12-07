@@ -73,8 +73,8 @@ Standard Wails v3 layout (`package main` at the root, `wails3 build` via
 Taskfile.yml + build/, wrapped by the Makefile). `frontend/dist/.gitkeep` is
 committed so `//go:embed all:frontend/dist` compiles before the frontend is
 built: `go vet ./...` and `go test ./...` must work on a fresh clone. Wails
-has no "quit with code" API: `Quit(code)` stores the code and closes the
-window, `gui.Run` returns the session's `ExitCode`, `main` calls `os.Exit`.
+has no "quit with code" API: `Quit(code)` stores the code (the first
+call's; a later one cannot change it) and closes the window, `gui.Run` returns the session's `ExitCode`, `main` calls `os.Exit`.
 Details (dev mode, build-asset edits to re-apply after `wails3 update
 build-assets`, the app icon): `docs/architecture.md`, "Wails v3 setup".
 
