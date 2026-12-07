@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { baseName, errorMessage, openWindowsText, plural } from "./util.ts";
+import { baseName, errorMessage, newestWins, openWindowsText, plural } from "./util.ts";
 
 describe("util", () => {
   it("baseName takes either separator", () => {
@@ -36,5 +36,24 @@ describe("openWindowsText", () => {
     assert.match(text, /^12 files are still open/);
     assert.match(text, /\nf9\.txt\n… and 2 more\n\nClose them with the list\?$/);
     assert.ok(!text.includes("f10.txt"));
+  });
+});
+
+describe("newestWins", () => {
+  it("drops a slow load overtaken by a later pick", async () => {
+    const gates = new Map<string, () => void>();
+    const load = newestWins(
+      (id: string) => new Promise<string>((resolve) => gates.set(id, () => resolve(id))),
+    );
+    const python = load("python"); // slow dynamic import
+    const plain = load("plain");
+    gates.get("plain")!();
+    assert.deepEqual(await plain, { value: "plain" });
+    gates.get("python")!();
+    assert.equal(await python, null); // arrives last, but was asked first
+  });
+  it("keeps the only call", async () => {
+    const load = newestWins(async (n: number) => n * 2);
+    assert.deepEqual(await load(2), { value: 4 });
   });
 });
