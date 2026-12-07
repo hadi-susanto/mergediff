@@ -39,7 +39,7 @@ import {
 } from "./highlight.ts";
 import { installShortcuts } from "./keys.ts";
 import type { Rendered } from "./merge.ts";
-import { sliceLines, splitLines, type CharSpan, type MergeChunk } from "./model.ts";
+import { sliceLines, splitLines, type CharPair, type CharSpan, type MergeChunk } from "./model.ts";
 import { mapLines, step, type Direction } from "./nav.ts";
 import { loadSpecs } from "./docload.ts";
 import { fileEdge, type FileEdgeBackend } from "./fileedge.ts";
@@ -66,7 +66,8 @@ export interface DiffViewOptions {
   chunks: MergeChunk[];
   /** Compares the two texts again (Refresh); editable kinds only. */
   compare?: (left: string, right: string) => Promise<MergeChunk[]>;
-  charDiff(left: string, right: string): Promise<CharSpan[]>;
+  /** The character differences of each pair, in one call. */
+  charDiffs(pairs: CharPair[]): Promise<CharSpan[][]>;
   /** Writes a pane (backend SaveSide); rejects with an error code when refused. */
   saveSide?(side: DiffSide, text: string, force: boolean): Promise<void>;
   /**
@@ -460,7 +461,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     setStarts(chunks.filter((c) => c.kind !== "unchanged").map((c) => c.remote.start));
     sync.invalidate();
     sync.alignTo(1);
-    paintCharMarks(chunks, views[0].state.doc, views[1].state.doc, o.charDiff)
+    paintCharMarks(chunks, views[0].state.doc, views[1].state.doc, o.charDiffs)
       .then(([l, r]) => {
         if (gen !== generation) return; // edited or compared again meanwhile
         views[0].dispatch({ effects: setCharMarks.of(l) });
@@ -486,18 +487,20 @@ async function paintCharMarks(
   chunks: readonly MergeChunk[],
   leftDoc: Text,
   rightDoc: Text,
-  charDiff: DiffViewOptions["charDiff"],
+  charDiffs: DiffViewOptions["charDiffs"],
 ) {
   const leftLines = splitLines(leftDoc.toString());
   const rightLines = splitLines(rightDoc.toString());
   const modified = chunks.filter((c) => c.kind !== "unchanged" && diffClass(c) === "modified");
-  const results = await Promise.all(
-    modified.map((c) => charDiff(sliceLines(leftLines, c.local), sliceLines(rightLines, c.remote))),
-  );
+  // One call for the comparison, not one per chunk.
+  const results =
+    modified.length === 0
+      ? []
+      : await charDiffs(modified.map((c) => ({ left: sliceLines(leftLines, c.local), right: sliceLines(rightLines, c.remote) })));
   const inputs = (doc: Text, kind: CharSpan["kind"]): CharMarkInput[] =>
     modified.map((c, i) => ({
       offset: lineOffset(doc, (kind === "delete" ? c.local : c.remote).start),
-      spans: results[i],
+      spans: results[i] ?? [],
       kind,
       cls: "md-char-modified",
     }));

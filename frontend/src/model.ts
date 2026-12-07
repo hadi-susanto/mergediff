@@ -54,3 +54,9 @@ export function splitLines(text: string): string[] {
 export function sliceLines(lines: readonly string[], range: LineRange): string {
   return lines.slice(range.start, range.end).join("");
 }
+
+/** Two texts to diff by character (Backend.CharDiffs). */
+export interface CharPair {
+  left: string;
+  right: string;
+}

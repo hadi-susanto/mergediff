@@ -52,13 +52,20 @@ func TestQuitKeepsFirstCode(t *testing.T) {
 	}
 }
 
-func TestCharDiffNeverNil(t *testing.T) {
+func TestCharDiffs(t *testing.T) {
 	w := newWindows()
-	if spans := w.CharDiff("same", "same"); spans == nil || len(spans) != 0 {
-		t.Fatalf("CharDiff of equal texts = %#v, want empty non-nil", spans)
+	got := w.CharDiffs([]TextPair{{Left: "same", Right: "same"}, {Left: "a", Right: "b"}})
+	if len(got) != 2 {
+		t.Fatalf("CharDiffs = %v, want one result per pair", got)
 	}
-	if spans := w.CharDiff("a", "b"); len(spans) != 2 {
-		t.Fatalf("CharDiff(a, b) = %v", spans)
+	if got[0] == nil || len(got[0]) != 0 {
+		t.Errorf("equal texts = %#v, want empty non-nil (JSON [], not null)", got[0])
+	}
+	if len(got[1]) != 2 {
+		t.Errorf("a → b = %v, want a deletion and an insertion", got[1])
+	}
+	if got := w.CharDiffs(nil); got == nil || len(got) != 0 {
+		t.Errorf("no pairs = %#v, want empty non-nil", got)
 	}
 }
 

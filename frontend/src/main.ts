@@ -11,7 +11,7 @@ import { renderResolveView } from "./resolveview.ts";
 import { renderShowView } from "./showview.ts";
 import { renderLogView } from "./logview.ts";
 import { renderCompareView } from "./compareview.ts";
-import type { CharSpan, MergeChunk } from "./model.ts";
+import type { CharPair, CharSpan, MergeChunk } from "./model.ts";
 import { languageMenu } from "./langmenu.ts";
 import { setLanguage } from "./panes.ts";
 import { installTheme, themeFromURL } from "./theme.ts";
@@ -135,8 +135,9 @@ function installLanguage(rendered: Rendered, text: Texts, version: string): (id:
 /** The line endings in the status bar; a diff shows the focused pane's. */
 const eolText = document.createElement("span");
 
-function charDiff(left: string, right: string): Promise<CharSpan[]> {
-  return Backend.CharDiff(left, right).then((spans) => (spans ?? []) as unknown as CharSpan[]);
+/** The character differences of each pair, in one call (a pane's chunks). */
+function charDiffs(pairs: CharPair[]): Promise<CharSpan[][]> {
+  return Backend.CharDiffs(pairs).then((all) => (all ?? []).map((spans) => (spans ?? []) as unknown as CharSpan[]));
 }
 
 /** Sets the "theme" setting; it starts from the window URL (see internal/gui/options.go). */
@@ -302,7 +303,7 @@ async function main(): Promise<void> {
       right: { ...right, eol: text.rightEol || text.eol },
       chunks: chunksOf(text),
       compare: text.editable ? (l, r) => Backend.Compare(l, r).then((c) => (c ?? []) as unknown as MergeChunk[]) : undefined,
-      charDiff,
+      charDiffs,
       saveSide: (side, content, force) => Backend.SaveSide(side, content, force),
       openFile: (side) => Backend.OpenFile(side),
       copyChoices: (side) => Backend.CopyChoices(side).then((c) => c ?? []),
@@ -345,7 +346,7 @@ async function main(): Promise<void> {
       {
         save: (result, force) => Backend.Save(result, force),
         quit,
-        charDiff,
+        charDiffs,
         guardClose,
         setDirty: reportDirty,
         copyChoices: () => Backend.CopyChoices("result").then((c) => c ?? []),

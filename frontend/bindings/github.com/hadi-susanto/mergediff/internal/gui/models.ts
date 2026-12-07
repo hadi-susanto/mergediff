@@ -33,3 +33,11 @@ export interface NavRow {
      */
     "openable": boolean;
 }
+
+/**
+ * TextPair is two texts to diff by character (CharDiffs).
+ */
+export interface TextPair {
+    "left": string;
+    "right": string;
+}

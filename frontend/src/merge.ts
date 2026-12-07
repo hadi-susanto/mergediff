@@ -27,7 +27,7 @@ import {
   type CharMarkInput,
 } from "./highlight.ts";
 import { installShortcuts } from "./keys.ts";
-import { sliceLines, splitLines, type CharSpan, type MergeChunk, type Side, type Source } from "./model.ts";
+import { sliceLines, splitLines, type CharPair, type CharSpan, type MergeChunk, type Side, type Source } from "./model.ts";
 import { landing, landingLast, step, targets, type Direction } from "./nav.ts";
 import { fileEdge, type FileEdgeBackend } from "./fileedge.ts";
 import { createEditablePane, createReadOnlyPane, searchActions, type Pane } from "./panes.ts";
@@ -47,7 +47,8 @@ export interface MergeBackend {
   save(result: string, force: boolean): Promise<void>;
   /** Closes the window with code; false when the backend refused (it has shown why). */
   quit(code: number): Promise<boolean>;
-  charDiff(left: string, right: string): Promise<CharSpan[]>;
+  /** The character differences of each pair, in one call. */
+  charDiffs(pairs: CharPair[]): Promise<CharSpan[][]>;
   /**
    * Routes the window's close button to handler instead of closing (the
    * backend's close guard). Called once the view is ready.
@@ -90,19 +91,27 @@ async function paintCharMarks(
   tracked: readonly Tracked[],
   base: string,
   text: string,
-  charDiff: MergeBackend["charDiff"],
+  charDiffs: MergeBackend["charDiffs"],
 ): Promise<void> {
   const baseLines = splitLines(base);
   const sideLines = splitLines(text);
   const doc = pane.view.state.doc;
-  const jobs = tracked
-    .filter((t) => changedOn(t.chunk, side) && sideClass(t.chunk, side) !== "added" && sideClass(t.chunk, side) !== "deleted")
-    .map(async (t): Promise<CharMarkInput> => {
-      const range = t.chunk[side];
-      const spans = await charDiff(sliceLines(baseLines, t.chunk.base), sliceLines(sideLines, range));
-      return { offset: lineOffset(doc, range.start), spans, kind: "insert", cls: `md-char-${sideClass(t.chunk, side)}` };
-    });
-  const inputs = await Promise.all(jobs);
+  const marked = tracked.filter(
+    (t) => changedOn(t.chunk, side) && sideClass(t.chunk, side) !== "added" && sideClass(t.chunk, side) !== "deleted",
+  );
+  if (marked.length === 0) return;
+  // One call for the pane, not one per chunk.
+  const results = await charDiffs(
+    marked.map((t) => ({ left: sliceLines(baseLines, t.chunk.base), right: sliceLines(sideLines, t.chunk[side]) })),
+  );
+  const inputs = marked.map(
+    (t, i): CharMarkInput => ({
+      offset: lineOffset(doc, t.chunk[side].start),
+      spans: results[i] ?? [],
+      kind: "insert",
+      cls: `md-char-${sideClass(t.chunk, side)}`,
+    }),
+  );
   pane.view.dispatch({ effects: setCharMarks.of(charMarkSet(inputs)) });
 }
 
@@ -382,8 +391,8 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
 
   // Only logged: character highlights are cosmetic; the chunks stand.
   const logCharDiffError = (err: unknown) => console.error("character diff failed", err);
-  paintCharMarks(localPane, "local", init.tracked, input.base, input.local, backend.charDiff).catch(logCharDiffError);
-  paintCharMarks(remotePane, "remote", init.tracked, input.base, input.remote, backend.charDiff).catch(logCharDiffError);
+  paintCharMarks(localPane, "local", init.tracked, input.base, input.local, backend.charDiffs).catch(logCharDiffError);
+  paintCharMarks(remotePane, "remote", init.tracked, input.base, input.remote, backend.charDiffs).catch(logCharDiffError);
   result.view.focus();
   // Open on the first unresolved conflict (else the first change), as the
   // conflict / change buttons would go to it. After the first layout, so
