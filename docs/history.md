@@ -195,3 +195,33 @@ any child window is open.
    `resolveview.ts`, `main.ts` wiring.
 3. `dirdiff.sh`, `nextfile.sh`; this file, docs/architecture.md, README,
    GIT.md.
+
+## Fixes 1 — Bug fixes from the 2026-12-07 review (docs/specs/12-bug-fixes.md)
+
+One commit per item, each with a test that failed first:
+
+1. Git boundary and file safety: `gitexec.Run` pins `log.showSignature`
+   and `log.follow` (B1, B2); a half-written new file is removed (B3);
+   `Stamp.Unchanged` always hashes (B4); short hashes are Git's `%h` / `%p`
+   (B5); `mergeBases` tells "none" from a failure (B6); one revision check
+   for `show`, `log`, `compare` (`show ""` / `log ""` are usage errors, B7).
+2. Lifecycle: `Quit` keeps the first exit code (B8); a child created after
+   its parent closed is closed (B9); `gitexec.Run` takes a context and
+   sessions with background counts implement `Close` (B10); a failed Log
+   reload keeps the list, reads run outside the lock (B11); only the first
+   crash is reported (B12); `Operation` cached by state files, `Edited`
+   reads stages once (B13).
+3. Closing and saving: `closeflow.ts` (`CloseFlow`: Cancel after Save
+   keeps exit 0, B14; `mayCloseList`: asks when the backend cannot tell,
+   B16); accept asks when edits could not be checked (B15); failures shown
+   or commented, `errorMessage` in dialogs (B17); a diff pane saves one at
+   a time (`exclusive`, B18).
+4. Stale replies: `ListedFiles` (Log and Show open the listed commit's
+   file, B19); `loadAllCount` and End without repeats (B20); `newestWins`
+   for the language (B21); `Recompare.now` waits for its run (B22);
+   `PathCache` and a select delay in the Conflicts panel (B23); the bound
+   `CharDiffs` replaces `CharDiff` (B24); strip buttons kept across draws
+   (B25); the commit list's menu, frames and kept selection (B26).
+5. CLAUDE.md, docs/architecture.md, this file; `mergetool.sh` and
+   `log.sh` checks.
+

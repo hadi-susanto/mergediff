@@ -1,6 +1,6 @@
 # Fixes 1 — Bug fixes from the 2026-12-07 review
 
-> **Status: READY (revision 2, 2026-12-07; decisions confirmed by the maintainer).** First of two specs from the code review of 2026-12-07 (branch `feature/git-compare` @ `714eea7`); the second is `docs/specs/13-refactor-boundaries.md`, which starts after this one is merged.
+> **Status: BUILT (revision 2, 2026-12-07; see "As built"). `make e2e` and the manual checks of Phases 2–4 are still to run.** First of two specs from the code review of 2026-12-07 (branch `feature/git-compare` @ `714eea7`); the second is `docs/specs/13-refactor-boundaries.md`, which starts after this one is merged.
 
 Instructions for Claude Code. Read this file together with `CLAUDE.md` and `docs/architecture.md`; everything in `CLAUDE.md` still applies. Where this file and `CLAUDE.md` disagree, this file wins, and you update `CLAUDE.md` to match (Phase 5).
 
@@ -217,6 +217,25 @@ B19–B26. **Acceptance:** `make check` and `make e2e` green; manual check in `m
 ### Phase 5 — Docs
 
 **Acceptance:** `make check` green; docs updated as above.
+
+## As built
+
+Differences from the text above:
+
+- **B5:** `gui`'s `shortHash` stays. It only names windows in a close question ("3f2a1b9:src/a.go is still open") and is never copied; the hash is not at hand there without a git call. Everything that is copied or shown as a label uses Git's `%h` / `%p` (`Commit.ParentShorts` is new).
+- **B6:** git merge-base also exits 1 when it cannot read an object, but then says so on stderr. So "no merge base" is exit 1 with nothing on stdout or stderr. The test deletes the merge base's parent object: the tips still resolve, but merge-base cannot finish.
+- **B10:** `gitexec.Run` takes the context, as the spec says. `Repo.Git` / `GitIn` keep their signatures and use `context.Background()`, and `Repo.GitContext` is new. Only `Count` / `Ahead` take a context, because they are the only long background calls. A Log `Count` waiting across a reload follows the new count instead of returning the cancelled one.
+- **B11:** the "Commits does not block LogCommit" half is covered by the race detector, not by a dedicated test. The spec's "unknown range" failure already left the old state alone, because the range was resolved before anything was cleared. The test instead makes `git log` fail half way (a missing object).
+- **B12:** a `crasher` type in `crash.go` (`crashes`) is the one path for main's recover, the crash handler and the GUI hooks. Its `wait` blocks later callers until the exit.
+- **B13:** the operation is cached on `gitconflict.Repo`, not on `ResolveSession`. It is the same lifetime (one Repo per session), and Repo is where `Operation` lives. The cache key is the contents of `HEAD`, `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `REBASE_HEAD` and a rebase directory's `head-name`, `onto`, `orig-head` and `applying`. D4, measured: listing a conflict of a ~5 MB file took 40–70 ms, so blobs are still read whole.
+- **B14 / B16:** both close flows are in a new DOM-free `closeflow.ts`. `quit` (main.ts) now returns whether it worked, and shows the error itself.
+- **B15:** with `edited` unknown, `confirmText` asks with its own wording ("Could not check whether this file was edited…"). Claiming the file was edited could be false.
+- **B17:** `DirRecheck` failures go to the status bar's left side; `DirStats` failures show `?` with a tooltip. The console-only `.catch`es carry a comment saying why. `ENTRY_SAVED` / `CONFLICTS_CHANGED` listeners fail only when `Window.Name` fails, and `guardClose` already reports that.
+- **B19:** `ListedFiles` (show-core.ts) serves both the Log and the Show window. A failed load also puts its message in the list.
+- **B23:** the cache is `PathCache` (resolve-core.ts). The delay reuses the Log window's `SELECT_DELAY_MS`.
+- **B24:** no frontend test counts calls (painting lives in the DOM modules). There is one `charDiffs` call per pane by construction, and the Go test covers `CharDiffs`.
+- **B25:** no e2e check. AT-SPI cannot tell a moved button from a rebuilt one, and focusing a strip button by clicking also applies or ignores its change. This is left to the manual check in Phase 4's acceptance.
+- **e2e:** new checks were written but not run yet: `mergetool.sh` (Save then Esc exits 0) and `log.sh` (the kept selection is in view after the filter is cleared).
 
 ## Finishing
 

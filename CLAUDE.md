@@ -257,7 +257,12 @@ libraries; adding one needs approval like any other dependency.
 - Errors from bound methods reach the frontend as rejected promises.
   The frontend shows the message in a dialog and never fails silently.
   A failed `Save` keeps the window open with the result untouched, so the
-  user can retry or cancel.
+  user can retry or cancel. A failure may be only logged when its effect
+  is cosmetic (character highlights, the language, the title, the file
+  order or next-file notice, the side panel's extra details); the
+  `.catch` then says why in a comment. When the frontend cannot tell
+  whether something is unsaved or edited (a failed `UnsavedEntries`,
+  `OpenChildren`, `Edited`), it asks, as if it were.
 
 ### Panics
 
@@ -477,6 +482,7 @@ windows, navigation, polish and packaging; then, one spec each (all done;
 - Feature 7 — Show a commit (`docs/specs/09-git-show.md`)
 - Feature 8 — Browse history (`docs/specs/10-git-log.md`)
 - Feature 9 — Compare two revisions (`docs/specs/11-git-compare.md`)
+- Fixes 1 — Bug fixes from the 2026-12-07 review (`docs/specs/12-bug-fixes.md`)
 
 ## Useful commands
 
