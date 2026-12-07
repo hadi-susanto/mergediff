@@ -298,3 +298,48 @@ export function confirmText(n: number, side: Side, edited: number | null = 0): s
   const which = edited === 1 ? "1 of them was" : `${edited} of them were`;
   return `${question}\n\n${which} edited since Git stopped; those edits will be replaced.`;
 }
+
+/**
+ * Per-path details the Conflicts side panel shows (edited since Git
+ * stopped, conflict counts): each is asked for once per path, not again
+ * while its reply is on its way, and reset() (a refresh: the files may have
+ * changed) drops what was known and any reply asked for before it.
+ */
+export class PathCache<T> {
+  private values = new Map<string, T>();
+  private pending = new Set<string>();
+  private generation = 0;
+
+  get(path: string): T | undefined {
+    return this.values.get(path);
+  }
+
+  /**
+   * Asks fetch for path unless its value is known or on its way; done
+   * gets a reply that is still current, failed its failure.
+   */
+  ask(path: string, fetch: (path: string) => Promise<T>, done: (value: T) => void, failed: (err: unknown) => void): void {
+    if (this.values.has(path) || this.pending.has(path)) return;
+    const gen = this.generation;
+    this.pending.add(path);
+    fetch(path).then(
+      (value) => {
+        if (gen !== this.generation) return;
+        this.pending.delete(path);
+        this.values.set(path, value);
+        done(value);
+      },
+      (err) => {
+        if (gen !== this.generation) return;
+        this.pending.delete(path);
+        failed(err);
+      },
+    );
+  }
+
+  reset(): void {
+    this.generation++;
+    this.values = new Map();
+    this.pending = new Set();
+  }
+}

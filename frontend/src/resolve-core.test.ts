@@ -5,17 +5,18 @@ import {
   banner,
   canShowChanges,
   confirmText,
+  type ConflictRow,
   describe,
   groupSummary,
   Latest,
   mergeBlocked,
+  PathCache,
   pillText,
+  type ResolveFilter,
   resolveItems,
   stateText,
   statusText,
   unsavedText,
-  type ConflictRow,
-  type ResolveFilter,
 } from "./resolve-core.ts";
 
 function row(path: string, more: Partial<ConflictRow> = {}): ConflictRow {
@@ -215,5 +216,48 @@ suite("Latest", () => {
     const third = l.begin();
     assert.equal(l.current(fast), false);
     assert.equal(l.current(third), true);
+  });
+});
+
+suite("PathCache", () => {
+  const tick = () => new Promise<void>((r) => setImmediate(r));
+  it("asks once per path, also while the reply is on its way", async () => {
+    const c = new PathCache<number>();
+    let asked = 0;
+    const got: number[] = [];
+    const fetch = async () => (asked++, 7);
+    c.ask("a", fetch, (v) => got.push(v), () => {});
+    c.ask("a", fetch, (v) => got.push(v), () => {}); // held ↓ back over a
+    await tick();
+    c.ask("a", fetch, (v) => got.push(v), () => {});
+    assert.equal(asked, 1);
+    assert.deepEqual(got, [7]);
+    assert.equal(c.get("a"), 7);
+  });
+  it("drops a reply asked for before a reset", async () => {
+    const c = new PathCache<number>();
+    let release!: (v: number) => void;
+    const got: number[] = [];
+    c.ask("a", () => new Promise((r) => (release = r)), (v) => got.push(v), () => {});
+    c.reset();
+    release(1);
+    await tick();
+    assert.deepEqual(got, []);
+    assert.equal(c.get("a"), undefined);
+  });
+  it("asks again after a failure", async () => {
+    const c = new PathCache<number>();
+    let asked = 0;
+    let failures = 0;
+    const fetch = async () => {
+      asked++;
+      throw new Error("x");
+    };
+    c.ask("a", fetch, () => {}, () => failures++);
+    await tick();
+    c.ask("a", fetch, () => {}, () => failures++);
+    await tick();
+    assert.equal(asked, 2);
+    assert.equal(failures, 2);
   });
 });
