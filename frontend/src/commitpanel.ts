@@ -7,6 +7,7 @@ import type { CommitView } from "../bindings/github.com/hadi-susanto/mergediff/i
 import { showError } from "./dialogs.ts";
 import { el } from "./dom.ts";
 import { showNotice } from "./notice.ts";
+import { errorMessage } from "./util.ts";
 import {
   bodyPreview,
   messageBody,
@@ -56,7 +57,7 @@ export function renderCommitHeader(
   copy.addEventListener("click", () => {
     o.copy(c.hash)
       .then(() => showNotice(copy, `Copied: ${c.hash}`, COPIED_MS))
-      .catch((err) => showError(`Could not copy: ${err}`));
+      .catch((err) => showError(`Could not copy: ${errorMessage(err)}`));
   });
   const date = el("span", "", dateText(c.date));
   date.title = c.date;

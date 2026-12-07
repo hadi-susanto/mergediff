@@ -1,8 +1,11 @@
 package githistory
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/hadi-susanto/mergediff/internal/gitexec"
@@ -79,13 +82,13 @@ func TestParseCompareCrissCross(t *testing.T) {
 	if _, err := r.ParseCompare("main", "other", false); err != nil {
 		t.Errorf("unrelated, two dots: %v", err)
 	}
-	ahead, behind, err := r.Ahead(c, nil)
+	ahead, behind, err := r.Ahead(context.Background(), c, nil)
 	// right ^left: r2, rm; left ^right: l2, lm.
 	if err != nil || ahead != 2 || behind != 2 {
 		t.Errorf("Ahead = %d, %d, %v; want 2, 2", ahead, behind, err)
 	}
 	// Under src, what git log right ^left -- src lists (history simplification included).
-	ahead, behind, err = r.Ahead(c, []string{"src"})
+	ahead, behind, err = r.Ahead(context.Background(), c, []string{"src"})
 	wantAhead, wantBehind := h.Git("rev-list", "--count", "right", "^left", "--", "src"), h.Git("rev-list", "--count", "left", "^right", "--", "src")
 	if err != nil || fmt.Sprint(ahead) != wantAhead || fmt.Sprint(behind) != wantBehind || ahead+behind == 0 {
 		t.Errorf("Ahead under src = %d, %d, %v; want %s, %s", ahead, behind, err, wantAhead, wantBehind)
@@ -111,7 +114,7 @@ func TestAhead(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ahead, behind, err := r.Ahead(c, tt.specs)
+		ahead, behind, err := r.Ahead(context.Background(), c, tt.specs)
 		if err != nil || ahead != tt.ahead || behind != tt.behind {
 			t.Errorf("Ahead(%s %s %v %v) = %d, %d, %v; want %d, %d", tt.a, tt.b, tt.three, tt.specs, ahead, behind, err, tt.ahead, tt.behind)
 		}
@@ -132,5 +135,23 @@ func TestParseCompareErrors(t *testing.T) {
 	}
 	if _, err := er.ParseCompare("HEAD", "", true); !errors.Is(err, ErrNoCommitsYet) {
 		t.Errorf("unborn HEAD: %v, want ErrNoCommitsYet", err)
+	}
+}
+
+// TestMergeBaseFailure: a merge-base that fails (here a missing object) is an
+// error, not "no merge base" (compare) or "nothing to exclude" (log).
+func TestMergeBaseFailure(t *testing.T) {
+	r, h := open(t)
+	root := h.Commit["root"] // the merge base's parent: the tips still resolve
+	if err := os.Remove(filepath.Join(h.Dir, ".git", "objects", root[:2], root[2:])); err != nil {
+		t.Skipf("root is not a loose object: %v", err)
+	}
+	spec := h.Commit["feat"] + "..." + h.Commit["main2"]
+	if rg, err := r.ParseRange(spec); err == nil {
+		t.Errorf("ParseRange(A...B) = %+v, want an error", rg)
+	}
+	_, err := r.ParseCompare(h.Commit["feat"], h.Commit["main2"], true)
+	if err == nil || errors.Is(err, ErrNoMergeBase) {
+		t.Errorf("ParseCompare(A...B) = %v, want an error other than ErrNoMergeBase", err)
 	}
 }

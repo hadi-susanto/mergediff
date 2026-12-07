@@ -27,14 +27,15 @@ import {
   type CharMarkInput,
 } from "./highlight.ts";
 import { installShortcuts } from "./keys.ts";
-import { sliceLines, splitLines, type CharSpan, type MergeChunk, type Side, type Source } from "./model.ts";
+import { sliceLines, splitLines, type CharPair, type CharSpan, type MergeChunk, type Side, type Source } from "./model.ts";
 import { landing, landingLast, step, targets, type Direction } from "./nav.ts";
 import { fileEdge, type FileEdgeBackend } from "./fileedge.ts";
 import { createEditablePane, createReadOnlyPane, searchActions, type Pane } from "./panes.ts";
 import { ScrollSync } from "./scrollsync.ts";
 import { CODE_CHANGED_ON_DISK, errorCode } from "./diffedit.ts";
 import { createMergeToolbar, type MergeToolbarActions } from "./toolbar.ts";
-import { baseName, EXIT_CANCEL, EXIT_OK, plural } from "./util.ts";
+import { CloseFlow } from "./closeflow.ts";
+import { baseName, errorMessage, plural } from "./util.ts";
 
 /** What the merge view needs from the backend. */
 export interface MergeBackend {
@@ -44,8 +45,10 @@ export interface MergeBackend {
    * unless force is set.
    */
   save(result: string, force: boolean): Promise<void>;
-  quit(code: number): void;
-  charDiff(left: string, right: string): Promise<CharSpan[]>;
+  /** Closes the window with code; false when the backend refused (it has shown why). */
+  quit(code: number): Promise<boolean>;
+  /** The character differences of each pair, in one call. */
+  charDiffs(pairs: CharPair[]): Promise<CharSpan[][]>;
   /**
    * Routes the window's close button to handler instead of closing (the
    * backend's close guard). Called once the view is ready.
@@ -88,19 +91,27 @@ async function paintCharMarks(
   tracked: readonly Tracked[],
   base: string,
   text: string,
-  charDiff: MergeBackend["charDiff"],
+  charDiffs: MergeBackend["charDiffs"],
 ): Promise<void> {
   const baseLines = splitLines(base);
   const sideLines = splitLines(text);
   const doc = pane.view.state.doc;
-  const jobs = tracked
-    .filter((t) => changedOn(t.chunk, side) && sideClass(t.chunk, side) !== "added" && sideClass(t.chunk, side) !== "deleted")
-    .map(async (t): Promise<CharMarkInput> => {
-      const range = t.chunk[side];
-      const spans = await charDiff(sliceLines(baseLines, t.chunk.base), sliceLines(sideLines, range));
-      return { offset: lineOffset(doc, range.start), spans, kind: "insert", cls: `md-char-${sideClass(t.chunk, side)}` };
-    });
-  const inputs = await Promise.all(jobs);
+  const marked = tracked.filter(
+    (t) => changedOn(t.chunk, side) && sideClass(t.chunk, side) !== "added" && sideClass(t.chunk, side) !== "deleted",
+  );
+  if (marked.length === 0) return;
+  // One call for the pane, not one per chunk.
+  const results = await charDiffs(
+    marked.map((t) => ({ left: sliceLines(baseLines, t.chunk.base), right: sliceLines(sideLines, t.chunk[side]) })),
+  );
+  const inputs = marked.map(
+    (t, i): CharMarkInput => ({
+      offset: lineOffset(doc, t.chunk[side].start),
+      spans: results[i] ?? [],
+      kind: "insert",
+      cls: `md-char-${sideClass(t.chunk, side)}`,
+    }),
+  );
   pane.view.dispatch({ effects: setCharMarks.of(charMarkSet(inputs)) });
 }
 
@@ -178,13 +189,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   // At the last / first change: the list's next / previous file (fileedge.ts).
   let edge: ((dir: Direction) => void) | null = null;
 
-  /**
-   * Saves the result after its confirmations (edited since Git stopped,
-   * conflicts left); returns whether it was saved and how many conflicts
-   * are left.
-   */
   let editedOnDisk = input.editedOnDisk;
-  let closing = false;
   // Whether the backend was told the result has unsaved edits.
   let dirty = false;
   const markDirty = (now: boolean): void => {
@@ -195,6 +200,11 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   // A save (or save and close) in progress: a second click or Ctrl+S waits
   // for nothing and does nothing.
   let saving = false;
+  /**
+   * Saves the result after its confirmations (edited since Git stopped,
+   * conflicts left); returns whether it was saved and how many conflicts
+   * are left.
+   */
   const saveResult = async (): Promise<{ saved: boolean; left: number }> => {
     if (saving) return { saved: false, left: 0 };
     saving = true;
@@ -239,7 +249,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
           force = true;
           continue;
         }
-        showError(`Could not save the result:\n${err}`);
+        showError(`Could not save the result:\n${errorMessage(err)}`);
         return { saved: false, left };
       }
     }
@@ -248,6 +258,16 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     markDirty(edited(result.view.state.doc)); // typed into while saving
     return { saved: true, left };
   };
+
+  // Save-and-close and Cancel: one at a time, nothing once the window is
+  // closing (Cancel right after Save must not make Git see "cancelled").
+  const closeFlow = new CloseFlow({
+    save: saveResult,
+    saving: () => saving,
+    edited: () => edited(result.view.state.doc),
+    confirmDiscard: () => confirmDialog("Discard your changes to the result?", "Discard", "Keep editing"),
+    quit: (code) => backend.quit(code),
+  });
 
   // Before moving to the list's next file: unsaved result edits ask Save,
   // Discard or Cancel. False: stay.
@@ -269,21 +289,8 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
       if (!goTo("change", dir) && !repeat) edge?.(dir);
     },
     conflict: (dir) => goTo("conflict", dir),
-    async save() {
-      if (closing) return;
-      const { saved, left } = await saveResult();
-      if (saved) {
-        closing = true; // the window is closing: later clicks do nothing
-        backend.quit(left === 0 ? EXIT_OK : EXIT_CANCEL);
-      }
-    },
-    async cancel() {
-      if (edited(result.view.state.doc)) {
-        const ok = await confirmDialog("Discard your changes to the result?", "Discard", "Keep editing");
-        if (!ok) return;
-      }
-      backend.quit(EXIT_CANCEL);
-    },
+    save: () => closeFlow.saveAndClose(),
+    cancel: () => closeFlow.cancel(),
   };
   const toolbar = createMergeToolbar(document.getElementById("toolbar-left")!, document.getElementById("toolbar-right")!, actions);
   if (backend.edge) {
@@ -297,6 +304,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     edgeBackend
       .adjacent(1)
       .then((a) => toolbar.setInList(a.inList))
+      // Only logged: the ↑ / ↓ buttons then follow the changes alone.
       .catch((err) => console.error("asking for the list failed", err));
   }
 
@@ -381,9 +389,10 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     if (!document.querySelector("dialog[open]")) void actions.cancel();
   });
 
+  // Only logged: character highlights are cosmetic; the chunks stand.
   const logCharDiffError = (err: unknown) => console.error("character diff failed", err);
-  paintCharMarks(localPane, "local", init.tracked, input.base, input.local, backend.charDiff).catch(logCharDiffError);
-  paintCharMarks(remotePane, "remote", init.tracked, input.base, input.remote, backend.charDiff).catch(logCharDiffError);
+  paintCharMarks(localPane, "local", init.tracked, input.base, input.local, backend.charDiffs).catch(logCharDiffError);
+  paintCharMarks(remotePane, "remote", init.tracked, input.base, input.remote, backend.charDiffs).catch(logCharDiffError);
   result.view.focus();
   // Open on the first unresolved conflict (else the first change), as the
   // conflict / change buttons would go to it. After the first layout, so

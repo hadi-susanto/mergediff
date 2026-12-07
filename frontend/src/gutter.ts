@@ -23,6 +23,10 @@ export class ButtonStrip {
   private readonly buttons: HTMLElement;
   private tracked: readonly Tracked[] = [];
   private frame = 0;
+  // Button groups by chunk index, kept across draws: rebuilding them every
+  // frame lost a click whose press and release straddled a redraw, and
+  // the focus of a button reached with Tab.
+  private readonly groups = new Map<number, HTMLElement>();
 
   constructor(
     private readonly side: Side,
@@ -75,7 +79,7 @@ export class ButtonStrip {
     const rdoc = result.state.doc;
 
     const paths: SVGPathElement[] = [];
-    const groups: HTMLElement[] = [];
+    const shown: { index: number; top: number; height: number }[] = [];
     this.tracked.forEach((t, index) => {
       if (!changedOn(t.chunk, this.side)) return;
       const range = t.chunk[this.side];
@@ -98,19 +102,46 @@ export class ButtonStrip {
 
       if (t[this.side] === "pending" && s.top + 1 >= 0 && s.top <= height) {
         const block = side.lineBlockAt(side.state.doc.line(Math.min(range.start + 1, side.state.doc.lines)).from);
-        groups.push(this.group(index, s.top, block.height));
+        shown.push({ index, top: s.top, height: block.height });
       }
     });
     this.svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
     this.svg.replaceChildren(...paths);
-    this.buttons.replaceChildren(...groups);
+    this.placeGroups(shown);
   }
 
-  private group(index: number, top: number, lineHeight: number): HTMLElement {
+  /**
+   * Shows the button groups of shown (in chunk order), reusing those
+   * already in place: only groups that appear or disappear are added or
+   * removed, so a button keeps its focus and an ongoing click.
+   */
+  private placeGroups(shown: readonly { index: number; top: number; height: number }[]): void {
+    const keep = new Set(shown.map((g) => g.index));
+    for (const [index, g] of this.groups) {
+      if (!keep.has(index)) {
+        g.remove();
+        this.groups.delete(index);
+      }
+    }
+    // DOM order follows chunk order (Tab order, and the e2e scripts' "#n").
+    let prev: Element | null = null;
+    for (const { index, top, height } of shown) {
+      let g = this.groups.get(index);
+      if (!g) {
+        g = this.group(index);
+        this.groups.set(index, g);
+      }
+      g.style.top = `${top}px`;
+      g.style.height = `${height}px`;
+      const want = prev ? prev.nextElementSibling : this.buttons.firstElementChild;
+      if (want !== g) this.buttons.insertBefore(g, want);
+      prev = g;
+    }
+  }
+
+  private group(index: number): HTMLElement {
     const g = document.createElement("div");
     g.className = "strip-buttons";
-    g.style.top = `${top}px`;
-    g.style.height = `${lineHeight}px`;
     const ignore = this.button("×", "Ignore this change", () => this.onAction(index, this.side, "ignore"));
     const apply =
       this.side === "local"

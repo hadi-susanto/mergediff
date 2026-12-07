@@ -11,12 +11,12 @@ import { renderResolveView } from "./resolveview.ts";
 import { renderShowView } from "./showview.ts";
 import { renderLogView } from "./logview.ts";
 import { renderCompareView } from "./compareview.ts";
-import type { CharSpan, MergeChunk } from "./model.ts";
+import type { CharPair, CharSpan, MergeChunk } from "./model.ts";
 import { languageMenu } from "./langmenu.ts";
 import { setLanguage } from "./panes.ts";
 import { installTheme, themeFromURL } from "./theme.ts";
 import "./styles.css";
-import { baseName, EXIT_ERROR, EXIT_OK } from "./util.ts";
+import { baseName, errorMessage, EXIT_ERROR, EXIT_OK } from "./util.ts";
 
 /**
  * Prefix of the event the backend emits when a window's close button is
@@ -52,30 +52,54 @@ function onWindowEvent(event: string, handler: (data: unknown) => void): Promise
   });
 }
 
-/** Calls handler with the path a file window opened from this list switched to. */
+/**
+ * Calls handler with the path a file window opened from this list switched
+ * to. A failure is only logged: the list then does not follow the switch
+ * (cosmetic; the switched window works).
+ */
 function onChildSwitched(handler: (path: string) => void): void {
   onWindowEvent(CHILD_SWITCHED, (data) => {
     if (typeof data === "string") handler(data);
   }).catch((err) => console.error("listening for switched files failed", err));
 }
 
-/** Tells the backend whether this window has unsaved edits. */
+/**
+ * Tells the backend whether this window has unsaved edits. A failure is
+ * only logged: the window's own close flow asks about its edits anyway,
+ * and a list's close asks when it cannot tell (mayCloseList).
+ */
 function reportDirty(dirty: boolean): void {
   Backend.SetDirty(dirty).catch((err) => console.error("reporting edits failed", err));
 }
 
-/** Routes this window's close button to handler (the backend's close guard). */
+/**
+ * Routes this window's close button to handler (the backend's close
+ * guard). If that fails, the close button would close the window without
+ * asking about unsaved edits: say so.
+ */
 function guardClose(handler: () => void): void {
   onWindowEvent(CLOSE_REQUESTED, () => {
+    // Unacknowledged, the backend lets the next close through after 2 s.
     Backend.CloseRequestSeen().catch((err) => console.error("acknowledging close failed", err));
     handler();
   })
     .then(() => Backend.GuardClose(true))
-    .catch((err) => console.error("guarding close failed", err));
+    .catch((err) =>
+      showError(
+        `The window's close button may close it without asking about unsaved changes (${errorMessage(err)}).\n\nUse Cancel or Close instead.`,
+      ),
+    );
 }
 
-function quit(code: number): void {
-  Backend.Quit(code).catch((err) => console.error("quit failed", err));
+/** Closes this window with code; false (after saying why) when the backend refused. */
+function quit(code: number): Promise<boolean> {
+  return Backend.Quit(code).then(
+    () => true,
+    (err) => {
+      showError(`Could not close the window: ${errorMessage(err)}`);
+      return false;
+    },
+  );
 }
 
 /** The generated Chunk type uses enums; the frontend logic uses string unions. */
@@ -91,6 +115,7 @@ function chunksOf(text: Texts): MergeChunk[] {
 function installLanguage(rendered: Rendered, text: Texts, version: string): (id: string) => void {
   let byHand = false;
   const apply = (id: string) =>
+    // Only logged: the panes stay plain text (cosmetic).
     setLanguage(rendered.views, id).catch((err) => console.error("loading the language failed", err));
   const picker = languageMenu(text.language, (id) => {
     byHand = true;
@@ -110,8 +135,9 @@ function installLanguage(rendered: Rendered, text: Texts, version: string): (id:
 /** The line endings in the status bar; a diff shows the focused pane's. */
 const eolText = document.createElement("span");
 
-function charDiff(left: string, right: string): Promise<CharSpan[]> {
-  return Backend.CharDiff(left, right).then((spans) => (spans ?? []) as unknown as CharSpan[]);
+/** The character differences of each pair, in one call (a pane's chunks). */
+function charDiffs(pairs: CharPair[]): Promise<CharSpan[][]> {
+  return Backend.CharDiffs(pairs).then((all) => (all ?? []).map((spans) => (spans ?? []) as unknown as CharSpan[]));
 }
 
 /** Sets the "theme" setting; it starts from the window URL (see internal/gui/options.go). */
@@ -131,13 +157,14 @@ async function main(): Promise<void> {
   const landLast = takeLandLast();
   Backend.Settings()
     .then((settings) => setTheme(settings?.theme))
+    // Only logged: the theme follows the window URL / system (cosmetic).
     .catch((err) => console.error("loading settings failed", err));
   let session: View;
   let version: string;
   try {
     [session, version] = await Promise.all([Backend.LoadSession(), Backend.Version()]);
   } catch (err) {
-    showError(`Could not load the files: ${err}`, () => quit(EXIT_ERROR));
+    showError(`Could not load the files: ${errorMessage(err)}`, () => quit(EXIT_ERROR));
     return;
   }
   document.title = `mergediff — ${session.title}`;
@@ -162,6 +189,7 @@ async function main(): Promise<void> {
         openChildren: () => Backend.OpenChildren().then((p) => p ?? []),
         guardClose,
         onEntrySaved: (handler) => {
+          // Only logged: it fails only with Window.Name, which guardClose reports.
           onWindowEvent(ENTRY_SAVED, handler).catch((err) => console.error("listening for saved files failed", err));
         },
       },
@@ -186,6 +214,7 @@ async function main(): Promise<void> {
         openChildren: () => Backend.OpenChildren().then((p) => p ?? []),
         copy: (text) => Clipboard.SetText(text),
         onChanged: (handler) => {
+          // Only logged: it fails only with Window.Name, which guardClose reports.
           onWindowEvent(CONFLICTS_CHANGED, handler).catch((err) => console.error("listening for changes failed", err));
         },
         guardClose,
@@ -274,7 +303,7 @@ async function main(): Promise<void> {
       right: { ...right, eol: text.rightEol || text.eol },
       chunks: chunksOf(text),
       compare: text.editable ? (l, r) => Backend.Compare(l, r).then((c) => (c ?? []) as unknown as MergeChunk[]) : undefined,
-      charDiff,
+      charDiffs,
       saveSide: (side, content, force) => Backend.SaveSide(side, content, force),
       openFile: (side) => Backend.OpenFile(side),
       copyChoices: (side) => Backend.CopyChoices(side).then((c) => c ?? []),
@@ -283,6 +312,7 @@ async function main(): Promise<void> {
       setTitle: (title) => {
         // The native title bar follows the window, not document.title.
         document.title = `mergediff — ${title}`;
+        // Only logged: a stale title bar is cosmetic.
         Window.SetTitle(document.title).catch((err) => console.error("setting the title failed", err));
       },
       close: () => quit(EXIT_OK),
@@ -316,7 +346,7 @@ async function main(): Promise<void> {
       {
         save: (result, force) => Backend.Save(result, force),
         quit,
-        charDiff,
+        charDiffs,
         guardClose,
         setDirty: reportDirty,
         copyChoices: () => Backend.CopyChoices("result").then((c) => c ?? []),

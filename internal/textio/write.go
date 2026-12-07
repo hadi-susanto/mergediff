@@ -52,9 +52,6 @@ func stampFrom(info fs.FileInfo, data []byte) Stamp {
 }
 
 // ReadFileStamp is ReadFile that also returns the stamp of the bytes read.
-// The modification time is taken from the open file before reading, so a
-// write landing during or after the read gives a newer time and Unchanged
-// compares checksums: the change cannot be missed.
 func ReadFileStamp(path string) (File, Stamp, error) {
 	fh, err := os.Open(path)
 	if err != nil {
@@ -77,9 +74,10 @@ func ReadFileStamp(path string) (File, Stamp, error) {
 }
 
 // Unchanged reports whether path still has the content s was taken from.
-// An equal size and modification time count as unchanged without reading
-// the file; otherwise the checksum decides, so touching a file does not
-// count as a change. A missing file has changed.
+// A different size has changed; otherwise the checksum decides, always:
+// an equal modification time proves nothing on filesystems with coarse
+// timestamps (FAT 2 s, HFS+ 1 s, some network mounts), and touching a
+// file does not count as a change. A missing file has changed.
 func (s Stamp) Unchanged(path string) (bool, error) {
 	info, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -90,9 +88,6 @@ func (s Stamp) Unchanged(path string) (bool, error) {
 	}
 	if info.Size() != s.Size {
 		return false, nil
-	}
-	if info.ModTime().Equal(s.ModTime) {
-		return true, nil
 	}
 	now, err := StampOf(path)
 	if err != nil {
@@ -126,8 +121,8 @@ func WriteFileAtomic(path, text string, eol EOL) (Stamp, error) {
 // bits; as a new file it gets a new inode and the current user as owner,
 // so other hard links keep the old content. A missing file is created
 // directly with perm less the umask (its directory must exist). On
-// failure an existing file is left as it was and no temporary file
-// remains.
+// failure an existing file is left as it was, a missing one stays
+// missing, and no temporary file remains.
 func ReplaceFile(path string, data []byte, perm fs.FileMode) error {
 	_, err := replaceFile(path, data, perm)
 	return err
@@ -193,22 +188,28 @@ func replaceFile(path string, data []byte, perm fs.FileMode) (fs.FileInfo, error
 
 // createFile writes data to the new file path (an error if it exists by
 // now), with perm less the umask, and syncs it. It returns the file's
-// info as written.
+// info as written. On failure the file is removed again.
 func createFile(path string, data []byte, perm fs.FileMode) (fs.FileInfo, error) {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := f.Write(data); err != nil {
-		f.Close()
-		return nil, fmt.Errorf("write %s: %w", path, err)
+	err = writeNew(f, data)
+	if cerr := f.Close(); err == nil {
+		err = cerr
 	}
-	if err := f.Sync(); err != nil {
-		f.Close()
-		return nil, fmt.Errorf("write %s: %w", path, err)
-	}
-	if err := f.Close(); err != nil {
+	if err != nil {
+		os.Remove(path) // ours: O_EXCL created it
 		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	return os.Stat(path)
+}
+
+// writeNew writes data to the new file f and syncs it (a variable so tests
+// can make it fail).
+var writeNew = func(f *os.File, data []byte) error {
+	if _, err := f.Write(data); err != nil {
+		return err
+	}
+	return f.Sync()
 }

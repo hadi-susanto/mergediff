@@ -2,7 +2,6 @@ package command
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/hadi-susanto/mergediff/internal/cliargs"
 	"github.com/hadi-susanto/mergediff/internal/githistory"
@@ -85,11 +84,8 @@ func newCompare(opt cliargs.Option, args []string) (Command, error) {
 		return nil, compareUsagef("compare takes two revisions at most, got %d (put PATHs after --)", len(revs))
 	}
 	for _, r := range revs {
-		if strings.HasPrefix(r, "^") {
-			return nil, compareUsagef("^REV is not supported: use A..B")
-		}
-		if r == "" {
-			return nil, compareUsagef("compare: an empty revision")
+		if msg := revProblem("compare", r); msg != "" {
+			return nil, compareUsagef("%s", msg)
 		}
 	}
 	a, b, three, isRange := githistory.SplitRange(revs[0])

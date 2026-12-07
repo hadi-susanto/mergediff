@@ -263,7 +263,7 @@ func (s *ShowSession) OpenFile(parent int, path string) (*DiffSession, error) {
 	}
 	g := &gitFile{rev: s.commit.Short, hash: s.commit.Hash}
 	if pc.from != "" {
-		g.oldRev = shortHash(pc.from)
+		g.oldRev = s.commit.ParentShorts[parent]
 	}
 	return openGitFile(s.repo, pc.from, s.commit.Hash, pc.raw, pc.files, path, g, s.commit.Short)
 }
@@ -328,9 +328,6 @@ func openGitFile(repo *githistory.Repo, from, to string, raw []githistory.Change
 		git: g,
 	}, nil
 }
-
-// shortHash is a full hash's first seven characters.
-func shortHash(h string) string { return h[:min(7, len(h))] }
 
 // RowCopyChoices lists the copy choices for the listed file at path: its
 // name, its path in the repository and its path at the commit.

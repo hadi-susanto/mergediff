@@ -306,3 +306,71 @@ func TestWrongModeCalls(t *testing.T) {
 		t.Errorf("DirEntries from a diff window = %v, want errWrongMode", err)
 	}
 }
+
+// TestChildCreatedAfterParentClosed: a parent that closes while its child
+// window is being created (registered, no handle yet) still takes the child
+// with it.
+func TestChildCreatedAfterParentClosed(t *testing.T) {
+	w, created, _ := fakeWindows()
+	w.openMain(newWindowState(diffSession()))
+	if err := w.openChild(mainWindowName, "log:a..b", diffSession()); err != nil { // child-1, a list
+		t.Fatal(err)
+	}
+	inner := w.newWindow
+	w.newWindow = func(name string, sess session.Session, win *window) windowHandle {
+		if name == "child-2" {
+			created["child-1"].Close() // the parent closes in the gap
+		}
+		return inner(name, sess, win)
+	}
+	if err := w.openChild("child-1", "show:abc", diffSession()); err != nil {
+		t.Fatal(err)
+	}
+	if c := created["child-2"]; c == nil || c.closed != 1 {
+		t.Fatalf("child-2 = %+v, want it closed once", c)
+	}
+	if _, err := w.byName("child-2"); !errors.Is(err, errUnknownWindow) {
+		t.Errorf("child-2 still registered: %v", err)
+	}
+}
+
+// closingSession is a session with background work: Close counts calls.
+type closingSession struct {
+	fakeSession
+	closes int
+}
+
+func (c *closingSession) Close() { c.closes++ }
+
+// TestClosedStopsSession: a window's session is closed once when the window
+// closes (a Log window's count stops).
+func TestClosedStopsSession(t *testing.T) {
+	w, created, _ := fakeWindows()
+	w.openMain(newWindowState(diffSession()))
+	sess := &closingSession{fakeSession: *diffSession()}
+	if err := w.openChild(mainWindowName, "log:a..b", sess); err != nil {
+		t.Fatal(err)
+	}
+	created["child-1"].Close()
+	w.closed("child-1") // a second report changes nothing
+	if sess.closes != 1 {
+		t.Errorf("Close called %d times, want 1", sess.closes)
+	}
+}
+
+// TestShutdownStopsSessions: quitting from the main window ends Wails with
+// no closing event per window, so Run closes the sessions still open.
+func TestShutdownStopsSessions(t *testing.T) {
+	w, _, _ := fakeWindows()
+	main := &closingSession{fakeSession: *diffSession()}
+	w.openMain(newWindowState(main))
+	child := &closingSession{fakeSession: *diffSession()}
+	if err := w.openChild(mainWindowName, "log:a..b", child); err != nil {
+		t.Fatal(err)
+	}
+	w.shutdown()
+	w.closed(mainWindowName) // a late closing event changes nothing
+	if main.closes != 1 || child.closes != 1 {
+		t.Errorf("Close called main %d, child %d times; want 1 each", main.closes, child.closes)
+	}
+}

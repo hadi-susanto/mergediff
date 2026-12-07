@@ -108,7 +108,10 @@ func Run(sess session.Session, cfg config.Config, opts Options) int {
 	}
 	wins.openMain(win)
 
-	if err := wails.Run(); err != nil {
+	err := wails.Run()
+	// Stop background git before main exits (a Log window's count).
+	wins.shutdown()
+	if err != nil {
 		opts.OnError(err)
 		return command.ExitError
 	}

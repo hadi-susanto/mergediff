@@ -14,6 +14,7 @@ import {
   CODE_CHANGED_ON_DISK,
   editable,
   errorCode,
+  exclusive,
   hasLoad,
   hasSave,
   Modified,
@@ -38,7 +39,7 @@ import {
 } from "./highlight.ts";
 import { installShortcuts } from "./keys.ts";
 import type { Rendered } from "./merge.ts";
-import { sliceLines, splitLines, type CharSpan, type MergeChunk } from "./model.ts";
+import { sliceLines, splitLines, type CharPair, type CharSpan, type MergeChunk } from "./model.ts";
 import { mapLines, step, type Direction } from "./nav.ts";
 import { loadSpecs } from "./docload.ts";
 import { fileEdge, type FileEdgeBackend } from "./fileedge.ts";
@@ -65,7 +66,8 @@ export interface DiffViewOptions {
   chunks: MergeChunk[];
   /** Compares the two texts again (Refresh); editable kinds only. */
   compare?: (left: string, right: string) => Promise<MergeChunk[]>;
-  charDiff(left: string, right: string): Promise<CharSpan[]>;
+  /** The character differences of each pair, in one call. */
+  charDiffs(pairs: CharPair[]): Promise<CharSpan[][]>;
   /** Writes a pane (backend SaveSide); rejects with an error code when refused. */
   saveSide?(side: DiffSide, text: string, force: boolean): Promise<void>;
   /**
@@ -196,8 +198,9 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   }
 
   // Save, per pane: the backend writes the file, or refuses with a reason
-  // (scratch text, a side missing in a directory comparison).
-  const save = async (i: number, trigger: SaveTrigger, force = false): Promise<boolean> => {
+  // (scratch text, a side missing in a directory comparison). One at a time
+  // per pane: a second click or Ctrl+S meanwhile does nothing.
+  const saveNow = async (i: number, trigger: SaveTrigger, force = false): Promise<boolean> => {
     if (!o.saveSide) return false;
     const side = SIDES[i];
     const pane = i === 0 ? left : right;
@@ -208,7 +211,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
       if (errorCode(err) === CODE_CHANGED_ON_DISK) {
         const name = pane.title.textContent;
         if (await confirmDialog(`${name} changed on disk since it was opened. Overwrite it?`, "Overwrite", "Cancel"))
-          return save(i, trigger, true);
+          return saveNow(i, trigger, true);
         return false;
       }
       const shown = saveErrorDisplay(paneLabel(side), err, trigger);
@@ -222,6 +225,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     o.status(`Saved ${pane.title.textContent}`);
     return true;
   };
+  const save = exclusive(saveNow, false);
 
   // Before the window lets its files go (closing, moving to the list's
   // next file): each file pane with unsaved edits, left first, asks Save,
@@ -397,6 +401,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
         inList = a.inList;
         for (const b of navButtons) b.disabled = starts.length === 0 && !inList;
       })
+      // Only logged: the ↑ / ↓ buttons then follow the changes alone.
       .catch((err) => console.error("asking for the list failed", err));
   }
 
@@ -456,12 +461,13 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     setStarts(chunks.filter((c) => c.kind !== "unchanged").map((c) => c.remote.start));
     sync.invalidate();
     sync.alignTo(1);
-    paintCharMarks(chunks, views[0].state.doc, views[1].state.doc, o.charDiff)
+    paintCharMarks(chunks, views[0].state.doc, views[1].state.doc, o.charDiffs)
       .then(([l, r]) => {
         if (gen !== generation) return; // edited or compared again meanwhile
         views[0].dispatch({ effects: setCharMarks.of(l) });
         views[1].dispatch({ effects: setCharMarks.of(r) });
       })
+      // Only logged: character highlights are cosmetic; the line diff stands.
       .catch((err) => console.error("character diff failed", err));
     const summary = diffSummary(chunks);
     o.status(summary);
@@ -481,18 +487,20 @@ async function paintCharMarks(
   chunks: readonly MergeChunk[],
   leftDoc: Text,
   rightDoc: Text,
-  charDiff: DiffViewOptions["charDiff"],
+  charDiffs: DiffViewOptions["charDiffs"],
 ) {
   const leftLines = splitLines(leftDoc.toString());
   const rightLines = splitLines(rightDoc.toString());
   const modified = chunks.filter((c) => c.kind !== "unchanged" && diffClass(c) === "modified");
-  const results = await Promise.all(
-    modified.map((c) => charDiff(sliceLines(leftLines, c.local), sliceLines(rightLines, c.remote))),
-  );
+  // One call for the comparison, not one per chunk.
+  const results =
+    modified.length === 0
+      ? []
+      : await charDiffs(modified.map((c) => ({ left: sliceLines(leftLines, c.local), right: sliceLines(rightLines, c.remote) })));
   const inputs = (doc: Text, kind: CharSpan["kind"]): CharMarkInput[] =>
     modified.map((c, i) => ({
       offset: lineOffset(doc, (kind === "delete" ? c.local : c.remote).start),
-      spans: results[i],
+      spans: results[i] ?? [],
       kind,
       cls: "md-char-modified",
     }));

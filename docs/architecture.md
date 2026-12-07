@@ -201,7 +201,8 @@ Standard Wails v3 project layout: `package main` at the repo root, built by
   compiles before the frontend is built; `go vet ./...` and `go test ./...`
   must work on a fresh clone.
 - **Exit codes:** Wails has no "quit with code" API. The bound `Quit(code)`
-  stores the code in the window's state and closes the window; for the main
+  stores the code in the window's state (the first call's code: a later
+  `Quit` closes again but keeps it) and closes the window; for the main
   window `gui.Run` returns the session's `ExitCode` after the Wails app ends,
   and `main` calls `os.Exit` with it.
 
@@ -235,6 +236,14 @@ reach another window's session.)
   **switch** to another of the list's files (`SwitchFile`): its session is
   replaced (`window.session()` / `switchTo`, under the window's lock) and
   its key changes (`entry:a` → `entry:b`), so locks and saves follow.
+- A session with background work implements the optional `Close()`
+  (`LogSession`, `RevCompareSession`: their counts). `Windows.closed` calls
+  it once when the window closes, which kills the running git through its
+  context (`gitexec.Run(ctx, …)`) and waits (at most 3 s) for the count to
+  return; a reload (F5) stops the count it replaces. The main window's
+  `Quit` ends Wails with no closing event per window, so `gui.Run` calls
+  `Windows.shutdown` after `wails.Run` returns: it closes every session
+  still open before `main` exits.
 - Wails delivers custom events to **every** window, so per-window events
   carry the window name (`events.go`): `mergediff:close-requested:<name>`;
   the frontend gets its name with `Window.Name()`.
@@ -287,7 +296,7 @@ its paths, `1` some, `2` when Git fails; a `Quit(2)` stays `2`).
 ```go
 // All on *Windows; ctx is the calling window.
 LoadSession(ctx) (session.View, error)
-CharDiff(left, right string) []Span       // Span is defined in internal/diff
+CharDiffs(pairs []TextPair) [][]Span      // each pair's character spans, one call per pane (Span: internal/diff)
 Save(ctx, result string, force bool) error // merge: writes MERGED with original line endings; resolve: refuses a file changed on disk since the window opened or last saved (ErrChangedOnDisk, code changedOnDisk) unless force
 Quit(ctx, code int) error                 // closes the window; the main window exits with code
 Version() string                          // build version for the status bar
@@ -448,7 +457,10 @@ compare → log → show → a Show window's files.
 
 **`internal/gitexec` and `internal/githistory`** (no Wails imports):
 `gitexec` is the one place git is run (`-C <dir> -c core.quotepath=off
---literal-pathspecs`, `LC_ALL=C`) and finds the working tree; `gitconflict`
+-c log.showSignature=false -c log.follow=false --literal-pathspecs`,
+`LC_ALL=C`: the user's `log.showSignature` would print a signature line
+before each commit, and `log.follow` would make `git log` but not
+`rev-list --count` follow a path through renames) and finds the working tree; `gitconflict`
 embeds its `Repo`. `githistory` runs only read commands
 (`rev-parse`, `log`, `rev-list`, `merge-base`, `symbolic-ref`, `diff-tree`,
 `cat-file`, `hash-object` on stdin): a test
@@ -458,8 +470,8 @@ every method. `Changes` is `diff-tree -r -z -M --raw` joined with `--numstat
 decorations are read with `--decorate=full` so a branch with a slash is not
 mistaken for a remote.
 
-**`internal/gitconflict`** (no Wails imports): every call is
-`git -C <top> -c core.quotepath=off --literal-pathspecs …` with `LC_ALL=C`.
+**`internal/gitconflict`** (no Wails imports): every call goes through
+`gitexec.Run` (above).
 Allowed write commands: `checkout --ours|--theirs`, `add`, `rm`, and writing
 a merged file; nothing else changes the repository. `Accept` and
 `SaveMerged` run one at a time (`Repo.writes`: index.lock). An absolute
@@ -470,7 +482,13 @@ Windows' command-line limit. `Sides` is the only
 place that knows the rebase swap. `Repo.Edited` re-merges the stages with
 `git merge-file -p` in temporary files (never the working tree) and compares
 with the file, marker labels and CRs ignored; a file equal to a stage is
-not edited.
+not edited. It reads each stage once (the stages it compared are the ones
+it merges) and `merge.conflictStyle` once per `Repo`. `Repo.Operation` is
+cached until a state file changes (`opCache`: the contents of `HEAD`,
+`MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `REBASE_HEAD` and a rebase
+directory's `head-name`, `onto`, `orig-head`, `applying`), so the Conflicts
+window's calls (every row selection asks) run no `rev-parse`, `symbolic-ref`
+or `name-rev` while Git's state is unchanged.
 
 **Close guard:** in merge mode, diffs of files, directory diffs and the
 Conflicts window the frontend calls `GuardClose(true)` once it

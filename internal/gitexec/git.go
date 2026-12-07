@@ -4,19 +4,26 @@
 //
 // Git always runs through exec (never a shell) as
 //
-//	git -C <dir> -c core.quotepath=off --literal-pathspecs ...
+//	git -C <dir> -c core.quotepath=off -c log.showSignature=false \
+//	    -c log.follow=false --literal-pathspecs ...
 //
-// with LC_ALL=C, paths after "--" and -z output where Git offers it.
+// with LC_ALL=C, paths after "--" and -z output where Git offers it. The
+// pinned settings are those of the user's config that would change the
+// output callers parse: log.showSignature prints a signature line before
+// each commit, and log.follow makes git log (but not rev-list --count)
+// follow a single path through renames.
 package gitexec
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 var (
@@ -70,22 +77,40 @@ func Env() []string {
 	return append(env, "LC_ALL=C")
 }
 
+// fixedOptions come before every command's own arguments (see the package
+// doc).
+var fixedOptions = []string{
+	"-c", "core.quotepath=off",
+	"-c", "log.showSignature=false",
+	"-c", "log.follow=false",
+	"--literal-pathspecs",
+}
+
+// waitDelay is how long Run waits for git's output pipes to close after
+// ctx ends and git is killed (a child git started may keep them open).
+const waitDelay = 2 * time.Second
+
 // Run runs the git executable at exe in dir (as -C dir) with args and
-// returns its standard output. stdin may be nil.
-func Run(exe, dir string, stdin io.Reader, args ...string) ([]byte, error) {
-	full := make([]string, 0, len(args)+6)
+// returns its standard output. stdin may be nil. When ctx ends, git is
+// killed and the error wraps ctx.Err().
+func Run(ctx context.Context, exe, dir string, stdin io.Reader, args ...string) ([]byte, error) {
+	full := make([]string, 0, len(args)+len(fixedOptions)+2)
 	if dir != "" {
 		full = append(full, "-C", dir)
 	}
-	full = append(full, "-c", "core.quotepath=off", "--literal-pathspecs")
+	full = append(full, fixedOptions...)
 	full = append(full, args...)
-	cmd := exec.Command(exe, full...)
+	cmd := exec.CommandContext(ctx, exe, full...)
+	cmd.WaitDelay = waitDelay
 	cmd.Env = Env()
 	cmd.Stdin = stdin
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
+		if cerr := ctx.Err(); cerr != nil {
+			err = cerr // killed: say why, not "signal: killed"
+		}
 		return stdout.Bytes(), &Error{Args: args, Stderr: stderr.String(), Err: err}
 	}
 	return stdout.Bytes(), nil

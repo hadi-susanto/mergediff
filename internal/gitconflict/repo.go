@@ -19,6 +19,13 @@ type Repo struct {
 	// SaveMerged): the Conflicts window and its merge windows call them
 	// concurrently, and two at once fail on Git's index.lock.
 	writes sync.Mutex
+
+	// The merge style Edited merges with (conflictStyle).
+	styleOnce sync.Once
+	style     string
+
+	// op caches Operation while Git's state files stay the same.
+	op opCache
 }
 
 // Open finds the Git working tree that contains dir. It fails with

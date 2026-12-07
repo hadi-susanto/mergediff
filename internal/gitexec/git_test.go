@@ -1,6 +1,7 @@
 package gitexec
 
 import (
+	"context"
 	"errors"
 	"os/exec"
 	"reflect"
@@ -37,10 +38,25 @@ func TestRunErrorKeepsStderr(t *testing.T) {
 	if err != nil {
 		t.Skip("git not installed")
 	}
-	_, err = Run(exe, t.TempDir(), nil, "rev-parse", "--verify", "no-such-ref")
+	_, err = Run(context.Background(), exe, t.TempDir(), nil, "rev-parse", "--verify", "no-such-ref")
 	var ge *Error
 	if !errors.As(err, &ge) || len(ge.Args) == 0 || ge.Args[0] != "rev-parse" {
 		t.Fatalf("Run error = %v, want *Error for rev-parse", err)
+	}
+}
+
+// TestRunCancelled: an ended context stops git, and the error says so.
+func TestRunCancelled(t *testing.T) {
+	exe, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("git not installed")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err = Run(ctx, exe, t.TempDir(), nil, "version")
+	var ge *Error
+	if !errors.Is(err, context.Canceled) || !errors.As(err, &ge) {
+		t.Fatalf("Run with a cancelled context = %v, want *Error wrapping context.Canceled", err)
 	}
 }
 

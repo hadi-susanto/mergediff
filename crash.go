@@ -5,7 +5,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
+
+	"github.com/hadi-susanto/mergediff/internal/command"
 )
 
 // crashDir returns the directory crash logs are written to. It is a variable
@@ -32,6 +35,8 @@ func reportCrash(stderr io.Writer, what string, value any, stack []byte) {
 	fmt.Fprintf(stderr, "mergediff: crash log written to %s\n", path)
 }
 
+// writeCrashLog writes report to a new file named by now and the process
+// id; it never writes over an existing log.
 func writeCrashLog(report string, now time.Time) (string, error) {
 	dir, err := crashDir()
 	if err != nil {
@@ -41,10 +46,50 @@ func writeCrashLog(report string, now time.Time) (string, error) {
 		return "", err
 	}
 	// No ':' in the name: it is not allowed in Windows file names.
-	name := "crash-" + now.UTC().Format("20060102-150405.000") + ".log"
+	name := fmt.Sprintf("crash-%s-%d.log", now.UTC().Format("20060102-150405.000000000"), os.Getpid())
 	path := filepath.Join(dir, name)
-	if err := os.WriteFile(path, []byte(report), 0o644); err != nil {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return "", err
+	}
+	_, err = f.WriteString(report)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
 		return "", err
 	}
 	return path, nil
+}
+
+// crasher reports the first crash and exits; a crash in another goroutine
+// meanwhile (several workers hitting one bug) waits for that exit instead
+// of interleaving its report with the first.
+type crasher struct {
+	once   sync.Once
+	stderr io.Writer
+	exit   func(code int)
+	wait   func() // blocks until the process exits
+}
+
+// crashes is the process's crasher: every panic and fatal error goes
+// through it.
+var crashes = &crasher{
+	stderr: os.Stderr,
+	exit:   os.Exit,
+	wait:   func() { select {} },
+}
+
+// crash reports value and stack (what says where it happened) and exits
+// with command.ExitError; only the first call reports.
+func (c *crasher) crash(what string, value any, stack []byte) {
+	first := false
+	c.once.Do(func() {
+		first = true
+		reportCrash(c.stderr, what, value, stack)
+		c.exit(command.ExitError)
+	})
+	if !first {
+		c.wait()
+	}
 }

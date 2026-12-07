@@ -4,6 +4,7 @@ import { Compartment, EditorState, Prec, type Extension } from "@codemirror/stat
 import { EditorView, keymap, lineNumbers, type Command, type KeyBinding } from "@codemirror/view";
 import { loadLanguage, syntaxColours } from "./languages.ts";
 import { editableHistory } from "./docload.ts";
+import { newestWins } from "./util.ts";
 
 /** A titled editor pane. */
 export interface Pane {
@@ -90,19 +91,26 @@ export function searchActions(views: readonly EditorView[], fallback: EditorView
   };
 }
 
+/** Loads a language; a load overtaken by a later pick resolves to null. */
+const loadNewestLanguage = newestWins(async (id: string): Promise<Extension | null> => {
+  try {
+    return await loadLanguage(id);
+  } catch (err) {
+    console.error(`loading language ${id} failed`, err);
+    return null;
+  }
+});
+
 /**
  * Loads the language for id and applies it to every view. "", unknown ids
  * and load failures make the panes plain text (also switching back from a
- * language set before).
+ * language set before). When another language is asked for before this one
+ * has loaded, the later one wins whichever loads first.
  */
 export async function setLanguage(views: readonly EditorView[], id: string): Promise<void> {
-  let ext: Extension | null = null;
-  try {
-    ext = await loadLanguage(id);
-  } catch (err) {
-    console.error(`loading language ${id} failed`, err);
-  }
-  for (const view of views) view.dispatch({ effects: languageSlot.reconfigure(ext ?? []) });
+  const loaded = await loadNewestLanguage(id);
+  if (!loaded) return;
+  for (const view of views) view.dispatch({ effects: languageSlot.reconfigure(loaded.value ?? []) });
 }
 
 // Only "\n" separates lines. CodeMirror would otherwise also split on a lone

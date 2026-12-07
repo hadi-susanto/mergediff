@@ -8,6 +8,8 @@ import {
   filterCommits,
   filterNote,
   keepSelection,
+  LOAD_ALL_CAP,
+  loadAllCount,
   metaText,
   pillText,
   rangeText,
@@ -162,5 +164,16 @@ describe("commitCopyChoices", () => {
         ["hash-subject", "Hash and subject", "8b2f6a3 Fix it"],
       ],
     );
+  });
+});
+
+describe("loadAllCount", () => {
+  it("asks for the rest up to the cap", () => {
+    assert.equal(loadAllCount(200, false), LOAD_ALL_CAP - 200);
+  });
+  it("asks for nothing once complete or at the cap", () => {
+    assert.equal(loadAllCount(200, true), 0);
+    assert.equal(loadAllCount(LOAD_ALL_CAP, false), 0);
+    assert.equal(loadAllCount(LOAD_ALL_CAP + 5, false), 0);
   });
 });

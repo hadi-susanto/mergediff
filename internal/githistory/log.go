@@ -1,6 +1,7 @@
 package githistory
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strconv"
@@ -55,10 +56,9 @@ func (r *Repo) ParseRange(spec string) (Range, error) {
 		return rg, nil
 	}
 	rg.Tips = []string{left, right}
-	// No merge base (unrelated histories): exit 1, nothing to exclude.
-	out, err := r.Git("merge-base", "--all", left, right)
-	if err == nil {
-		rg.Exclude = strings.Fields(string(out))
+	// No merge base (unrelated histories): nothing to exclude.
+	if rg.Exclude, err = r.mergeBases(left, right); err != nil {
+		return Range{}, err
 	}
 	return rg, nil
 }
@@ -125,9 +125,10 @@ func (r *Repo) Commits(rg Range, specs []string, skip, n int) ([]Commit, error) 
 }
 
 // Count returns the number of commits in rg (touching specs, when given).
-func (r *Repo) Count(rg Range, specs []string) (int, error) {
+// Counting a long history takes a while: ctx stops it.
+func (r *Repo) Count(ctx context.Context, rg Range, specs []string) (int, error) {
 	args := append(append(append([]string{"rev-list", "--count"}, rg.revArgs()...), "--"), specs...)
-	out, err := r.Git(args...)
+	out, err := r.GitContext(ctx, args...)
 	if err != nil {
 		return 0, err
 	}

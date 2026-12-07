@@ -7,6 +7,7 @@ import {
   CODE_NOT_SAVEABLE,
   editable,
   errorCode,
+  exclusive,
   hasLoad,
   hasSave,
   Modified,
@@ -129,5 +130,33 @@ describe("unsavedEntriesText", () => {
       unsavedEntriesText(["a.txt", "b.txt"]),
       "2 files have unsaved edits:\na.txt\nb.txt\n\nClose anyway and discard all of them?",
     );
+  });
+});
+
+describe("exclusive", () => {
+  it("runs one call per key at a time", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const calls: number[] = [];
+    const save = exclusive(async (i: number) => {
+      calls.push(i);
+      await gate;
+      return true;
+    }, false);
+    const first = save(0);
+    assert.equal(await save(0), false); // busy: not run
+    const other = save(1); // another pane runs
+    release();
+    assert.equal(await first, true);
+    assert.equal(await other, true);
+    assert.deepEqual(calls, [0, 1]);
+    assert.equal(await save(0), true); // free again
+  });
+  it("frees the key when the call fails", async () => {
+    const f = exclusive(async () => {
+      throw new Error("x");
+    }, "busy");
+    await assert.rejects(f(0));
+    await assert.rejects(f(0));
   });
 });

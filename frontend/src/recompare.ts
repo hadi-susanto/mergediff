@@ -29,6 +29,7 @@ export class Recompare {
   private running = false;
   private pending = false; // edited during a comparison
   private asked = false; // F5 during a comparison: compare again right after it
+  private waiting: (() => void)[] = []; // now() calls waiting for that comparison
   private delay = DELAY;
   private stopped = false;
   private readonly run: () => Promise<void>;
@@ -66,7 +67,11 @@ export class Recompare {
     }, this.delay);
   }
 
-  /** Compare now (F5, Refresh), whether automatic or not. */
+  /**
+   * Compare now (F5, Refresh, Load), whether automatic or not. Resolves once
+   * a comparison started after this call has finished: during a comparison,
+   * the one run right after it (the texts may have changed meanwhile).
+   */
   async now(): Promise<void> {
     if (this.timer !== null) {
       this.clock.clearTimeout(this.timer);
@@ -78,18 +83,29 @@ export class Recompare {
   /** now: asked for (F5), so one asked for during a run is never dropped. */
   private async start(now: boolean): Promise<void> {
     if (this.running) {
-      if (now) this.asked = true;
-      else this.pending = true;
-      return;
+      if (!now) {
+        this.pending = true;
+        return;
+      }
+      this.asked = true;
+      return new Promise<void>((resolve) => this.waiting.push(resolve));
     }
     this.running = true;
     const t0 = this.clock.now();
+    let failure: { err: unknown } | null = null;
     try {
       await this.run();
+    } catch (err) {
+      failure = { err }; // after the comparison asked for meanwhile
     } finally {
       this.running = false;
     }
-    const took = this.clock.now() - t0;
+    await this.after(this.clock.now() - t0);
+    if (failure) throw failure.err;
+  }
+
+  /** What follows a comparison that took took ms. */
+  private async after(took: number): Promise<void> {
     if (took > TOO_SLOW && !this.stopped) {
       this.stopped = true;
       this.pending = false;
@@ -102,7 +118,16 @@ export class Recompare {
       // then thrown away): compare again now, even in manual mode.
       this.asked = false;
       this.pending = false;
-      await this.start(true);
+      const waiting = this.waiting;
+      this.waiting = [];
+      try {
+        await this.start(true);
+      } catch {
+        // Released either way below; run reports its own errors (diffview's
+        // compareNow shows them in the status bar and never throws).
+      } finally {
+        for (const resolve of waiting) resolve();
+      }
     } else if (this.pending) {
       this.pending = false;
       if (!this.stopped) this.edited();

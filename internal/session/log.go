@@ -1,6 +1,7 @@
 package session
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
@@ -39,9 +40,22 @@ type LogSession struct {
 	commits []githistory.Commit // the first len(commits) of the range
 	listed  map[string]int      // hash → index in commits
 	done    bool                // every commit is loaded
+	gen     int                 // counts reloads: a read from before one is dropped
 	count   *logCount           // the range's size, counted in the background
 	shows   map[string]*ShowSession
 	recent  []string // hashes in shows, least recently used first
+
+	// life ends when the window closes (Close); stopCount stops the
+	// running background count (a reload starts another).
+	life      context.Context
+	end       context.CancelFunc
+	stopCount context.CancelFunc
+}
+
+// countCommits counts a range in the background (a variable so tests can
+// hold a count until it is stopped).
+var countCommits = func(ctx context.Context, repo *githistory.Repo, rg githistory.Range, specs []string) (int, error) {
+	return repo.Count(ctx, rg, specs)
 }
 
 // logCount is one background count; ready is closed when n or err is set.
@@ -120,7 +134,9 @@ func newLogSession(repo *githistory.Repo, spec string, specs []string, limit int
 		specs: specs,
 		limit: limit,
 	}
+	s.life, s.end = context.WithCancel(context.Background())
 	if err := s.reload(); err != nil {
+		s.end()
 		return nil, err
 	}
 	return s, nil
@@ -137,31 +153,41 @@ func (s *LogSession) Info() LogInfo {
 	return LogInfo{Range: s.spec, Paths: append([]string{}, s.specs...), Limit: s.limit}
 }
 
-// reload resolves the range again, drops everything read and reads the
-// first page; the count starts again in the background.
+// reload resolves the range again, reads its first page and only then
+// replaces what was read, so a failure leaves the window as it was; the
+// count starts again in the background.
 func (s *LogSession) reload() error {
 	rg, err := s.repo.ParseRange(s.spec)
 	if err != nil {
 		return err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.rg = rg
-	s.commits, s.listed, s.done = nil, map[string]int{}, false
-	s.shows, s.recent = map[string]*ShowSession{}, nil
-	if err := s.loadLocked(LogPageSize); err != nil {
+	commits, done, err := s.read(rg, nil, LogPageSize)
+	if err != nil {
 		return err
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.gen++
+	s.rg, s.commits, s.done = rg, nil, done
+	s.listed = map[string]int{}
+	s.appendLocked(commits)
+	s.shows, s.recent = map[string]*ShowSession{}, nil
 	c := &logCount{ready: make(chan struct{})}
 	s.count = c
-	repo, specs, limit, done, n := s.repo, s.specs, s.limit, s.done, len(s.commits)
+	if s.stopCount != nil {
+		s.stopCount()
+	}
+	ctx, stop := context.WithCancel(s.life)
+	s.stopCount = stop
+	repo, specs, limit, n := s.repo, s.specs, s.limit, len(s.commits)
 	crash.Go(func() {
 		defer close(c.ready)
+		defer stop()
 		if done { // the first page was all of it
 			c.n = n
 			return
 		}
-		c.n, c.err = repo.Count(rg, specs)
+		c.n, c.err = countCommits(ctx, repo, rg, specs)
 		if limit > 0 && c.n > limit {
 			c.n = limit
 		}
@@ -173,27 +199,64 @@ func (s *LogSession) reload() error {
 // what was read (F5).
 func (s *LogSession) Refresh() error { return s.reload() }
 
-// loadLocked reads commits until the list has at least want of them, the
-// range ends or the limit is reached. s.mu is held.
-func (s *LogSession) loadLocked(want int) error {
+// read returns the commits of rg after have until there are at least want
+// in all, the range ends or the limit is reached, and whether the list is
+// then complete. It reads Git without holding s.mu.
+func (s *LogSession) read(rg githistory.Range, have []githistory.Commit, want int) ([]githistory.Commit, bool, error) {
 	if s.limit > 0 {
 		want = min(want, s.limit)
 	}
-	for !s.done && len(s.commits) < want {
-		n := min(want-len(s.commits), LogLoadAllCap)
-		page, err := s.repo.Commits(s.rg, s.specs, len(s.commits), n)
+	var out []githistory.Commit
+	for len(have)+len(out) < want {
+		n := min(want-len(have)-len(out), LogLoadAllCap)
+		page, err := s.repo.Commits(rg, s.specs, len(have)+len(out), n)
+		if err != nil {
+			return nil, false, err
+		}
+		out = append(out, page...)
+		if len(page) < n {
+			return out, true, nil
+		}
+	}
+	return out, s.limit > 0 && len(have)+len(out) >= s.limit, nil
+}
+
+// appendLocked adds commits to the list. s.mu is held.
+func (s *LogSession) appendLocked(commits []githistory.Commit) {
+	for _, c := range commits {
+		s.listed[c.Hash] = len(s.commits)
+		s.commits = append(s.commits, c)
+	}
+}
+
+// load reads commits until the list has at least want of them or is
+// complete. Git is read without holding s.mu, so the window's other calls
+// do not wait for a long read; what was read is kept only if the list did
+// not change meanwhile (a reload, or another read), otherwise it reads
+// again from the list as it is now.
+func (s *LogSession) load(want int) error {
+	if s.limit > 0 {
+		want = min(want, s.limit)
+	}
+	for {
+		s.mu.Lock()
+		if s.done || len(s.commits) >= want {
+			s.mu.Unlock()
+			return nil
+		}
+		gen, rg, have := s.gen, s.rg, s.commits
+		s.mu.Unlock()
+		more, done, err := s.read(rg, have, want)
 		if err != nil {
 			return err
 		}
-		for _, c := range page {
-			s.listed[c.Hash] = len(s.commits)
-			s.commits = append(s.commits, c)
+		s.mu.Lock()
+		if s.gen == gen && len(s.commits) == len(have) {
+			s.appendLocked(more)
+			s.done = done
 		}
-		if len(page) < n || (s.limit > 0 && len(s.commits) >= s.limit) {
-			s.done = true
-		}
+		s.mu.Unlock()
 	}
-	return nil
 }
 
 // Commits returns up to n listed commits from offset, reading more from Git
@@ -202,12 +265,12 @@ func (s *LogSession) Commits(offset, n int) (CommitPage, error) {
 	if offset < 0 || n < 0 {
 		return CommitPage{}, fmt.Errorf("commits %d+%d: out of range", offset, n)
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	end := min(offset+n, LogLoadAllCap)
-	if err := s.loadLocked(end); err != nil {
+	if err := s.load(end); err != nil {
 		return CommitPage{}, err
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	page := CommitPage{Commits: []CommitRow{}, Total: -1}
 	for i := offset; i < min(end, len(s.commits)); i++ {
 		page.Commits = append(page.Commits, commitRow(s.commits[i]))
@@ -235,13 +298,33 @@ func commitRow(c githistory.Commit) CommitRow {
 }
 
 // Count waits for the background count and returns the number of commits in
-// the range (at most the limit).
+// the range (at most the limit). A count replaced while waiting (Refresh)
+// is followed by the new one.
 func (s *LogSession) Count() (int, error) {
+	for {
+		s.mu.Lock()
+		c := s.count
+		s.mu.Unlock()
+		<-c.ready
+		s.mu.Lock()
+		current := c == s.count
+		s.mu.Unlock()
+		if current {
+			return c.n, c.err
+		}
+	}
+}
+
+// Close stops the background count and waits for it to end (waitStopped);
+// the window has closed.
+func (s *LogSession) Close() {
+	s.end()
 	s.mu.Lock()
 	c := s.count
 	s.mu.Unlock()
-	<-c.ready
-	return c.n, c.err
+	if c != nil {
+		waitStopped(c.ready)
+	}
 }
 
 // show returns the Show session of the listed commit hash, keeping the

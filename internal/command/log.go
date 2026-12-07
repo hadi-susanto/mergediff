@@ -3,7 +3,6 @@ package command
 import (
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/hadi-susanto/mergediff/internal/cliargs"
 	"github.com/hadi-susanto/mergediff/internal/session"
@@ -85,8 +84,8 @@ func newLog(opt cliargs.Option, args []string) (Command, error) {
 	}
 	l := Log{paths: paths, limit: opt.MaxCount(), settings: opt.Settings()}
 	if len(ranges) == 1 {
-		if strings.HasPrefix(ranges[0], "^") {
-			return nil, logUsagef("^REV is not supported: use A..B")
+		if msg := revProblem("log", ranges[0]); msg != "" {
+			return nil, logUsagef("%s", msg)
 		}
 		l.spec = ranges[0]
 	}

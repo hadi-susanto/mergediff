@@ -73,8 +73,8 @@ Standard Wails v3 layout (`package main` at the root, `wails3 build` via
 Taskfile.yml + build/, wrapped by the Makefile). `frontend/dist/.gitkeep` is
 committed so `//go:embed all:frontend/dist` compiles before the frontend is
 built: `go vet ./...` and `go test ./...` must work on a fresh clone. Wails
-has no "quit with code" API: `Quit(code)` stores the code and closes the
-window, `gui.Run` returns the session's `ExitCode`, `main` calls `os.Exit`.
+has no "quit with code" API: `Quit(code)` stores the code (the first
+call's; a later one cannot change it) and closes the window, `gui.Run` returns the session's `ExitCode`, `main` calls `os.Exit`.
 Details (dev mode, build-asset edits to re-apply after `wails3 update
 build-assets`, the app icon): `docs/architecture.md`, "Wails v3 setup".
 
@@ -132,13 +132,13 @@ number of paths (3 merge, 2 diff, 0 scratch).
 - `resolve` takes `--auto-apply` (passed to every merge window it opens),
   settings flags and `PATH...` limits relative to the cwd; `-o` is a usage
   error.
-- `show` takes `[REV]` (one revision, default `HEAD`; a range is a usage error),
-  `PATH...` after `--` (relative to the cwd) and settings flags; `-o` and
-  `--auto-apply` are usage errors.
+- `show` takes `[REV]` (one revision, default `HEAD`; a range, an empty
+  revision and `^REV` are usage errors), `PATH...` after `--` (relative to
+  the cwd) and settings flags; `-o` and `--auto-apply` are usage errors.
 - `log` takes `[RANGE]` (`REF`, `A..B`, `A...B`; default `HEAD`), `-n N` /
   `--max-count N` (the only command taking it; every other one rejects it),
   `PATH...` after `--` and settings flags; `-o`, `--auto-apply`, two ranges,
-  `^REV` and Git's log options (`--graph`, `--author`, …) are usage errors.
+  an empty range, `^REV` and Git's log options (`--graph`, `--author`, …) are usage errors.
 - `compare` takes `A [B]` (B defaults to `HEAD`) or `A..B` / `A...B` (an
   empty side is `HEAD`; `...` compares their merge base with B), `PATH...`
   after `--` and settings flags; no revision, three, a range plus a
@@ -210,7 +210,7 @@ Details (Makefile targets, `make release` steps, the release workflow):
   (`SaveSide`), via `textio.WriteFileAtomic`: a temporary file in the same
   directory, synced, given the old mode and renamed over the target; a
   symlink is resolved first, so the link stays and its target changes. A
-  file changed on disk since it was read or saved (size, mtime, then
+  file changed on disk since it was read or saved (size, then always
   SHA-256: `textio.Stamp`) is not overwritten without `force`.
 - Every write of a user's file goes through `textio.ReplaceFile` (the
   temporary-file-and-rename above): diff panes (`WriteFileAtomic`), MERGED
@@ -257,7 +257,12 @@ libraries; adding one needs approval like any other dependency.
 - Errors from bound methods reach the frontend as rejected promises.
   The frontend shows the message in a dialog and never fails silently.
   A failed `Save` keeps the window open with the result untouched, so the
-  user can retry or cancel.
+  user can retry or cancel. A failure may be only logged when its effect
+  is cosmetic (character highlights, the language, the title, the file
+  order or next-file notice, the side panel's extra details); the
+  `.catch` then says why in a comment. When the frontend cannot tell
+  whether something is unsaved or edited (a failed `UnsavedEntries`,
+  `OpenChildren`, `Edited`), it asks, as if it were.
 
 ### Panics
 
@@ -268,8 +273,10 @@ libraries; adding one needs approval like any other dependency.
   itself and turns them into a rejected promise, and exits with `1` after a
   fatal error; without the hooks the app would keep running, or look
   "cancelled" to Git.) They write the panic value and stack trace to stderr **and** to a
-  crash log (`<os.UserCacheDir()>/mergediff/crash-<timestamp>.log`, because a
-  GUI app may have no visible stderr), then exit `2`.
+  crash log (`<os.UserCacheDir()>/mergediff/crash-<timestamp>-<pid>.log`,
+  never overwritten, because a GUI app may have no visible stderr), then
+  exit `2`. Only the first crash is reported (`crashes` in `crash.go`); a
+  panic in another goroutine meanwhile waits for that exit.
 - Goroutines we start (the directory comparison, worker pools) use
   `crash.Go` or `defer crash.Guard()` (`internal/crash`): their panics go
   to the handler `main` installs, with the same report and exit `2`.
@@ -371,8 +378,10 @@ guard are in `docs/architecture.md`, "Bound API". The invariants:
   type per kind of window; `View` (`view.go`) is the JSON `LoadSession`
   returns. Adding a bound method means regenerating the bindings
   (`wails3 generate bindings`) and listing it in `docs/architecture.md`.
-- `internal/gitconflict` runs every command as `git -C <top> -c
-  core.quotepath=off --literal-pathspecs …` with `LC_ALL=C`. The only writes:
+- Git runs only through `gitexec.Run`: `git -C <top> -c core.quotepath=off
+  -c log.showSignature=false -c log.follow=false --literal-pathspecs …` with
+  `LC_ALL=C` (user settings that would change parsed output are pinned).
+  `internal/gitconflict`'s only writes:
   `checkout --ours|--theirs`, `add`, `rm`, and writing a merged file. `Sides`
   is the only place that knows the rebase swap.
 - Close guard: merge, file diff, directory diff and Conflicts windows call
@@ -473,6 +482,7 @@ windows, navigation, polish and packaging; then, one spec each (all done;
 - Feature 7 — Show a commit (`docs/specs/09-git-show.md`)
 - Feature 8 — Browse history (`docs/specs/10-git-log.md`)
 - Feature 9 — Compare two revisions (`docs/specs/11-git-compare.md`)
+- Fixes 1 — Bug fixes from the 2026-12-07 review (`docs/specs/12-bug-fixes.md`)
 
 ## Useful commands
 

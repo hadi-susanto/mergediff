@@ -553,9 +553,17 @@ func (w *Windows) acceptSide(parent string, win *window, paths []string, side gi
 func (w *Windows) create(name string, win *window) windowHandle {
 	h := w.newWindow(name, win.session(), win)
 	w.mu.Lock()
-	defer w.mu.Unlock()
+	orphan := false
 	if e, ok := w.wins[name]; ok {
 		e.handle = h
+		// The parent closed while this window was being created: closed()
+		// skipped it then (no handle yet), so close it now.
+		_, alive := w.wins[e.parent]
+		orphan = e.parent != "" && !alive
+	}
+	w.mu.Unlock()
+	if orphan {
+		h.Close()
 	}
 	return h
 }
@@ -608,6 +616,9 @@ func (w *Windows) closed(name string) {
 	for _, h := range kids {
 		h.Close()
 	}
+	if e != nil {
+		closeSession(e.win)
+	}
 	// A merge window closed (saved or cancelled): its row is unlocked and
 	// maybe resolved.
 	if e != nil && strings.HasPrefix(e.key, mergeKeyPrefix) {
@@ -615,6 +626,30 @@ func (w *Windows) closed(name string) {
 	}
 	if name == mainWindowName {
 		w.quitApp()
+	}
+}
+
+// closeSession stops win's session's background work (a Log window's
+// count), if it has any.
+func closeSession(win *window) {
+	if c, ok := win.session().(interface{ Close() }); ok {
+		c.Close()
+	}
+}
+
+// shutdown closes the sessions of the windows still open once the
+// application has ended: the main window's Quit ends Wails at once, with no
+// closing event for each window (closed).
+func (w *Windows) shutdown() {
+	w.mu.Lock()
+	open := make([]*window, 0, len(w.wins))
+	for _, e := range w.wins {
+		open = append(open, e.win)
+	}
+	w.wins = map[string]*winEntry{}
+	w.mu.Unlock()
+	for _, win := range open {
+		closeSession(win)
 	}
 }
 
@@ -638,5 +673,7 @@ func (w *Windows) callerName(ctx context.Context) (string, *window, error) {
 	return wv.Name(), win, err
 }
 
-// shortHash is the first 7 digits of a commit hash.
+// shortHash is the first 7 digits of a commit hash. Only for naming open
+// windows in a close question, never for text the user copies (that uses
+// Git's abbreviation, githistory.Commit.Short).
 func shortHash(h string) string { return h[:min(7, len(h))] }

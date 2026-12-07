@@ -39,13 +39,33 @@ func TestWindowExitCodes(t *testing.T) {
 	}
 }
 
-func TestCharDiffNeverNil(t *testing.T) {
-	w := newWindows()
-	if spans := w.CharDiff("same", "same"); spans == nil || len(spans) != 0 {
-		t.Fatalf("CharDiff of equal texts = %#v, want empty non-nil", spans)
+// TestQuitKeepsFirstCode: a second Quit (Cancel pressed after a Save that
+// is closing the window) does not change the exit code Git sees.
+func TestQuitKeepsFirstCode(t *testing.T) {
+	win := newWindowState(diffSession())
+	quits := 0
+	win.quit = func() { quits++ }
+	win.Quit(command.ExitOK)
+	win.Quit(command.ExitCancel)
+	if win.code() != command.ExitOK || quits != 2 {
+		t.Errorf("Quit(0), Quit(1): code %d, quits %d; want 0, 2", win.code(), quits)
 	}
-	if spans := w.CharDiff("a", "b"); len(spans) != 2 {
-		t.Fatalf("CharDiff(a, b) = %v", spans)
+}
+
+func TestCharDiffs(t *testing.T) {
+	w := newWindows()
+	got := w.CharDiffs([]TextPair{{Left: "same", Right: "same"}, {Left: "a", Right: "b"}})
+	if len(got) != 2 {
+		t.Fatalf("CharDiffs = %v, want one result per pair", got)
+	}
+	if got[0] == nil || len(got[0]) != 0 {
+		t.Errorf("equal texts = %#v, want empty non-nil (JSON [], not null)", got[0])
+	}
+	if len(got[1]) != 2 {
+		t.Errorf("a → b = %v, want a deletion and an insertion", got[1])
+	}
+	if got := w.CharDiffs(nil); got == nil || len(got) != 0 {
+		t.Errorf("no pairs = %#v, want empty non-nil", got)
 	}
 }
 

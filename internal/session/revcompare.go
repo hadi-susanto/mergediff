@@ -1,6 +1,7 @@
 package session
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"sync"
@@ -29,6 +30,18 @@ type RevCompareSession struct {
 	raw    []githistory.Change
 	files  []FileChange
 	counts *revCounts
+
+	// life ends when the window closes (Close); stopCounts stops the
+	// running background count (a reload starts another).
+	life       context.Context
+	end        context.CancelFunc
+	stopCounts context.CancelFunc
+}
+
+// countAhead counts both sides in the background (a variable so tests can
+// hold a count until it is stopped).
+var countAhead = func(ctx context.Context, repo *githistory.Repo, c githistory.Compared, specs []string) (int, int, error) {
+	return repo.Ahead(ctx, c, specs)
 }
 
 // revCounts is one background count; ready is closed when it is done.
@@ -102,7 +115,9 @@ func StartRevCompare(dir, a, b string, threeDot bool, paths []string) (*RevCompa
 		Paths: []string{repo.Top},
 		Title: "Compare " + middleEllipsis(a, nameMax) + " ↔ " + middleEllipsis(b, nameMax) + " · " + repo.Name(),
 	}
+	s.life, s.end = context.WithCancel(context.Background())
 	if err := s.Reload(); err != nil {
+		s.end()
 		return nil, err
 	}
 	return s, nil
@@ -130,15 +145,46 @@ func (s *RevCompareSession) Reload() error {
 		return err
 	}
 	counts := &revCounts{ready: make(chan struct{})}
+	ctx, stop := context.WithCancel(s.life)
 	repo, specs := s.repo, s.specs
+	s.mu.Lock()
+	if s.stopCounts != nil {
+		s.stopCounts()
+	}
+	s.c, s.raw, s.files, s.counts, s.stopCounts = c, raw, files, counts, stop
+	s.mu.Unlock()
 	crash.Go(func() {
 		defer close(counts.ready)
-		counts.ahead, counts.behind, counts.err = repo.Ahead(c, specs)
+		defer stop()
+		counts.ahead, counts.behind, counts.err = countAhead(ctx, repo, c, specs)
 	})
-	s.mu.Lock()
-	s.c, s.raw, s.files, s.counts = c, raw, files, counts
-	s.mu.Unlock()
 	return nil
+}
+
+// Close stops the background count and waits for it to end (waitStopped);
+// the window has closed.
+func (s *RevCompareSession) Close() {
+	s.end()
+	s.mu.Lock()
+	c := s.counts
+	s.mu.Unlock()
+	if c != nil {
+		waitStopped(c.ready)
+	}
+}
+
+// closeWait bounds how long Close waits for a stopped count to end.
+const closeWait = 3 * time.Second
+
+// waitStopped waits, at most closeWait, until ready is closed (the count
+// returned). exec.CommandContext kills git from a goroutine, and closing
+// the main window exits the process right after Close: without the wait,
+// git would be left running.
+func waitStopped(ready <-chan struct{}) {
+	select {
+	case <-ready:
+	case <-time.After(closeWait):
+	}
 }
 
 // Info returns the header: both revisions, the merge base and the counts

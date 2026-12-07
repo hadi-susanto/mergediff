@@ -55,10 +55,11 @@ export function AdjacentFile(dir: number): $CancellablePromise<$models.Adjacent>
 }
 
 /**
- * CharDiff returns character-level differences between two texts.
+ * CharDiffs returns the character-level differences of each pair, in
+ * order: a pane's chunks in one call, rather than one call per chunk.
  */
-export function CharDiff(left: string, right: string): $CancellablePromise<diff$0.Span[] | null> {
-    return $Call.ByID(788022908, left, right);
+export function CharDiffs(pairs: $models.TextPair[] | null): $CancellablePromise<(diff$0.Span[] | null)[] | null> {
+    return $Call.ByID(4292233629, pairs);
 }
 
 /**

@@ -1,6 +1,7 @@
 package gitexec
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os/exec"
@@ -29,7 +30,7 @@ func Open(dir string) (*Repo, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrNoGit, err)
 	}
-	out, err := Run(exe, "", nil, "version")
+	out, err := Run(context.Background(), exe, "", nil, "version")
 	if err != nil {
 		return nil, err
 	}
@@ -42,11 +43,11 @@ func Open(dir string) (*Repo, error) {
 	}
 	// --show-toplevel fails inside .git and prints nothing useful in a
 	// bare repository, so ask first whether dir is in a working tree.
-	out, err = Run(exe, dir, nil, "rev-parse", "--is-inside-work-tree")
+	out, err = Run(context.Background(), exe, dir, nil, "rev-parse", "--is-inside-work-tree")
 	if err != nil || FirstLine(out) != "true" {
 		return nil, fmt.Errorf("%s: %w", dir, ErrNotWorkTree)
 	}
-	out, err = Run(exe, dir, nil, "rev-parse", "--show-toplevel", "--show-prefix")
+	out, err = Run(context.Background(), exe, dir, nil, "rev-parse", "--show-toplevel", "--show-prefix")
 	if err != nil {
 		return nil, err
 	}
@@ -63,12 +64,17 @@ func Open(dir string) (*Repo, error) {
 
 // Git runs git in the top-level directory and returns its output.
 func (r *Repo) Git(args ...string) ([]byte, error) {
-	return Run(r.exe, r.Top, nil, args...)
+	return Run(context.Background(), r.exe, r.Top, nil, args...)
+}
+
+// GitContext is Git that ctx can stop (see Run).
+func (r *Repo) GitContext(ctx context.Context, args ...string) ([]byte, error) {
+	return Run(ctx, r.exe, r.Top, nil, args...)
 }
 
 // GitIn is Git with standard input.
 func (r *Repo) GitIn(stdin io.Reader, args ...string) ([]byte, error) {
-	return Run(r.exe, r.Top, stdin, args...)
+	return Run(context.Background(), r.exe, r.Top, stdin, args...)
 }
 
 // Name is the name of the top-level directory, e.g. for a window title.

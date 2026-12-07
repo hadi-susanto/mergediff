@@ -31,3 +31,18 @@ export function openWindowsText(paths: readonly string[]): string {
 export function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
+
+/**
+ * Wraps an async load so that only the newest call's result is used: a
+ * call overtaken by a later one (its load still running) resolves to null,
+ * the newest to { value }. For picks the user can change faster than they
+ * load, e.g. a language whose parser is imported on demand.
+ */
+export function newestWins<A, R>(load: (arg: A) => Promise<R>): (arg: A) => Promise<{ value: R } | null> {
+  let newest = 0;
+  return async (arg) => {
+    const mine = ++newest;
+    const value = await load(arg);
+    return mine === newest ? { value } : null;
+  };
+}

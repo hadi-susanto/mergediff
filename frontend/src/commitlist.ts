@@ -23,6 +23,8 @@ export interface CommitListOptions {
   toFiles(): void;
   /** The rows in view reach lastShown (0-based): time to load more. */
   scrolled(lastShown: number): void;
+  /** The user scrolled the list (a floating menu by a row closes). */
+  onScroll?(): void;
   /** End was pressed: load everything, then go to the last row. */
   end(): void;
   /** The footer's Retry link was used after a failed page. */
@@ -43,6 +45,9 @@ export class CommitList {
   private current = -1;
   private rendered = new Map<number, HTMLElement>();
   private lastPress = { index: -1, time: 0 };
+  private frame = 0;
+  // Holds afterSubject's element on the selected row; moved, not rebuilt.
+  private readonly extraHolder = el("span", "cl-extra");
 
   constructor(private readonly o: CommitListOptions) {
     this.root = el("div", "cl");
@@ -56,8 +61,11 @@ export class CommitList {
     this.body.append(this.canvas, this.footer);
     this.root.append(this.body);
 
-    this.body.addEventListener("scroll", () => this.render());
-    new ResizeObserver(() => this.render()).observe(this.body);
+    this.body.addEventListener("scroll", () => {
+      this.o.onScroll?.();
+      this.schedule();
+    });
+    new ResizeObserver(() => this.schedule()).observe(this.body);
     this.canvas.addEventListener("mousedown", (e) => this.press(e));
     this.root.addEventListener("keydown", (e) => this.onKey(e));
   }
@@ -70,6 +78,8 @@ export class CommitList {
     this.canvas.style.height = `${rows.length * COMMIT_ROW_HEIGHT}px`;
     for (const e of this.rendered.values()) e.remove();
     this.rendered.clear();
+    // The kept selection comes into view (e.g. the filter was cleared).
+    this.reveal();
     this.render();
   }
 
@@ -134,6 +144,15 @@ export class CommitList {
     return this.body.clientHeight;
   }
 
+  /** Renders on the next animation frame (at most once per frame), as FileList does. */
+  private schedule(): void {
+    if (this.frame) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      this.render();
+    });
+  }
+
   private render(): void {
     const { start, end } = visibleWindow(
       this.body.scrollTop,
@@ -184,14 +203,15 @@ export class CommitList {
     const cur = this.rendered.get(this.current);
     if (cur) this.root.setAttribute("aria-activedescendant", cur.id);
     else this.root.removeAttribute("aria-activedescendant");
-    // The copy control follows the selected row.
-    for (const x of this.canvas.querySelectorAll(".cl-extra")) x.remove();
+    // The copy control follows the selected row (moved only when the row changes).
     const c = this.rows[this.current];
     const extra = c && cur ? this.o.afterSubject?.(c) : null;
-    if (extra && cur) {
-      const holder = el("span", "cl-extra");
-      holder.append(extra);
-      cur.querySelector(".cl-subject")?.after(holder);
+    const subject = cur?.querySelector(".cl-subject");
+    if (extra && subject) {
+      if (this.extraHolder.firstChild !== extra) this.extraHolder.replaceChildren(extra);
+      if (subject.nextSibling !== this.extraHolder) subject.after(this.extraHolder);
+    } else {
+      this.extraHolder.remove();
     }
   }
 
@@ -239,7 +259,7 @@ export class CommitList {
         this.select(0);
         break;
       case "End":
-        this.o.end();
+        if (!e.repeat) this.o.end(); // held: one Load all, not one per repeat
         break;
       case "Enter":
       case "ArrowRight":

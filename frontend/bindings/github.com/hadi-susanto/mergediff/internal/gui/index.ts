@@ -8,5 +8,6 @@ export {
 
 export type {
     Adjacent,
-    NavRow
+    NavRow,
+    TextPair
 } from "./models.js";

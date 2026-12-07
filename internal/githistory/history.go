@@ -42,14 +42,16 @@ type Ref struct {
 
 // Commit is a commit's header.
 type Commit struct {
-	Hash    string    // full hash
-	Short   string    // the first 7 digits
-	Parents []string  // full hashes
-	Author  string    // author name
-	Email   string    // author email
-	Date    time.Time // author date, with its own offset
-	Refs    []Ref
-	Subject string
+	Hash    string   // full hash
+	Short   string   // Git's abbreviation (core.abbrev, longer where ambiguous)
+	Parents []string // full hashes
+	// ParentShorts are the parents' abbreviations, in the order of Parents.
+	ParentShorts []string
+	Author       string    // author name
+	Email        string    // author email
+	Date         time.Time // author date, with its own offset
+	Refs         []Ref
+	Subject      string
 }
 
 // IsMerge reports whether the commit has more than one parent.
@@ -72,7 +74,7 @@ func Open(dir string) (*Repo, error) {
 
 // commitFormat is the git log format Resolve parses: fields separated by
 // the unit separator.
-const commitFormat = "%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%D%x1f%s"
+const commitFormat = "%H%x1f%h%x1f%P%x1f%p%x1f%an%x1f%ae%x1f%aI%x1f%D%x1f%s"
 
 // Resolve returns the commit rev names (a hash, branch, tag, HEAD~3, ...).
 // A name Git cannot resolve to a commit, a tree or a blob included, fails
@@ -99,25 +101,26 @@ func (r *Repo) Resolve(rev string) (Commit, error) {
 // parseCommit reads one commitFormat line.
 func parseCommit(line string) (Commit, error) {
 	f := strings.Split(line, "\x1f")
-	if len(f) != 7 {
+	if len(f) != 9 {
 		return Commit{}, fmt.Errorf("git log: unexpected commit record %q", line)
 	}
-	date, err := time.Parse(time.RFC3339, f[4])
+	date, err := time.Parse(time.RFC3339, f[6])
 	if err != nil {
-		return Commit{}, fmt.Errorf("git log: author date %q: %w", f[4], err)
+		return Commit{}, fmt.Errorf("git log: author date %q: %w", f[6], err)
 	}
 	c := Commit{
-		Hash:    f[0],
-		Parents: strings.Fields(f[1]),
-		Author:  f[2],
-		Email:   f[3],
-		Date:    date,
-		Refs:    parseRefs(f[5]),
-		Subject: f[6],
+		Hash:         f[0],
+		Short:        f[1],
+		Parents:      strings.Fields(f[2]),
+		ParentShorts: strings.Fields(f[3]),
+		Author:       f[4],
+		Email:        f[5],
+		Date:         date,
+		Refs:         parseRefs(f[7]),
+		Subject:      f[8],
 	}
-	c.Short = c.Hash
-	if len(c.Short) > 7 {
-		c.Short = c.Short[:7]
+	if len(c.ParentShorts) != len(c.Parents) {
+		return Commit{}, fmt.Errorf("git log: unexpected commit record %q", line)
 	}
 	return c, nil
 }

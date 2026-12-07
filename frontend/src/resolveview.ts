@@ -24,6 +24,7 @@ import {
   groupSummary,
   Latest,
   mergeBlocked,
+  PathCache,
   pillText,
   RESOLVE_CHIPS,
   resolveItems,
@@ -36,7 +37,8 @@ import {
   unsavedText,
 } from "./resolve-core.ts";
 import { el } from "./dom.ts";
-import { EXIT_ERROR, EXIT_OK } from "./util.ts";
+import { SELECT_DELAY_MS } from "./log-core.ts";
+import { errorMessage, EXIT_ERROR, EXIT_OK } from "./util.ts";
 import { filterToList, listClose, listEsc } from "./listwindow.ts";
 
 /** The rows and operation the backend reports (session.ConflictList). */
@@ -155,10 +157,12 @@ export function renderResolveView(o: ResolveViewOptions): void {
   let rows: ConflictRow[] = [];
   /** Paths open in a merge window: they cannot be accepted. */
   let locked = new Set<string>();
-  /** Conflict counts by path, for the description; cleared on every refresh. */
-  let counts = new Map<string, MergeCounts>();
-  /** Whether a path was edited since Git stopped, by path; cleared on every refresh. */
-  let edited = new Map<string, boolean>();
+  /** Conflict counts by path, for the description; reset on every refresh. */
+  const counts = new PathCache<MergeCounts>();
+  /** Whether a path was edited since Git stopped, by path; reset on every refresh. */
+  const edited = new PathCache<boolean>();
+  /** The panel's details are asked for after the selection rests (a held ↓ asks for one row). */
+  let detailsTimer: number | undefined;
   let list: FileList<ConflictRow> | null = null;
   /** Sends the list's order to the backend (listnav.ts); set with the list. */
   let navChanged: (() => void) | null = null;
@@ -213,33 +217,42 @@ export function renderResolveView(o: ResolveViewOptions): void {
     desc.textContent = describe(sel, one ? counts.get(one.path) : undefined, locked);
     changesBtn.hidden = !canShowChanges(sel);
     warn.hidden = !(one && !one.resolved && edited.get(one.path));
-    // The maps are replaced on every refresh: a reply asked for before one
-    // describes older files and is dropped.
-    if (one && !one.resolved && one.state !== "submodule" && !edited.has(one.path)) {
-      const path = one.path;
-      const asked = edited;
-      o.backend
-        .edited([path])
-        .then((e) => {
-          if (asked !== edited) return;
-          edited.set(path, e.includes(path));
-          const now = selected();
-          if (now.length === 1 && now[0].path === path) warn.hidden = !edited.get(path);
-        })
-        .catch((err) => console.error("checking for edits failed", err));
+    clearTimeout(detailsTimer);
+    if (one && !one.resolved) detailsTimer = window.setTimeout(askDetails, SELECT_DELAY_MS);
+  };
+
+  /** Asks for the selected file's details the panel lacks (once per file per refresh). */
+  const askDetails = () => {
+    const sel = selected();
+    const one = sel.length === 1 && !sel[0].resolved ? sel[0] : undefined;
+    if (!one) return;
+    const path = one.path;
+    const stillSelected = () => {
+      const now = selected();
+      return now.length === 1 && now[0].path === path ? now : null;
+    };
+    if (one.state !== "submodule") {
+      edited.ask(
+        path,
+        (p) => o.backend.edited([p]).then((e) => e.includes(p)),
+        (isEdited) => {
+          if (stillSelected()) warn.hidden = !isEdited;
+        },
+        // Only logged: the panel lacks the note, and Accept asks anyway (confirmText).
+        (err) => console.error("checking for edits failed", err),
+      );
     }
-    if (one && !one.resolved && one.state === "conflict" && !counts.has(one.path)) {
-      const path = one.path;
-      const asked = counts;
-      o.backend
-        .counts(path)
-        .then((n) => {
-          if (asked !== counts) return;
-          counts.set(path, n);
-          const now = selected();
-          if (now.length === 1 && now[0].path === path) desc.textContent = describe(now, n, locked);
-        })
-        .catch((err) => console.error("counting conflicts failed", err));
+    if (one.state === "conflict") {
+      counts.ask(
+        path,
+        (p) => o.backend.counts(p),
+        (n) => {
+          const now = stillSelected();
+          if (now) desc.textContent = describe(now, n, locked);
+        },
+        // Only logged: the description then lacks the counts (cosmetic).
+        (err) => console.error("counting conflicts failed", err),
+      );
     }
   };
 
@@ -256,8 +269,8 @@ export function renderResolveView(o: ResolveViewOptions): void {
   const apply = (data: ConflictListData) => {
     rows = data.rows ?? [];
     locked = new Set(data.open ?? []);
-    counts = new Map();
-    edited = new Map();
+    counts.reset();
+    edited.reset();
     renderOperation(opHost, pill, data.operation, data.unresolved, rows.length);
     const b = banner(data.unresolved, rows.length, data.operation.next);
     bannerEl.hidden = b === null;
@@ -281,7 +294,7 @@ export function renderResolveView(o: ResolveViewOptions): void {
       open: (row) => {
         setHint();
         o.backend.openMerge(row.path).catch((err) => {
-          showError(`Could not open ${row.path}: ${err}`);
+          showError(`Could not open ${row.path}: ${errorMessage(err)}`);
           refresh();
         });
       },
@@ -311,7 +324,7 @@ export function renderResolveView(o: ResolveViewOptions): void {
         if (latest.current(ticket)) apply(data);
       })
       .catch((err) => {
-        if (latest.current(ticket)) showError(`Could not read the conflicts: ${err}`);
+        if (latest.current(ticket)) showError(`Could not read the conflicts: ${errorMessage(err)}`);
       });
   };
 
@@ -323,11 +336,12 @@ export function renderResolveView(o: ResolveViewOptions): void {
     busy = true;
     updatePanel();
     try {
+      // Not knowing whether a file was edited asks, as an edited file does.
       const touched = await o.backend.edited(paths).catch((err) => {
         console.error("checking for edits failed", err);
-        return [] as string[];
+        return null;
       });
-      const question = confirmText(paths.length, s, touched.length);
+      const question = confirmText(paths.length, s, touched === null ? null : touched.length);
       if (question !== null && !(await confirmDialog(question, st.label, "Cancel"))) return;
       const ticket = latest.begin();
       const data = await o.backend.accept(paths, s);
@@ -336,7 +350,7 @@ export function renderResolveView(o: ResolveViewOptions): void {
       if (latest.current(ticket)) apply(data);
       else refresh();
     } catch (err) {
-      showError(`Could not resolve ${paths.length === 1 ? paths[0] : `${paths.length} files`}: ${err}`);
+      showError(`Could not resolve ${paths.length === 1 ? paths[0] : `${paths.length} files`}: ${errorMessage(err)}`);
       refresh();
     } finally {
       busy = false;
@@ -351,13 +365,13 @@ export function renderResolveView(o: ResolveViewOptions): void {
   changesBtn.addEventListener("click", () => {
     const sel = selected();
     if (!canShowChanges(sel)) return;
-    o.backend.showChanges(sel[0].path).catch((err) => showError(`Could not show the changes of ${sel[0].path}: ${err}`));
+    o.backend.showChanges(sel[0].path).catch((err) => showError(`Could not show the changes of ${sel[0].path}: ${errorMessage(err)}`));
   });
   copyBtn.addEventListener("click", () => {
     o.backend
       .copy(bannerCmd.textContent ?? "")
       .then(() => setHint(`Copied: ${bannerCmd.textContent}`))
-      .catch((err) => showError(`Could not copy: ${err}`));
+      .catch((err) => showError(`Could not copy: ${errorMessage(err)}`));
   });
 
   /** Closes the window, asking first while windows opened from it are open. */
@@ -404,7 +418,7 @@ export function renderResolveView(o: ResolveViewOptions): void {
       list?.focus();
     })
     .catch((err) => {
-      if (latest.current(first)) showError(`Could not read the conflicts: ${err}`, () => o.backend.quit(EXIT_ERROR));
+      if (latest.current(first)) showError(`Could not read the conflicts: ${errorMessage(err)}`, () => o.backend.quit(EXIT_ERROR));
     });
 
   // The repository path in the status bar, shortened in the middle when long.

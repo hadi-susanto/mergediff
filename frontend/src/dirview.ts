@@ -29,7 +29,7 @@ import { installShortcuts } from "./keys.ts";
 import { listNav, selectPath } from "./listnav.ts";
 import { rowCopy } from "./rowcopy.ts";
 import { el } from "./dom.ts";
-import { EXIT_ERROR, EXIT_OK } from "./util.ts";
+import { errorMessage, EXIT_ERROR, EXIT_OK } from "./util.ts";
 import { filterToList, listClose, listEsc } from "./listwindow.ts";
 
 /** What the directory view needs from the backend and the window. */
@@ -71,6 +71,8 @@ export interface DirRow {
   entry: Entry;
   /** Line counts, once computed (changed files only). */
   stat?: Stat;
+  /** Why the line counts could not be computed (they then never arrive). */
+  statError?: string;
 }
 
 const HINT = "Double-click or Enter to open the file diff · F7 / Shift+F7 next / previous file";
@@ -99,10 +101,10 @@ export function blockedReason(e: Entry, stat?: Stat): string | null {
 /** What the Lines column shows: line counts, or a label (muted) instead. */
 export type LinesCell = { label: string } | { added?: number; deleted?: number };
 
-export function linesCell(e: Entry, stat?: Stat): LinesCell {
+export function linesCell(e: Entry, stat?: Stat, failed = false): LinesCell {
   if (e.note) return { label: e.note };
   if (e.status === "unchanged") return { label: "" };
-  if (!stat) return { label: "…" };
+  if (!stat) return { label: failed ? "?" : "…" };
   if (stat.label) return { label: stat.label };
   if (e.status === "added") return { added: stat.added };
   if (e.status === "deleted") return { deleted: stat.deleted };
@@ -155,8 +157,8 @@ const COLUMNS: Column<DirRow>[] = [
     title: "Lines",
     width: "minmax(120px, 200px)",
     render(row, cell) {
-      const c = linesCell(row.entry, row.stat);
-      cell.title = "label" in c ? c.label : "";
+      const c = linesCell(row.entry, row.stat, row.statError !== undefined);
+      cell.title = row.statError !== undefined && !row.stat ? `Line counts failed: ${row.statError}` : "label" in c ? c.label : "";
       if ("label" in c) {
         cell.replaceChildren(el("span", "lines-label mono", c.label));
         return;
@@ -293,7 +295,7 @@ export function renderDirView(o: DirViewOptions): void {
     blocked: (row) => blockedReason(row.entry, row.stat),
     open: (row) => {
       setHint();
-      o.backend.open(row.path).catch((err) => showError(`Could not open ${row.path}: ${err}`));
+      o.backend.open(row.path).catch((err) => showError(`Could not open ${row.path}: ${errorMessage(err)}`));
     },
     refused: (row, reason) => setHint(`${row.path} cannot be opened: ${reason}`),
     selected: () => {
@@ -360,7 +362,7 @@ export function renderDirView(o: DirViewOptions): void {
           show();
           statusRight.textContent = `${countsText(rows.map((r) => r.entry))} · mergediff ${o.version}`;
         })
-        .catch((err) => console.error("refreshing saved files failed", err));
+        .catch((err) => setHint(`Could not refresh the saved file's row: ${errorMessage(err)}`));
     });
   });
 }
@@ -397,6 +399,7 @@ async function load(
       .then((p) => {
         if (!p.done && polling !== undefined) list.showMessage(progressText(p));
       })
+      // Progress is a courtesy: the comparison's own result or error follows.
       .catch((err) => console.error("progress failed", err));
   };
   const comparing = window.setTimeout(() => {
@@ -409,7 +412,7 @@ async function load(
   try {
     entries = await o.backend.entries();
   } catch (err) {
-    showError(`Could not compare the directories: ${err}`, () => o.backend.quit(EXIT_ERROR));
+    showError(`Could not compare the directories: ${errorMessage(err)}`, () => o.backend.quit(EXIT_ERROR));
     return;
   } finally {
     clearTimeout(comparing);
@@ -431,7 +434,10 @@ async function loadStats(o: DirViewOptions, list: FileList<DirRow>, rows: DirRow
     try {
       batch = await o.backend.stats();
     } catch (err) {
-      console.error("line counts failed", err);
+      // The counts will not arrive: say so in the rows still waiting.
+      for (const r of rows) if (!r.stat) r.statError = errorMessage(err);
+      list.redraw();
+      changed();
       return;
     }
     for (const ps of batch.stats ?? []) {

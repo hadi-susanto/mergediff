@@ -563,13 +563,23 @@ func (w *Windows) Settings(ctx context.Context) (map[string]string, error) {
 	return win.settingValues(), nil
 }
 
-// CharDiff returns character-level differences between two texts.
-func (w *Windows) CharDiff(left, right string) []diff.Span {
-	spans := diff.Chars(left, right)
-	if spans == nil {
-		return []diff.Span{}
+// TextPair is two texts to diff by character (CharDiffs).
+type TextPair struct {
+	Left  string `json:"left"`
+	Right string `json:"right"`
+}
+
+// CharDiffs returns the character-level differences of each pair, in
+// order: a pane's chunks in one call, rather than one call per chunk.
+func (w *Windows) CharDiffs(pairs []TextPair) [][]diff.Span {
+	out := make([][]diff.Span, len(pairs))
+	for i, p := range pairs {
+		out[i] = diff.Chars(p.Left, p.Right)
+		if out[i] == nil {
+			out[i] = []diff.Span{}
+		}
 	}
-	return spans
+	return out
 }
 
 // Compare diffs two texts for the scratch view.
