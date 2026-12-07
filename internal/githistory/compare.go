@@ -1,6 +1,7 @@
 package githistory
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -102,9 +103,9 @@ func (r *Repo) side(name string) (Commit, error) {
 // Ahead counts the commits in B (Right) and not in A (as typed, not the merge
 // base), and the other way round, touching specs when there are any: what
 // the logs A..B and B..A list.
-func (r *Repo) Ahead(c Compared, specs []string) (ahead, behind int, err error) {
+func (r *Repo) Ahead(ctx context.Context, c Compared, specs []string) (ahead, behind int, err error) {
 	count := func(in, notIn string) (int, error) {
-		return r.Count(Range{Tips: []string{in}, Exclude: []string{notIn}}, specs)
+		return r.Count(ctx, Range{Tips: []string{in}, Exclude: []string{notIn}}, specs)
 	}
 	if ahead, err = count(c.Right.Hash, c.A.Hash); err != nil {
 		return 0, 0, err

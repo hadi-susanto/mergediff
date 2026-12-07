@@ -616,6 +616,12 @@ func (w *Windows) closed(name string) {
 	for _, h := range kids {
 		h.Close()
 	}
+	// Stop the session's background work (a Log window's count).
+	if e != nil {
+		if c, ok := e.win.session().(interface{ Close() }); ok {
+			c.Close()
+		}
+	}
 	// A merge window closed (saved or cancelled): its row is unlocked and
 	// maybe resolved.
 	if e != nil && strings.HasPrefix(e.key, mergeKeyPrefix) {

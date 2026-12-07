@@ -16,12 +16,14 @@ package gitexec
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 var (
@@ -84,22 +86,31 @@ var fixedOptions = []string{
 	"--literal-pathspecs",
 }
 
+// waitDelay is how long Run waits for git's output pipes to close after
+// ctx ends and git is killed (a child git started may keep them open).
+const waitDelay = 2 * time.Second
+
 // Run runs the git executable at exe in dir (as -C dir) with args and
-// returns its standard output. stdin may be nil.
-func Run(exe, dir string, stdin io.Reader, args ...string) ([]byte, error) {
+// returns its standard output. stdin may be nil. When ctx ends, git is
+// killed and the error wraps ctx.Err().
+func Run(ctx context.Context, exe, dir string, stdin io.Reader, args ...string) ([]byte, error) {
 	full := make([]string, 0, len(args)+len(fixedOptions)+2)
 	if dir != "" {
 		full = append(full, "-C", dir)
 	}
 	full = append(full, fixedOptions...)
 	full = append(full, args...)
-	cmd := exec.Command(exe, full...)
+	cmd := exec.CommandContext(ctx, exe, full...)
+	cmd.WaitDelay = waitDelay
 	cmd.Env = Env()
 	cmd.Stdin = stdin
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
+		if cerr := ctx.Err(); cerr != nil {
+			err = cerr // killed: say why, not "signal: killed"
+		}
 		return stdout.Bytes(), &Error{Args: args, Stderr: stderr.String(), Err: err}
 	}
 	return stdout.Bytes(), nil

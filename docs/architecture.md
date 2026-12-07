@@ -236,6 +236,11 @@ reach another window's session.)
   **switch** to another of the list's files (`SwitchFile`): its session is
   replaced (`window.session()` / `switchTo`, under the window's lock) and
   its key changes (`entry:a` → `entry:b`), so locks and saves follow.
+- A session with background work implements the optional `Close()`
+  (`LogSession`, `RevCompareSession`: their counts). `Windows.closed` calls
+  it once when the window closes, which kills the running git through its
+  context (`gitexec.Run(ctx, …)`); a reload (F5) stops the count it
+  replaces.
 - Wails delivers custom events to **every** window, so per-window events
   carry the window name (`events.go`): `mergediff:close-requested:<name>`;
   the frontend gets its name with `Window.Name()`.

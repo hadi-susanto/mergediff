@@ -1,6 +1,7 @@
 package session
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
@@ -42,6 +43,18 @@ type LogSession struct {
 	count   *logCount           // the range's size, counted in the background
 	shows   map[string]*ShowSession
 	recent  []string // hashes in shows, least recently used first
+
+	// life ends when the window closes (Close); stopCount stops the
+	// running background count (a reload starts another).
+	life      context.Context
+	end       context.CancelFunc
+	stopCount context.CancelFunc
+}
+
+// countCommits counts a range in the background (a variable so tests can
+// hold a count until it is stopped).
+var countCommits = func(ctx context.Context, repo *githistory.Repo, rg githistory.Range, specs []string) (int, error) {
+	return repo.Count(ctx, rg, specs)
 }
 
 // logCount is one background count; ready is closed when n or err is set.
@@ -120,7 +133,9 @@ func newLogSession(repo *githistory.Repo, spec string, specs []string, limit int
 		specs: specs,
 		limit: limit,
 	}
+	s.life, s.end = context.WithCancel(context.Background())
 	if err := s.reload(); err != nil {
+		s.end()
 		return nil, err
 	}
 	return s, nil
@@ -154,14 +169,20 @@ func (s *LogSession) reload() error {
 	}
 	c := &logCount{ready: make(chan struct{})}
 	s.count = c
+	if s.stopCount != nil {
+		s.stopCount()
+	}
+	ctx, stop := context.WithCancel(s.life)
+	s.stopCount = stop
 	repo, specs, limit, done, n := s.repo, s.specs, s.limit, s.done, len(s.commits)
 	crash.Go(func() {
 		defer close(c.ready)
+		defer stop()
 		if done { // the first page was all of it
 			c.n = n
 			return
 		}
-		c.n, c.err = repo.Count(rg, specs)
+		c.n, c.err = countCommits(ctx, repo, rg, specs)
 		if limit > 0 && c.n > limit {
 			c.n = limit
 		}
@@ -235,14 +256,25 @@ func commitRow(c githistory.Commit) CommitRow {
 }
 
 // Count waits for the background count and returns the number of commits in
-// the range (at most the limit).
+// the range (at most the limit). A count replaced while waiting (Refresh)
+// is followed by the new one.
 func (s *LogSession) Count() (int, error) {
-	s.mu.Lock()
-	c := s.count
-	s.mu.Unlock()
-	<-c.ready
-	return c.n, c.err
+	for {
+		s.mu.Lock()
+		c := s.count
+		s.mu.Unlock()
+		<-c.ready
+		s.mu.Lock()
+		current := c == s.count
+		s.mu.Unlock()
+		if current {
+			return c.n, c.err
+		}
+	}
 }
+
+// Close stops the background count; the window has closed.
+func (s *LogSession) Close() { s.end() }
 
 // show returns the Show session of the listed commit hash, keeping the
 // most recently used ones. A hash the list does not hold is refused, so a

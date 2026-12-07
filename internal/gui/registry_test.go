@@ -333,3 +333,27 @@ func TestChildCreatedAfterParentClosed(t *testing.T) {
 		t.Errorf("child-2 still registered: %v", err)
 	}
 }
+
+// closingSession is a session with background work: Close counts calls.
+type closingSession struct {
+	fakeSession
+	closes int
+}
+
+func (c *closingSession) Close() { c.closes++ }
+
+// TestClosedStopsSession: a window's session is closed once when the window
+// closes (a Log window's count stops).
+func TestClosedStopsSession(t *testing.T) {
+	w, created, _ := fakeWindows()
+	w.openMain(newWindowState(diffSession()))
+	sess := &closingSession{fakeSession: *diffSession()}
+	if err := w.openChild(mainWindowName, "log:a..b", sess); err != nil {
+		t.Fatal(err)
+	}
+	created["child-1"].Close()
+	w.closed("child-1") // a second report changes nothing
+	if sess.closes != 1 {
+		t.Errorf("Close called %d times, want 1", sess.closes)
+	}
+}

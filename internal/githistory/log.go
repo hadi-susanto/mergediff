@@ -1,6 +1,7 @@
 package githistory
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strconv"
@@ -124,9 +125,10 @@ func (r *Repo) Commits(rg Range, specs []string, skip, n int) ([]Commit, error) 
 }
 
 // Count returns the number of commits in rg (touching specs, when given).
-func (r *Repo) Count(rg Range, specs []string) (int, error) {
+// Counting a long history takes a while: ctx stops it.
+func (r *Repo) Count(ctx context.Context, rg Range, specs []string) (int, error) {
 	args := append(append(append([]string{"rev-list", "--count"}, rg.revArgs()...), "--"), specs...)
-	out, err := r.Git(args...)
+	out, err := r.GitContext(ctx, args...)
 	if err != nil {
 		return 0, err
 	}

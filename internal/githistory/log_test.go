@@ -1,6 +1,7 @@
 package githistory
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -41,7 +42,7 @@ func list(t *testing.T, r *Repo, spec string, specs ...string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	n, err := r.Count(rg, specs)
+	n, err := r.Count(context.Background(), rg, specs)
 	if err != nil || n != len(cs) {
 		t.Errorf("Count(%q) = %d, %v; listed %d", spec, n, err, len(cs))
 	}
@@ -136,7 +137,7 @@ func TestCommitsPaging(t *testing.T) {
 			t.Fatalf("commit %d = %q, want %q (a gap or a duplicate)", i, s, want)
 		}
 	}
-	if n, err := r.Count(rg, []string{"src"}); err != nil || n != 4 {
+	if n, err := r.Count(context.Background(), rg, []string{"src"}); err != nil || n != 4 {
 		t.Errorf("Count(src) = %d, %v; want 4", n, err)
 	}
 	if cs, err := r.Commits(rg, nil, 0, 0); err != nil || len(cs) != 0 {
@@ -146,7 +147,7 @@ func TestCommitsPaging(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := r.Count(start, nil); n != 44 {
+	if n, _ := r.Count(context.Background(), start, nil); n != 44 {
 		t.Errorf("start.. counts %d, want 44", n)
 	}
 }

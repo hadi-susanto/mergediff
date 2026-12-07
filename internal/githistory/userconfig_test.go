@@ -1,6 +1,7 @@
 package githistory
 
 import (
+	"context"
 	"os/exec"
 	"path/filepath"
 	"testing"
@@ -49,7 +50,7 @@ func TestUserLogConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	n, err := r.Count(whole, []string{"src/Checkout.java"})
+	n, err := r.Count(context.Background(), whole, []string{"src/Checkout.java"})
 	if err != nil || n != len(cs) {
 		t.Errorf("Count = %d, %v; Commits listed %d", n, err, len(cs))
 	}

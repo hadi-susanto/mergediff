@@ -1,6 +1,7 @@
 package githistory
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -399,7 +400,7 @@ func TestOnlyReads(t *testing.T) {
 		if _, err := r.Commits(rg, []string{"src"}, 1, 5); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := r.Count(rg, nil); err != nil {
+		if _, err := r.Count(context.Background(), rg, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -409,7 +410,7 @@ func TestOnlyReads(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := r.Ahead(c, []string{"src"}); err != nil {
+		if _, _, err := r.Ahead(context.Background(), c, []string{"src"}); err != nil {
 			t.Fatal(err)
 		}
 	}
