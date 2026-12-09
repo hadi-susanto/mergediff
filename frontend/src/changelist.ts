@@ -9,13 +9,11 @@ import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/i
 import type { FileChange } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { showError } from "./dialogs.ts";
 import { el } from "./dom.ts";
-import { applyListFilter, foldGroup, type ListFilter } from "./filelist-core.ts";
-import { FileList, renderPath, type Column } from "./filelist.ts";
+import type { ListFilter } from "./filelist-core.ts";
+import { renderPath, type Column } from "./filelist.ts";
+import { selectPath } from "./listnav.ts";
+import { makeListPanel, type ListPanel } from "./listwindow.ts";
 import { badgeColumn, linesColumn, statusColumn, statusGroup } from "./statuscols.ts";
-import { makeFilterBar, type FilterBar } from "./filterbar.ts";
-import { listNav, selectPath } from "./listnav.ts";
-import { filterToList, listEsc } from "./listwindow.ts";
-import { rowCopy } from "./rowcopy.ts";
 import { errorMessage } from "./util.ts";
 import {
   SHOW_CHIPS,
@@ -63,110 +61,35 @@ export interface ChangeListOptions {
   noneText?: string;
 }
 
-export interface ChangeList {
-  bar: FilterBar;
-  list: FileList<ShowRow>;
+export interface ChangeList extends ListPanel<ShowRow> {
   /** Shows a commit's files; null clears the list. */
   setChanges(changes: FileChange[] | null): void;
-  /** The rows shown (all of them, before the filter); null before setChanges. */
-  rows(): ShowRow[] | null;
   /** Shows a message in place of the rows. */
   message(text: string): void;
-  /** Opens the next (1) or previous (-1) file that can be opened (F7). */
-  step(dir: 1 | -1): void;
   /** Selects the file at path, when it is shown. */
   selectPath(path: string): void;
-  /** Focuses and selects the filter text (Ctrl/Cmd+F). */
-  find(): void;
-  /** Esc: clears the filter, then calls close. */
-  cancel(close: () => void): () => void;
-  copyDefault(): void;
-  copyMenu(): void;
 }
 
 /** Builds the filter bar and file list; the caller places bar.root and list.root. */
 export function makeChangeList(o: ChangeListOptions): ChangeList {
-  const filter = o.filter;
-  let rows: ShowRow[] | null = null;
-
-  const show = () => {
-    if (!rows) return;
-    const view = applyListFilter(rows, SHOW_CHIPS, filter, showGroupKey);
-    bar.update(view.chipCounts, filter.chip);
-    if (view.items.length > 0) list.setItems(view.items);
-    else if (rows.length === 0 && o.noneText) list.showMessage(o.noneText);
-    else
-      list.showMessage(
-        emptyText(rows.length, filter.text !== "" || filter.chip !== "all"),
-      );
-    navChanged();
-  };
-
-  const bar = makeFilterBar(filter, SHOW_CHIPS, show);
-  bar.input.value = filter.text;
-  const copy = rowCopy<ShowRow>({
-    choices: o.rowCopyChoices,
-    copy: o.copy,
-    filter: bar.input,
-  });
-  const list = new FileList<ShowRow>({
+  const panel = makeListPanel<ShowRow>({
+    filter: o.filter,
+    chips: SHOW_CHIPS,
     columns: COLUMNS,
     renderGroup: statusGroup(SHOW_STATUS_ORDER),
-    toggleGroup(dir, collapse) {
-      filter.collapsed = foldGroup(filter.collapsed, dir, collapse);
-      show();
-    },
+    groupKey: showGroupKey,
+    emptyText: (total, filtered) => (total === 0 && o.noneText ? o.noneText : emptyText(total, filtered)),
     blocked: blockedReason,
-    open: (row) => {
-      o.setHint();
-      o.open(row.path).catch((err) =>
-        showError(`Could not open ${row.path}: ${errorMessage(err)}`),
-      );
-    },
-    refused: (row, reason) =>
-      o.setHint(`${row.path} cannot be opened: ${reason}`),
-    selected: () => {
-      o.setHint();
-      copy.close();
-    },
-    afterName: copy.afterName,
-    scrolled: copy.close,
+    open: (row) => o.open(row.path).catch((err) => showError(`Could not open ${row.path}: ${errorMessage(err)}`)),
+    setHint: o.setHint,
+    rowCopyChoices: o.rowCopyChoices,
+    copy: o.copy,
+    sendNavOrder: o.sendNavOrder,
   });
-  copy.attach(list);
-  const send = o.sendNavOrder;
-  const navChanged = send
-    ? listNav(list, { blocked: blockedReason, send })
-    : () => {};
-  filterToList(bar.input, () => list.focus());
-
   return {
-    bar,
-    list,
-    setChanges(changes) {
-      rows = changes ? showRows(changes) : null;
-      if (rows) show();
-      else list.showMessage("");
-    },
-    rows: () => rows,
-    message: (text) => list.showMessage(text),
-    step(dir) {
-      const i = list.find(dir, (row) => blockedReason(row) === null);
-      if (i >= 0 && list.select(i)) list.openCurrent();
-    },
-    selectPath: (path) => selectPath(list, path),
-    find() {
-      bar.input.focus();
-      bar.input.select();
-    },
-    cancel: (close) =>
-      listEsc({
-        input: bar.input,
-        filter,
-        show,
-        focus: () => list.focus(),
-        close,
-      }),
-    copyDefault: copy.copyDefault,
-    copyMenu: copy.copyMenu,
+    ...panel,
+    setChanges: (changes) => panel.setRows(changes ? showRows(changes) : null),
+    message: (text) => panel.list.showMessage(text),
+    selectPath: (path) => selectPath(panel.list, path),
   };
 }

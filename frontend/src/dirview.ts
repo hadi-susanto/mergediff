@@ -11,16 +11,13 @@ import type {
 import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
 import type { CopyChoice, EntryUpdate } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { showError } from "./dialogs.ts";
-import { applyListFilter, foldGroup, middleEllipsis, type Chip, type ListFilter, type ListView } from "./filelist-core.ts";
+import { middleEllipsis, type Chip, type ListFilter } from "./filelist-core.ts";
 import { FileList, renderPath, type Column } from "./filelist.ts";
 import { badgeColumn, linesColumn, statusColumn, statusGroup, type LinesCell } from "./statuscols.ts";
-import { makeFilterBar } from "./filterbar.ts";
 import { installShortcuts } from "./keys.ts";
-import { listNav, selectPath } from "./listnav.ts";
-import { rowCopy } from "./rowcopy.ts";
 import { el } from "./dom.ts";
 import { errorMessage, EXIT_ERROR, EXIT_OK, num } from "./util.ts";
-import { filterToList, listClose, listEsc, unsavedEntriesText } from "./listwindow.ts";
+import { listClose, makeListPanel, unsavedEntriesText } from "./listwindow.ts";
 
 /** What the directory view needs from the backend and the window. */
 export interface DirBackend {
@@ -138,43 +135,14 @@ export interface DirFilter extends ListFilter {
   showUnchanged: boolean;
 }
 
-/** What the list shows for a filter, and the counts the filter bar shows. */
-export interface DirView extends ListView<DirRow> {
-  /** Unchanged files in the comparison (for "Show unchanged (N)"). */
-  unchanged: number;
+/** How many rows are unchanged files (for "Show unchanged (N)"). */
+export function unchangedCount(rows: readonly DirRow[]): number {
+  return rows.filter((r) => r.entry.status === "unchanged").length;
 }
 
-/**
- * Applies the filter bar to the rows (sorted by path): unchanged files only
- * with Show unchanged, then the text filter, then the chip, then grouping.
- */
-export function dirItems(rows: readonly DirRow[], f: DirFilter): DirView {
-  let unchanged = 0;
-  for (const r of rows) if (r.entry.status === "unchanged") unchanged++;
-  const base = f.showUnchanged ? rows : rows.filter((r) => r.entry.status !== "unchanged");
-  return { ...applyListFilter(base, DIR_CHIPS, f, (r) => r.entry.status), unchanged };
-}
-
-/** The filter bar: text filter, chips, Show unchanged and Group by directory. */
-interface DirFilterBar {
-  root: HTMLElement;
-  input: HTMLInputElement;
-  /** Updates the chip counts, the active chip and the Show unchanged label. */
-  update(view: DirView, f: DirFilter): void;
-}
-
-function makeDirFilterBar(f: DirFilter, changed: () => void): DirFilterBar {
-  const bar = makeFilterBar(f, DIR_CHIPS, changed);
-  const unchanged = bar.checkbox("Show unchanged", f.showUnchanged, (v) => (f.showUnchanged = v));
-  return {
-    root: bar.root,
-    input: bar.input,
-    update(view, f) {
-      bar.update(view.chipCounts, f.chip);
-      unchanged.label.hidden = view.unchanged === 0;
-      unchanged.text.textContent = `Show unchanged (${num(view.unchanged)})`;
-    },
-  };
+/** The rows the filter applies to: unchanged files only with Show unchanged. */
+export function dirBase(rows: readonly DirRow[], showUnchanged: boolean): readonly DirRow[] {
+  return showUnchanged ? rows : rows.filter((r) => r.entry.status !== "unchanged");
 }
 
 /** Builds the directory window into the page (index.html's toolbar, panes and status bar). */
@@ -189,55 +157,36 @@ export function renderDirView(o: DirViewOptions): void {
 
   // Filter state lives for this window only (no setting).
   const filter: DirFilter = { text: "", chip: "all", showUnchanged: false, grouped: false, collapsed: new Set() };
-  let rows: DirRow[] | null = null; // null until the comparison is done
 
-  const show = () => {
-    if (!rows) return;
-    const view = dirItems(rows, filter);
-    bar.update(view, filter);
-    if (view.items.length > 0) list.setItems(view.items);
-    else if (rows.length === 0) list.showMessage("Both directories are empty");
-    else if (filter.text || filter.chip !== "all") list.showMessage("No files match the filter");
-    else list.showMessage("No differences");
-    navChanged();
-  };
-
-  const bar = makeDirFilterBar(filter, show);
-  const copy = rowCopy<DirRow>({ choices: o.backend.rowCopyChoices, copy: o.backend.copy, filter: bar.input });
-  const list = new FileList<DirRow>({
+  const panel = makeListPanel<DirRow>({
+    filter,
+    chips: DIR_CHIPS,
     columns: COLUMNS,
     renderGroup: statusGroup(DIR_STATUS_ORDER),
-    toggleGroup(dir, collapse) {
-      filter.collapsed = foldGroup(filter.collapsed, dir, collapse);
-      show();
-    },
+    groupKey: (row) => row.entry.status,
+    base: (rows) => dirBase(rows, filter.showUnchanged),
+    emptyText: (total, filtered) =>
+      total === 0 ? "Both directories are empty" : filtered ? "No files match the filter" : "No differences",
     blocked: (row) => blockedReason(row.entry, row.stat),
-    open: (row) => {
-      setHint();
-      o.backend.open(row.path).catch((err) => showError(`Could not open ${row.path}: ${errorMessage(err)}`));
+    open: (row) => o.backend.open(row.path).catch((err) => showError(`Could not open ${row.path}: ${errorMessage(err)}`)),
+    setHint,
+    rowCopyChoices: o.backend.rowCopyChoices,
+    copy: o.backend.copy,
+    shown: () => {
+      const n = unchangedCount(panel.rows() ?? []);
+      unchanged.label.hidden = n === 0;
+      unchanged.text.textContent = `Show unchanged (${num(n)})`;
     },
-    refused: (row, reason) => setHint(`${row.path} cannot be opened: ${reason}`),
-    selected: () => {
-      setHint();
-      copy.close();
-    },
-    afterName: copy.afterName,
-    scrolled: copy.close,
+    sendNavOrder: o.backend.setNavOrder,
+    onChildSwitched: o.backend.onChildSwitched,
   });
-  copy.attach(list);
-  const navChanged = listNav(list, { blocked: (row) => blockedReason(row.entry, row.stat), send: o.backend.setNavOrder });
-  o.backend.onChildSwitched((path) => selectPath(list, path));
-  filterToList(bar.input, () => list.focus());
+  const { bar, list } = panel;
+  const unchanged = bar.checkbox("Show unchanged", filter.showUnchanged, (v) => (filter.showUnchanged = v));
 
   const panes = document.getElementById("panes")!;
   panes.classList.add("panes-dir");
   panes.append(bar.root, list.root);
 
-  // Next / previous file that can be opened, then open it.
-  const step = (dir: 1 | -1) => {
-    const i = list.find(dir, (row) => blockedReason(row.entry, row.stat) === null);
-    if (i >= 0 && list.select(i)) list.openCurrent();
-  };
   // Closing the list closes the diff windows opened from it: ask first
   // when one is open (Esc, and the window's close button).
   const close = listClose({
@@ -250,26 +199,22 @@ export function renderDirView(o: DirViewOptions): void {
   o.backend.guardClose(() => void close());
 
   installShortcuts({
-    copyDefault: copy.copyDefault,
-    copyMenu: copy.copyMenu,
+    copyDefault: panel.copyDefault,
+    copyMenu: panel.copyMenu,
     // F7 opens a window: a held key opens one, not one per file.
     next: (repeat) => {
-      if (!repeat) step(1);
+      if (!repeat) panel.step(1);
     },
     prev: (repeat) => {
-      if (!repeat) step(-1);
+      if (!repeat) panel.step(-1);
     },
-    find: () => {
-      bar.input.focus();
-      bar.input.select();
-    },
+    find: panel.find,
     // Esc clears the filter first; with an empty filter it closes the window.
-    cancel: listEsc({ input: bar.input, filter, show, focus: () => list.focus(), close: () => void close() }),
+    cancel: panel.cancel(() => void close()),
   });
 
-  void load(o, list, statusRight, navChanged, (loaded) => {
-    rows = loaded;
-    show();
+  void load(o, list, statusRight, panel.navChanged, (loaded) => {
+    panel.setRows(loaded);
     list.focus();
     // A file saved from its diff window: its row (status, line counts),
     // the filter counts and the status bar follow.
@@ -277,8 +222,9 @@ export function renderDirView(o: DirViewOptions): void {
       o.backend
         .recheck()
         .then((updates) => {
+          const rows = panel.rows();
           if (!rows || !applyUpdates(rows, updates)) return;
-          show();
+          panel.show();
           statusRight.textContent = `${countsText(rows.map((r) => r.entry))} · mergediff ${o.version}`;
         })
         .catch((err) => setHint(`Could not refresh the saved file's row: ${errorMessage(err)}`));

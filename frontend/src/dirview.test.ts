@@ -6,12 +6,20 @@ import {
   applyUpdates,
   blockedReason,
   countsText,
-  dirItems,
+  dirBase,
+  unchangedCount,
+  DIR_CHIPS,
   linesCell,
   progressText,
   type DirFilter,
-  type DirView,
+  type DirRow,
 } from "./dirview.ts";
+import { applyListFilter, type ListView } from "./filelist-core.ts";
+
+/** What the directory view shows for f, with its count of unchanged files. */
+function dirItems(rows: readonly DirRow[], f: DirFilter): ListView<DirRow> & { unchanged: number } {
+  return { ...applyListFilter(dirBase(rows, f.showUnchanged), DIR_CHIPS, f, (r) => r.entry.status), unchanged: unchangedCount(rows) };
+}
 import { groupTags } from "./statuscols.ts";
 
 function entry(status: string, more: Partial<Entry> = {}): Entry {
@@ -110,7 +118,7 @@ describe("dirItems", () => {
     collapsed: new Set(),
     ...more,
   });
-  const paths = (v: DirView) => v.items.map((i) => (i.kind === "group" ? `[${i.label}]` : i.row.path));
+  const paths = (v: ListView<DirRow>) => v.items.map((i) => (i.kind === "group" ? `[${i.label}]` : i.row.path));
 
   it("hides unchanged files unless asked, and counts them", () => {
     const v = dirItems(rows, filter());

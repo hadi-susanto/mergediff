@@ -118,7 +118,7 @@ mergediff/
       statuscols.ts       # Badge, Lines and Status columns, status tags on group headers (dir diff, a commit's files)
       dirview.ts          # Directory diff window
       filterbar.ts        # Filter bar (text, chips, checkboxes) shared by dirview and resolveview
-      listwindow.ts       # The list windows' close flow, Esc order, filter-box keys, unsavedEntriesText
+      listwindow.ts       # makeListPanel (filter bar + FileList + open, copy, next-file order, keys); close flow, Esc order
       resolve-core.ts     # DOM-free Conflicts window logic: chips, texts, actions, confirmations
       resolveview.ts      # Conflicts window (mergediff resolve)
       show-core.ts        # DOM-free Show window logic: rows, Lines column, chips, header texts

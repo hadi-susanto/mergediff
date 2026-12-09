@@ -183,6 +183,19 @@ export class FileList<T extends { path: string }> {
     this.canvas.addEventListener("mousedown", (e) => this.onMouseDown(e));
   }
 
+  /** Sets the second heading line of column key (a branch name known later). */
+  setSubtitle(key: string, text: string): void {
+    const h = this.root.querySelector(`.fl-header .fl-col-${key}`);
+    if (!h) return;
+    let sub = h.querySelector(".fl-subtitle");
+    if (!sub) {
+      sub = document.createElement("div");
+      sub.className = "fl-subtitle";
+      h.appendChild(sub);
+    }
+    sub.textContent = text;
+  }
+
   /** Shows items (in the given order), keeping the selected items that are still listed. */
   setItems(items: ListItem<T>[]): void {
     const keep = itemKey(this.items[this.sel.current]);
