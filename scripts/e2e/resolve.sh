@@ -40,7 +40,7 @@ section "the Conflicts window"
 (cd "$REPO" && exec timeout 240 "$BIN" resolve) >"$WORK/app.log" 2>&1 &
 APP_PID=$!
 ui wait find "9 of 9 files unresolved"
-check "window titled after the repository" test "$(wmctrl -l | grep -cF "$LIST · shop-api")" -eq 1
+check "window titled after the repository" test "$(wmctrl -l | grep -cF " shop-api $LIST")" -eq 1
 check "operation sentence names both branches" ui find "Merging " find "origin/main" find "feature/checkout"
 check "chips count all, unresolved, resolved" ui find "All 9" find "Unresolved 9" find "Resolved 0"
 focus "$LIST"
@@ -100,8 +100,8 @@ ui clickin "$LIST" 300 "$(row_y 8)" find "Yours deleted this file"
 check "modify/delete offers Show changes" has "Show changes"
 ui click "Show changes"
 check "Show changes opens a diff window" ui sleep 1 find "Base"
-check "titled after the file" test "$(wmctrl -l | grep -cF "$CALC_TEST · changes")" -eq 1
-wmctrl -c "$CALC_TEST · changes"
+check "titled after the file" test "$(wmctrl -l | grep -cF "$CALC_TEST · Changes — mergediff")" -eq 1
+wmctrl -c "$CALC_TEST · Changes — mergediff"
 sleep 0.5
 
 printf -- '-- edited by hand\n' >>"$REPO/$SQL"
