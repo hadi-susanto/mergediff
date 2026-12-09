@@ -87,7 +87,7 @@ func StartDirDiff(left, right string) (*DirDiffSession, error) {
 		close(c.counted)
 	})
 	return &DirDiffSession{
-		view: View{Mode: DirDiff, Paths: []string{left, right}, Title: "Compare directories"},
+		view: View{Mode: DirDiff, Paths: []string{left, right}, Title: Title(KindFolders, PairName(left, right))},
 		dir:  c,
 	}, nil
 }

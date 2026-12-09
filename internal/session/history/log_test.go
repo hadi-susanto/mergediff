@@ -18,7 +18,7 @@ func TestStartLog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := s.View(); v.Mode != session.Log || v.Title != "History · "+filepath.Base(h.Dir) {
+	if v := s.View(); v.Mode != session.Log || v.Title != "feature..main · "+filepath.Base(h.Dir)+" · History" {
 		t.Errorf("view = %+v", v)
 	}
 	if info := s.Info(); info.Range != "feature..main" || len(info.Paths) != 0 || info.Limit != 0 {
@@ -201,5 +201,24 @@ func TestLogShowCacheAndRefresh(t *testing.T) {
 	}
 	if n, _ := s.Count(); n != 81 {
 		t.Errorf("Count after F5 = %d", n)
+	}
+}
+
+func TestLogTitle(t *testing.T) {
+	h := testrepo.History(t)
+	repo := filepath.Base(h.Dir)
+	for spec, want := range map[string]string{
+		"":              repo + " · History",
+		"HEAD":          repo + " · History",
+		"feature..main": "feature..main · " + repo + " · History",
+	} {
+		s, err := StartLog(h.Dir, spec, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := s.View().Title; got != want {
+			t.Errorf("log %q: title %q, want %q", spec, got, want)
+		}
+		s.Close()
 	}
 }

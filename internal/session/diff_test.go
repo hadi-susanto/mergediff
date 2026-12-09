@@ -31,7 +31,7 @@ func TestLoadDiff(t *testing.T) {
 	if c := s.view.Text.Chunks[1]; c.Local != (merge.Range{Start: 1, End: 2}) || c.Remote != (merge.Range{Start: 1, End: 2}) {
 		t.Fatalf("changed chunk = %+v", c)
 	}
-	if s.view.Title != "a.txt ↔ b.txt" || s.view.Text.EOL != "LF" {
+	if s.view.Title != "a.txt ↔ b.txt · Diff" || s.view.Text.EOL != "LF" {
 		t.Fatalf("title %q eol %q", s.view.Title, s.view.Text.EOL)
 	}
 }
@@ -94,7 +94,7 @@ func TestLoadPairMissingSides(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if s.view.Mode != Diff || s.view.Text.Left != tc.local || s.view.Text.Right != tc.remote || s.view.Title != "pkg/a.go" ||
+		if s.view.Mode != Diff || s.view.Text.Left != tc.local || s.view.Text.Right != tc.remote || s.view.Title != "pkg/a.go · Diff" ||
 			s.view.Text.Language != "go" || s.view.Text.EOL != "CRLF" || !reflect.DeepEqual(s.view.Paths, []string{tc.left, tc.right}) {
 			t.Errorf("LoadPair(%q, %q) = %+v", tc.left, tc.right, s)
 		}

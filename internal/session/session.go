@@ -92,14 +92,6 @@ func DiffTexts(left, right, language string, eol textio.EOL) *Texts {
 	return &Texts{Left: left, Right: right, Chunks: diffChunks(left, right), Language: language, EOL: eol.Name()}
 }
 
-func diffTitle(left, right string) string {
-	l, r := filepath.Base(left), filepath.Base(right)
-	if l == r {
-		return l
-	}
-	return l + " ↔ " + r
-}
-
 // nonNil makes an empty chunk list serialise as [] rather than null.
 func nonNil(chunks []merge.Chunk) []merge.Chunk {
 	if chunks == nil {

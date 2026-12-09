@@ -38,6 +38,7 @@ func windowOptions(sess session.Session, cfg config.Config) application.WebviewW
 	return opts
 }
 
-// windowTitle is the title of a window showing v: "mergediff — " and its
-// file name(s).
-func windowTitle(v session.View) string { return "mergediff — " + v.Title }
+// windowTitle is the title of a window showing v: its title ("<subject> ·
+// <Kind>", session.Title), then " — mergediff". The subject comes first, so
+// taskbars and window lists, which cut titles at the end, still show it.
+func windowTitle(v session.View) string { return v.Title + " — mergediff" }

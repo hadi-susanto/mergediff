@@ -101,7 +101,7 @@ func TestStartResolveListsAndRefreshes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.view.Mode != session.Resolve || s.view.Title != "Resolve conflicts · "+filepath.Base(dir) || len(s.view.Paths) != 1 {
+	if s.view.Mode != session.Resolve || s.view.Title != filepath.Base(dir)+" · Conflicts" || len(s.view.Paths) != 1 {
 		t.Fatalf("session = %+v", s)
 	}
 	list, err := s.Conflicts()
@@ -255,7 +255,7 @@ func TestMerge(t *testing.T) {
 	if m.View().Text.LeftLabel != "main" || m.View().Text.RightLabel != "feature" {
 		t.Errorf("labels = %q, %q; want main, feature", m.View().Text.LeftLabel, m.View().Text.RightLabel)
 	}
-	if m.View().Title != "a.txt" || m.View().Text.Language != "" {
+	if m.View().Title != "a.txt · Merge" || m.View().Text.Language != "" {
 		t.Errorf("title %q language %q", m.View().Title, m.View().Text.Language)
 	}
 	if err := m.Save("one\nmerged\nthree\n", false); err != nil {

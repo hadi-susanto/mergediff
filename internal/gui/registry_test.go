@@ -256,7 +256,7 @@ func TestWindowsOpenEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := child.sess.View()
-	if _, ok := child.sess.(*session.DiffSession); !ok || s.Text.Left != "a\n" || s.Text.Right != "b\n" || s.Title != "m.txt" {
+	if _, ok := child.sess.(*session.DiffSession); !ok || s.Text.Left != "a\n" || s.Text.Right != "b\n" || s.Title != "m.txt · Diff" {
 		t.Errorf("child session = %+v", s)
 	}
 

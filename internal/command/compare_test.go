@@ -32,7 +32,7 @@ func TestCompare(t *testing.T) {
 		t.Fatalf("exit code %d, %v", code, err)
 	}
 	s, ok := f.opened.(*history.RevCompareSession)
-	if !ok || !strings.HasPrefix(s.View().Title, "Compare v1 ↔ main · ") {
+	if !ok || !strings.HasPrefix(s.View().Title, "v1 ↔ main · ") || !strings.HasSuffix(s.View().Title, " · Compare") {
 		t.Fatalf("session = %#v", f.opened)
 	}
 	if n := len(s.Changes()); n != 2 {

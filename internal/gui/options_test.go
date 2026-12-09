@@ -16,7 +16,7 @@ func TestWindowOptions(t *testing.T) {
 	if o.URL != "/?theme=system" {
 		t.Errorf("URL = %q", o.URL)
 	}
-	if o.Title != "mergediff — x.go" || o.StartState != application.WindowStateNormal ||
+	if o.Title != "x.go — mergediff" || o.StartState != application.WindowStateNormal ||
 		o.Windows.Theme != application.SystemDefault || o.Mac.Appearance != "" {
 		t.Errorf("defaults: %+v", o)
 	}

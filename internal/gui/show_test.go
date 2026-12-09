@@ -72,7 +72,7 @@ func TestOpenCommitFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := child.session().View()
-	if v.Mode != session.Diff || v.Text.Editable || v.Text.Right != "# shop\n\nA small shop.\n" || v.Title != "README.md · "+h.Commit["change"][:7] {
+	if v.Mode != session.Diff || v.Text.Editable || v.Text.Right != "# shop\n\nA small shop.\n" || v.Title != "README.md @ "+h.Commit["change"][:7]+" · Diff" {
 		t.Errorf("child view = %+v", v)
 	}
 	if got := w.wins["child-1"].key; got != "commit:0:README.md" {
@@ -130,13 +130,13 @@ func TestSwitchCommitFile(t *testing.T) {
 	if err := w.switchFile("child-1", child, "docs/new.txt"); err != nil {
 		t.Fatal(err)
 	}
-	if v := child.session().View(); v.Title != "docs/new.txt · "+h.Commit["change"][:7] || v.Text.Right != "new\n" {
+	if v := child.session().View(); v.Title != "docs/new.txt @ "+h.Commit["change"][:7]+" · Diff" || v.Text.Right != "new\n" {
 		t.Errorf("after the switch: %+v", v)
 	}
 	if got := w.wins["child-1"].key; got != "commit:0:docs/new.txt" {
 		t.Errorf("key after the switch = %q", got)
 	}
-	if titles["child-1"] != "mergediff — docs/new.txt · "+h.Commit["change"][:7] {
+	if titles["child-1"] != "docs/new.txt @ "+h.Commit["change"][:7]+" · Diff — mergediff" {
 		t.Errorf("title = %q", titles["child-1"])
 	}
 	if len(events) != 1 || events[0] != childSwitchedEvent(mainWindowName) || data[0] != "docs/new.txt" {

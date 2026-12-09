@@ -99,7 +99,7 @@ func StartResolve(dir string, paths []string, autoApply bool) (*ResolveSession, 
 		return nil, err
 	}
 	s := &ResolveSession{
-		view:      session.View{Mode: session.Resolve, Paths: []string{repo.Top}, Title: "Resolve conflicts · " + repo.Name()},
+		view:      session.View{Mode: session.Resolve, Paths: []string{repo.Top}, Title: session.Title(session.KindConflicts, repo.Name())},
 		repo:      repo,
 		specs:     specs,
 		autoApply: autoApply,
@@ -281,7 +281,7 @@ func (s *ResolveSession) Merge(path string) (*session.MergeSession, error) {
 		return nil
 	}
 	return session.NewMerge(base, yours, theirs, session.MergeOptions{
-		Paths: []string{abs, abs, abs, abs}, Title: path, Output: abs, AutoApply: s.autoApply,
+		Paths: []string{abs, abs, abs, abs}, Title: session.Title(session.KindMerge, path), Output: abs, AutoApply: s.autoApply,
 		LeftLabel: label(op.YoursLabel, "yours"), RightLabel: label(op.TheirsLabel, "theirs"),
 		EditedOnDisk: edited, Save: save,
 	}), nil
@@ -352,7 +352,7 @@ func (s *ResolveSession) Changes(path string) (*session.ReadOnlyDiffSession, err
 	text.LeftLabel, text.RightLabel = "Base", name
 	// Both panes are the same file: no common folder.
 	choices := session.PathChoices(abs)
-	view := session.View{Mode: session.Diff, Paths: []string{abs, abs}, Title: path + " · changes", Text: text}
+	view := session.View{Mode: session.Diff, Paths: []string{abs, abs}, Title: session.Title(session.KindChanges, path), Text: text}
 	return session.NewReadOnlyDiff(view, func(int) []session.CopyChoice { return choices }), nil
 }
 
