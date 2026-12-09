@@ -1,3 +1,4 @@
+import { popupMenu } from "./menu.ts";
 import { conflictsLeft, nonConflictingLeft, type Tracked } from "./chunks.ts";
 import type { Source } from "./model.ts";
 import type { Direction } from "./nav.ts";
@@ -51,11 +52,7 @@ export function createMergeToolbar(left: HTMLElement, right: HTMLElement, action
   const caret = el("button", "btn split-caret", "▾");
   caret.title = "Apply from one side only";
   caret.setAttribute("aria-label", "Apply from one side only");
-  caret.setAttribute("aria-haspopup", "menu");
-  caret.setAttribute("aria-expanded", "false");
   const menu = el("div", "split-menu");
-  menu.setAttribute("role", "menu");
-  menu.hidden = true;
   const fromLocal = el("button", "split-item", "From Local only");
   const fromRemote = el("button", "split-item", "From Remote only");
   const items = [fromLocal, fromRemote];
@@ -63,35 +60,10 @@ export function createMergeToolbar(left: HTMLElement, right: HTMLElement, action
   menu.append(...items);
   split.append(main, caret, menu);
 
-  const setOpen = (open: boolean) => {
-    menu.hidden = !open;
-    caret.setAttribute("aria-expanded", String(open));
-  };
-  const closeMenu = () => {
-    const wasOpen = !menu.hidden;
-    setOpen(false);
-    if (wasOpen && menu.contains(document.activeElement)) caret.focus();
-    return wasOpen;
-  };
+  const popup = popupMenu({ button: caret, menu, inside: [split], rows: () => items });
+  // Focus goes back to ▾ only if it was in the menu.
+  const closeMenu = () => popup.hide(menu.contains(document.activeElement));
   main.addEventListener("click", () => actions.apply("both"));
-  caret.addEventListener("click", (e) => {
-    e.stopPropagation();
-    setOpen(menu.hidden);
-    if (!menu.hidden) items.find((b) => !b.disabled)?.focus();
-  });
-  // ↑ / ↓ move between the enabled items, Home / End to the ends.
-  menu.addEventListener("keydown", (e) => {
-    const enabled = items.filter((b) => !b.disabled);
-    const at = enabled.indexOf(document.activeElement as HTMLButtonElement);
-    let next = -1;
-    if (e.key === "ArrowDown") next = (at + 1) % enabled.length;
-    else if (e.key === "ArrowUp") next = (at - 1 + enabled.length) % enabled.length;
-    else if (e.key === "Home") next = 0;
-    else if (e.key === "End") next = enabled.length - 1;
-    if (next < 0 || enabled.length === 0) return;
-    e.preventDefault();
-    enabled[next].focus();
-  });
   fromLocal.addEventListener("click", () => {
     closeMenu();
     actions.apply("local");
@@ -99,9 +71,6 @@ export function createMergeToolbar(left: HTMLElement, right: HTMLElement, action
   fromRemote.addEventListener("click", () => {
     closeMenu();
     actions.apply("remote");
-  });
-  document.addEventListener("click", (e) => {
-    if (!split.contains(e.target as Node)) closeMenu();
   });
   main.title = "Apply non-conflicting changes (Ctrl+Shift+A)";
 

@@ -6,9 +6,10 @@
 // rows), Enter copies, 1–9 copy that row, Esc closes.
 
 import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
-import { defaultChoice, digitRow, enabled, moveTo, shorten } from "./copypath.ts";
+import { defaultChoice, digitRow, enabled, shorten } from "./copypath.ts";
 import { showError } from "./dialogs.ts";
 import { keyLabel, platform } from "./keys.ts";
+import { popupMenu } from "./menu.ts";
 import { showNotice } from "./notice.ts";
 import { errorMessage } from "./util.ts";
 
@@ -71,14 +72,10 @@ export function copyControl(o: CopyMenuOptions): CopyControl {
   caret.className = "pane-btn copy-caret";
   caret.textContent = "▾";
   caret.setAttribute("aria-label", `Copy ${labels.menu}`);
-  caret.setAttribute("aria-haspopup", "menu");
-  caret.setAttribute("aria-expanded", "false");
   caret.title = o.keys ? `Copy ${labels.menu}… (${o.keys.copyMenu})` : `Copy ${labels.menu}…`;
 
   const menu = document.createElement("div");
   menu.className = "copy-menu";
-  menu.setAttribute("role", "menu");
-  menu.hidden = true;
   root.append(main, caret);
   if (o.floating) {
     menu.classList.add("copy-floating");
@@ -89,6 +86,23 @@ export function copyControl(o: CopyMenuOptions): CopyControl {
 
   let shown: CopyChoice[] = [];
   let rows: HTMLButtonElement[] = [];
+  // Enter copies the focused row, 1–9 that row; the choices are asked on
+  // each open.
+  const popup = popupMenu({
+    button: caret,
+    menu,
+    inside: [root, menu],
+    rows: () => rows,
+    enabled: (_, i) => enabled(shown[i]),
+    open: () => void open(),
+    onKey: (key, at) => {
+      if (key === "Enter" || key === " ") pick(at);
+      else if (/^[1-9]$/.test(key)) pick(digitRow(shown, key));
+      else return false;
+      return true;
+    },
+    restoreFocus: () => o.restoreFocus?.(),
+  });
 
   const copyText = async (text: string): Promise<void> => {
     try {
@@ -109,12 +123,7 @@ export function copyControl(o: CopyMenuOptions): CopyControl {
     }
   };
 
-  const close = (refocus: boolean): void => {
-    if (menu.hidden) return;
-    menu.hidden = true;
-    caret.setAttribute("aria-expanded", "false");
-    if (refocus) o.restoreFocus?.();
-  };
+  const close = (refocus: boolean): void => void popup.hide(refocus);
 
   const pick = (i: number): void => {
     const c = shown[i];
@@ -166,8 +175,7 @@ export function copyControl(o: CopyMenuOptions): CopyControl {
     if (!got) return;
     shown = got;
     render();
-    menu.hidden = false;
-    caret.setAttribute("aria-expanded", "true");
+    menu.hidden = false; // measured below: a hidden menu has no size
     // Under the control, moved left as far as needed to stay in the window
     // (a right pane's control is near the window's right edge).
     if (o.floating) {
@@ -180,8 +188,7 @@ export function copyControl(o: CopyMenuOptions): CopyControl {
       const over = menu.getBoundingClientRect().right - (window.innerWidth - 8);
       if (over > 0) menu.style.left = `${-over}px`;
     }
-    const first = moveTo(shown, -1, "ArrowDown");
-    (rows[first] ?? caret).focus();
+    popup.show();
   };
 
   const copyDefault = async (): Promise<void> => {
@@ -194,31 +201,6 @@ export function copyControl(o: CopyMenuOptions): CopyControl {
     e.stopPropagation();
     close(false);
     void copyDefault();
-  });
-  caret.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (menu.hidden) void open();
-    else close(true);
-  });
-  menu.addEventListener("keydown", (e) => {
-    const from = rows.indexOf(document.activeElement as HTMLButtonElement);
-    let handled = true;
-    if (e.key === "Enter" || e.key === " ") pick(from);
-    else if (e.key === "Escape" || e.key === "Tab") close(true);
-    else if (/^[1-9]$/.test(e.key)) pick(digitRow(shown, e.key));
-    else {
-      const next = moveTo(shown, from, e.key);
-      if (next >= 0) rows[next].focus();
-      else handled = ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key);
-    }
-    if (handled) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  });
-  document.addEventListener("click", (e) => {
-    const t = e.target as Node;
-    if (!root.contains(t) && !menu.contains(t)) close(false);
   });
 
   return { root, copyDefault, open, close: () => close(false) };

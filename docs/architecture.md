@@ -107,6 +107,7 @@ mergediff/
       languages.ts        # Syntax highlighting by language id, parsers loaded on demand
       langnames.ts        # DOM-free language id → display name (the picker's list)
       langmenu.ts         # Status-bar language picker (text button, menu opening upward)
+      menu.ts             # popupMenu (open/close, aria-expanded, keys over enabled rows, click outside), radioKeys / setChecked
       theme.ts            # Light / dark theme from the setting and the system (data-theme)
       filelist-core.ts    # DOM-free file list logic: paths, filter, chips, grouping, selection,
                           #   virtual scrolling window (shared with Feature 2's conflicts list)

@@ -3,6 +3,7 @@
 // directory". Shared by the directory view and the conflicts view; the
 // filtering itself lives in filelist-core.ts.
 
+import { radioKeys, setChecked } from "./menu.ts";
 import type { Chip } from "./filelist-core.ts";
 
 /** What the filter bar is set to; the bar edits it in place. */
@@ -55,12 +56,10 @@ export function makeFilterBar<T>(f: FilterState, chips: readonly Chip<T>[], chan
 
   const chipBox = document.createElement("div");
   chipBox.className = "chips";
-  chipBox.setAttribute("role", "radiogroup");
   chipBox.setAttribute("aria-label", "Show");
   const chipButtons = chips.map((c) => {
     const b = document.createElement("button");
     b.className = "chip";
-    b.setAttribute("role", "radio");
     b.addEventListener("click", () => {
       f.chip = c.id;
       changed();
@@ -68,18 +67,9 @@ export function makeFilterBar<T>(f: FilterState, chips: readonly Chip<T>[], chan
     chipBox.appendChild(b);
     return b;
   });
-  // A radio group is one tab stop (the checked chip); ← / → (and ↑ / ↓)
-  // check the neighbour, as radio buttons do.
-  chipBox.addEventListener("keydown", (e) => {
-    const at = chipButtons.indexOf(document.activeElement as HTMLButtonElement);
-    if (at < 0) return;
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const next = (at + step + chips.length) % chips.length;
-    f.chip = chips[next].id;
+  radioKeys(chipBox, chipButtons, (i) => {
+    f.chip = chips[i].id;
     changed();
-    chipButtons[next].focus();
   });
 
   const makeCheckbox = (text: string, on: boolean, set: (v: boolean) => void): FilterCheckbox => {
@@ -107,13 +97,12 @@ export function makeFilterBar<T>(f: FilterState, chips: readonly Chip<T>[], chan
     root,
     input,
     update(counts, active) {
-      chips.forEach((c, i) => {
-        const on = c.id === active;
-        chipButtons[i].textContent = chipText(c.label, counts.get(c.id) ?? 0);
-        chipButtons[i].classList.toggle("chip-active", on);
-        chipButtons[i].setAttribute("aria-checked", String(on));
-        chipButtons[i].tabIndex = on ? 0 : -1;
-      });
+      chips.forEach((c, i) => (chipButtons[i].textContent = chipText(c.label, counts.get(c.id) ?? 0)));
+      setChecked(
+        chipButtons,
+        chips.findIndex((c) => c.id === active),
+        "chip-active",
+      );
     },
     checkbox(text, on, set) {
       const cb = makeCheckbox(text, on, set);

@@ -3,6 +3,7 @@
 // merge, the parent picker. Shared by the Show window (in its toolbar) and
 // the Log window (above its file list).
 
+import { radioKeys, setChecked } from "./menu.ts";
 import type { CommitView } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { showError } from "./dialogs.ts";
 import { el } from "./dom.ts";
@@ -96,43 +97,20 @@ function parentPicker(c: CommitView, chosen: (i: number) => void): HTMLElement {
   const row = el("div", "show-against");
   row.append(el("span", "show-against-label", "Changes against"));
   const group = el("div", "seg");
-  group.setAttribute("role", "radiogroup");
   group.setAttribute("aria-label", "Changes against");
   const buttons = (c.parents ?? []).map((p, i) => {
     const b = el("button", "seg-item", parentLabel(i, p));
     b.type = "button";
-    b.setAttribute("role", "radio");
     b.addEventListener("click", () => pick(i));
     group.append(b);
     return b;
   });
   const pick = (i: number) => {
-    buttons.forEach((b, j) => {
-      b.classList.toggle("seg-active", i === j);
-      b.setAttribute("aria-checked", String(i === j));
-      b.tabIndex = i === j ? 0 : -1;
-    });
+    setChecked(buttons, i, "seg-active");
     chosen(i);
   };
-  group.addEventListener("keydown", (e) => {
-    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    const step =
-      e.key === "ArrowRight" || e.key === "ArrowDown"
-        ? 1
-        : e.key === "ArrowLeft" || e.key === "ArrowUp"
-          ? -1
-          : 0;
-    if (at < 0 || !step) return;
-    e.preventDefault();
-    const next = (at + step + buttons.length) % buttons.length;
-    pick(next);
-    buttons[next].focus();
-  });
+  radioKeys(group, buttons, pick);
   row.append(group);
-  buttons.forEach((b, j) => {
-    b.classList.toggle("seg-active", j === 0);
-    b.setAttribute("aria-checked", String(j === 0));
-    b.tabIndex = j === 0 ? 0 : -1;
-  });
+  setChecked(buttons, 0, "seg-active");
   return row;
 }
