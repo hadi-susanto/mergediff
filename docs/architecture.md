@@ -89,11 +89,13 @@ mergediff/
       docload.ts          # DOM-free: replace a pane's text and start its undo history afresh
       panes.ts            # Creates the CodeMirror editors
       chunks.ts           # Chunk state, tracking ranges through edits
-      highlight.ts        # Line + character decorations
-      gutter.ts           # Accept / ignore buttons
+      highlight.ts        # Line + character decorations; a diff's bands (diffBands, shownBands)
+      gutter.ts           # A merge strip (ButtonStrip): its connectors and the accept / ignore buttons
+      connectorlayer.ts   # ConnectorLayer: draws the bands between two panes into an SVG, one redraw per frame
+      diffconnectors.ts   # A 2-way diff's connectors: the layer inside the right pane's gutter, the hidden count
       alignment.ts        # DOM-free chunk alignment between panes (segments, scroll mapping)
       scrollsync.ts       # Chunk-aligned scrolling
-      connectors.ts       # SVG curves between panes
+      connectors.ts       # DOM-free band shape (connectorPath) and culling (isVisible)
       toolbar.ts          # Toolbar, navigation, conflict counter, shortcuts
       nav.ts              # DOM-free previous / next chunk lookup, the landing chunk on open
       keys.ts             # Window-wide keyboard shortcuts
@@ -593,6 +595,22 @@ at once). Save is enabled but refused by the backend ("saving scratch text is
 not supported yet": status bar, plus a dialog on a click). Pasted CRLF
 becomes LF. `Esc` does not close (it would lose pasted text); closing exits
 `0` without asking.
+
+**Connectors** (every 2-way diff: files, directory-diff child, scratch,
+Show / Log / Compare / Resolve changes): `diffconnectors.ts` puts an SVG
+inside the right editor's `.cm-gutters` (CodeMirror's `GutterView` only
+adds and removes its own `.cm-gutter` children), under the line numbers
+(`.pane-connected .cm-gutter` has `z-index: 1`); the line-number gutter is
+at least 44 px wide (`.pane-connected .cm-lineNumbers`). The gutter stays
+opaque and sticky, so sideways-scrolled text never shows under the bands.
+The SVG scrolls with the document: coordinates are relative to the top of
+`.cm-gutters`, the left pane's lines are placed with its own
+`documentTop`, and only bands inside the scroller's rectangle are drawn.
+Bands follow `Comparison.compared` (`shownBands`): an edit clears them
+(`Comparison` calls `redraw`) until the next comparison. A visually hidden
+`role="status"` text, "N connectors", is what `scripts/e2e/connectors.sh`
+reads. The merge strips draw through the same `ConnectorLayer`
+(`gutter.ts`).
 
 ## List windows
 

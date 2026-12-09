@@ -1,6 +1,6 @@
 # Feature 10 — Connectors in 2-way diffs
 
-> **Status: DRAFT (revision 3, 2026-12-09).** Split from the combined connectors-and-titles spec on 2026-12-09 (the titles are `15-window-titles.md`). The mockups were approved 2026-12-09; D1, D2, D3 and D6 are confirmed. Nothing is left open before Phase 1.
+> **Status: DONE (2026-12-09).** Split from the combined connectors-and-titles spec on 2026-12-09 (the titles are `15-window-titles.md`). The mockups were approved 2026-12-09; D1, D2, D3 and D6 are confirmed. Both phases are done; see "As built".
 
 Instructions for Claude Code. Read this file together with `CLAUDE.md` and `docs/architecture.md`; everything in them (working rules, error handling, tests, versioning) still applies. Where this file and they disagree, this file wins, and you update them to match as part of the work (Phase 2).
 
@@ -69,4 +69,7 @@ The right pane's line-number gutter of every 2-way diff draws a filled band from
 
 ## As built
 
-- **Gutter check (Phase 1, step 1), 2026-12-09:** tried in headless Chrome with the real CodeMirror panes and the app's `styles.css`, on a short and a 100-line document, with vertical and horizontal scrolling, in both themes. An SVG behind the editor with transparent `.cm-editor` / `.cm-gutters` backgrounds failed: text scrolled sideways, and the line backgrounds, showed through the gutter and over the bands. An SVG inside `.cm-gutters` (step 4) works: the gutter stays opaque and sticky, the numbers paint over the bands, and the left pane's own offset is handled by its `documentTop`. Not yet seen in WebKitGTK, WebView2 or WKWebView; that is part of the acceptance.
+- **Gutter check (Phase 1, step 1), 2026-12-09:** tried in headless Chrome with the real CodeMirror panes and the app's `styles.css`, on a short and a 100-line document, with vertical and horizontal scrolling, in both themes. An SVG behind the editor with transparent `.cm-editor` / `.cm-gutters` backgrounds failed: text scrolled sideways, and the line backgrounds, showed through the gutter and over the bands. An SVG inside `.cm-gutters` (step 4) works: the gutter stays opaque and sticky, the numbers paint over the bands, and the left pane's own offset is handled by its `documentTop`. `make e2e` (WebKitGTK) passed on 2026-12-09; WebView2 and WKWebView not yet seen.
+- **Classes:** `ConnectorLayer` (`connectorlayer.ts`) draws; `ButtonStrip` (`gutter.ts`) and `addDiffConnectors` (`diffconnectors.ts`) say what and where. `connectorPath` keeps its `sideOnLeft` parameter: the layer always passes the left pane's span first, which equals the remote strip's mirrored call (a test pins it).
+- **Bands:** `diffBands` and `shownBands` live in `highlight.ts`, next to `diffClass`. `Comparison` gained an optional `redraw` callback, called when a comparison is shown and on every edit.
+- **e2e probe:** a visually hidden `role="status"` text after the right editor, "N connectors" ("1 connector"), read by `scripts/e2e/connectors.sh` with `ui find`; it reads "0 connectors" before any comparison. No pixel probe.
