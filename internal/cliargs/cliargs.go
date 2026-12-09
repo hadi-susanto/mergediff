@@ -92,16 +92,11 @@ type flag struct {
 	set func(o *Option, name, value string) error
 }
 
-var switches = map[string]flag{
-	"--auto-apply": {set: func(o *Option, _, _ string) error { o.autoApply = true; return nil }},
-	"-h":           {set: setHelp},
-	"--help":       {set: setHelp},
-	"-v":           {set: setVersion},
-	"--version":    {set: setVersion},
-}
-
-func setHelp(o *Option, _, _ string) error    { o.help = true; return nil }
-func setVersion(o *Option, _, _ string) error { o.version = true; return nil }
+var (
+	autoApply = flag{set: func(o *Option, _, _ string) error { o.autoApply = true; return nil }}
+	help      = flag{set: func(o *Option, _, _ string) error { o.help = true; return nil }}
+	version   = flag{set: func(o *Option, _, _ string) error { o.version = true; return nil }}
+)
 
 var output = flag{takesValue: true, missing: "%s needs a file name", set: func(o *Option, name, value string) error {
 	if value == "" {
@@ -134,16 +129,51 @@ var gitLogOptions = map[string]bool{
 	"--first-parent": true, "--follow": true, "-p": true, "--patch": true, "--stat": true,
 }
 
+// entry is one flag of the table, under its names.
+type entry struct {
+	long, short string // "--output", "-o" ("" when none)
+	f           flag
+}
+
+// table is every flag but the settings flags, which come from
+// config.Registry. Parsing (lookup) and the listing (Flags) both read it.
+var table = []entry{
+	{"--output", "-o", output},
+	{"--max-count", "-n", maxCount},
+	{"--auto-apply", "", autoApply},
+	{"--help", "-h", help},
+	{"--version", "-v", version},
+}
+
+// FlagInfo describes one flag (for shell completion).
+type FlagInfo struct {
+	Long, Short string // "--output", "-o" ("" when none)
+	TakesValue  bool
+	Setting     bool     // a config.Registry flag
+	Values      []string // a settings flag's allowed values
+}
+
+// Flags returns every flag: the table's in order, then the settings flags
+// in registry order.
+func Flags() []FlagInfo {
+	var fs []FlagInfo
+	for _, e := range table {
+		fs = append(fs, FlagInfo{Long: e.long, Short: e.short, TakesValue: e.f.takesValue})
+	}
+	for _, s := range config.Registry {
+		if s.Flag {
+			fs = append(fs, FlagInfo{Long: "--" + s.Key, TakesValue: true, Setting: true, Values: slices.Clone(s.Values)})
+		}
+	}
+	return fs
+}
+
 // lookup returns the flag a name (without "=value") stands for.
 func lookup(name string) (flag, bool) {
-	switch name {
-	case "-o", "--output":
-		return output, true
-	case "-n", "--max-count":
-		return maxCount, true
-	}
-	if f, ok := switches[name]; ok {
-		return f, true
+	for _, e := range table {
+		if name == e.long || (e.short != "" && name == e.short) {
+			return e.f, true
+		}
 	}
 	key, ok := strings.CutPrefix(name, "--")
 	if !ok {
@@ -153,6 +183,11 @@ func lookup(name string) (flag, bool) {
 	if err != nil || !s.Flag {
 		return flag{}, false
 	}
+	return settingFlag(s), true
+}
+
+// settingFlag is the --KEY VALUE flag of a registered setting.
+func settingFlag(s config.Setting) flag {
 	return flag{
 		takesValue: true,
 		missing:    "%s needs a value (" + strings.Join(s.Values, ", ") + ")",
@@ -166,7 +201,7 @@ func lookup(name string) (flag, bool) {
 			o.settings = append(o.settings, Setting{s.Key, value})
 			return nil
 		},
-	}, true
+	}
 }
 
 // Parse splits args (without the program name) into flags and positional
