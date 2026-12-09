@@ -1,11 +1,13 @@
 # mergediff
 
-A lightweight, cross-platform **3-way merge** and **2-way diff** tool with a
-native window, inspired by the JetBrains merge tool. One small binary for
-Windows, macOS and Linux that works as a Git `mergetool` and `difftool`,
-including `git difftool -d`, and lists all of a merge's conflicts in one
-window with `mergediff resolve`; `mergediff show` opens a Git commit with the
-files it changed (see [Git integration](GIT.md)).
+A lightweight, cross-platform **diff and merge tool for everyday code review**,
+inspired by the JetBrains merge tool. Besides a **3-way merge** and editable
+**2-way** and **directory** diffs, it reads Git directly: `mergediff show`,
+`log` and `compare` open a commit, a range of history or two branches with the
+files they changed, and `mergediff resolve` lists all of a merge's conflicts in
+one window. It never changes your commits. One small binary for Windows, macOS
+and Linux that also works as a Git `mergetool` and `difftool` (see
+[Git integration](GIT.md)).
 
 - Three panes, **Local | Result | Remote**, with an editable Result in the middle
 - Non-conflicting changes applied in one click (and undone in one step)
