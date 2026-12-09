@@ -7,8 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hadi-susanto/mergediff/internal/gitconflict"
-	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/conflicts"
 	"github.com/hadi-susanto/mergediff/internal/testrepo"
 )
 
@@ -32,7 +31,7 @@ func TestResolve(t *testing.T) {
 	if code, err := runResolve(t, f, "--auto-apply"); code != 7 || err != nil {
 		t.Fatalf("exit code %d, %v", code, err)
 	}
-	s, ok := f.opened.(*session.ResolveSession)
+	s, ok := f.opened.(*conflicts.ResolveSession)
 	if !ok || !strings.HasPrefix(s.View().Title, "Resolve conflicts · ") {
 		t.Fatalf("session = %#v", f.opened)
 	}
@@ -45,12 +44,12 @@ func TestResolve(t *testing.T) {
 	if code, err := runResolve(t, f, "--", "b.txt"); code != 7 || err != nil {
 		t.Fatalf("resolve b.txt: %d, %v", code, err)
 	}
-	if list, err := f.opened.(*session.ResolveSession).Conflicts(); err != nil || len(list.Rows) != 1 || list.Rows[0].Path != "sub/b.txt" {
+	if list, err := f.opened.(*conflicts.ResolveSession).Conflicts(); err != nil || len(list.Rows) != 1 || list.Rows[0].Path != "sub/b.txt" {
 		t.Fatalf("resolve b.txt: %+v, %v", list, err)
 	}
 
 	// Nothing left: a message, exit 0, no window.
-	if _, err := s.Accept([]string{"a.txt", "sub/b.txt"}, gitconflict.Yours); err != nil {
+	if _, err := s.Accept([]string{"a.txt", "sub/b.txt"}, "yours"); err != nil {
 		t.Fatal(err)
 	}
 	if code, err := runResolve(t, f); code != ExitOK || err != nil || f.opened != nil ||

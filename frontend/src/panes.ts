@@ -23,7 +23,15 @@ const languageSlot = new Compartment();
 
 /** Extensions every pane shares. */
 function common(): Extension[] {
-  return [lineNumbers(), lfOnly, syntaxColours, languageSlot.of([]), search({ top: false }), closeSearchKey, trackFocus];
+  return [
+    lineNumbers(),
+    lfOnly,
+    syntaxColours,
+    languageSlot.of([]),
+    search({ top: false }),
+    closeSearchKey,
+    trackFocus,
+  ];
 }
 
 /** The pane whose editor last had focus, the target of the search shortcuts. */

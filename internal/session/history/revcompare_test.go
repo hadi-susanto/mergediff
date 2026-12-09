@@ -1,4 +1,4 @@
-package session
+package history
 
 import (
 	"errors"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/hadi-susanto/mergediff/internal/gitexec"
 	"github.com/hadi-susanto/mergediff/internal/githistory"
+	"github.com/hadi-susanto/mergediff/internal/session"
 	"github.com/hadi-susanto/mergediff/internal/testrepo"
 )
 
@@ -27,7 +28,7 @@ func TestStartRevCompare(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := s.View(); v.Mode != RevCompare || v.Title != "Compare v1 ↔ main · "+filepath.Base(h.Dir) {
+	if v := s.View(); v.Mode != session.RevCompare || v.Title != "Compare v1 ↔ main · "+filepath.Base(h.Dir) {
 		t.Errorf("view = %+v", v)
 	}
 	if got := strings.Join(paths(s.Changes()), " "); got != "feature.txt main.txt" {
@@ -123,7 +124,7 @@ func TestRevCompareOpenFileAndCopy(t *testing.T) {
 	if v.Paths[0] != root+":src/Cart.java" || v.Paths[1] != change+":src/Checkout.java" {
 		t.Errorf("tooltips %v", v.Paths)
 	}
-	if _, err := s.OpenFile("data.bin"); !errors.Is(err, ErrCannotOpen) {
+	if _, err := s.OpenFile("data.bin"); !errors.Is(err, session.ErrCannotOpen) {
 		t.Errorf("binary: %v", err)
 	}
 	if _, err := s.OpenFile("nope.txt"); err == nil {

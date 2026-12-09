@@ -2,6 +2,7 @@
 // previews, the default choice, and moving between the enabled rows.
 
 import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import { moveOver } from "./util.ts";
 
 /** text shortened in the middle with "…" to at most max characters. */
 export function shorten(text: string, max: number): string {
@@ -29,26 +30,7 @@ export function defaultChoice(choices: readonly CopyChoice[]): CopyChoice | unde
  * a movement key.
  */
 export function moveTo(choices: readonly CopyChoice[], from: number, key: string): number {
-  const ok = choices.map(enabled);
-  const n = ok.length;
-  if (!ok.some(Boolean)) return -1;
-  switch (key) {
-    case "Home":
-      return ok.indexOf(true);
-    case "End":
-      return ok.lastIndexOf(true);
-    case "ArrowDown":
-    case "ArrowUp": {
-      const d = key === "ArrowDown" ? 1 : -1;
-      let i = from < 0 && d < 0 ? 0 : from;
-      for (let k = 0; k < n; k++) {
-        i = (i + d + n) % n;
-        if (ok[i]) return i;
-      }
-      return -1;
-    }
-  }
-  return -1;
+  return moveOver(choices.map(enabled), from, key);
 }
 
 /** The row digit key ("1".."9") picks, by position; -1 if none or disabled. */

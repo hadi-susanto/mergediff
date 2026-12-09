@@ -60,10 +60,16 @@ export const chunkField = StateField.define<readonly Tracked[]>({
   update(value, tr) {
     let next = value;
     if (!tr.changes.empty) {
-      next = next.map((t) => {
+      // The same array when no chunk moved (an edit after the last one),
+      // so listeners can tell nothing changed by identity.
+      let moved = false;
+      const mapped = next.map((t) => {
         const [from, to] = mapRange(t.from, t.to, tr.changes);
-        return from === t.from && to === t.to ? t : { ...t, from, to };
+        if (from === t.from && to === t.to) return t;
+        moved = true;
+        return { ...t, from, to };
       });
+      if (moved) next = mapped;
     }
     for (const e of tr.effects) {
       if (e.is(setChunk)) {
@@ -85,7 +91,9 @@ const undoableChunkState = invertedEffects.of((tr) => {
   for (const e of tr.effects) {
     if (e.is(setChunk)) {
       const old = before[e.value.index];
-      inverse.push(setChunk.of({ index: e.value.index, from: old.from, to: old.to, local: old.local, remote: old.remote }));
+      inverse.push(
+        setChunk.of({ index: e.value.index, from: old.from, to: old.to, local: old.local, remote: old.remote }),
+      );
     }
   }
   return inverse;

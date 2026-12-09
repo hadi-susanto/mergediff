@@ -3,17 +3,13 @@
 // merge, the parent picker. Shared by the Show window (in its toolbar) and
 // the Log window (above its file list).
 
-import type { CommitView } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import { radioKeys, setChecked } from "./menu.ts";
+import type { CommitView } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { showError } from "./dialogs.ts";
 import { el } from "./dom.ts";
 import { showNotice } from "./notice.ts";
 import { errorMessage } from "./util.ts";
-import {
-  bodyPreview,
-  messageBody,
-  parentLabel,
-  refLabel,
-} from "./show-core.ts";
+import { dateText, bodyPreview, messageBody, parentLabel, refLabel } from "./show-core.ts";
 
 const COPIED_MS = 1500;
 
@@ -24,27 +20,15 @@ export interface CommitHeaderOptions {
   parentChosen(i: number): void;
 }
 
-/** The date as the viewer reads it; the author's own offset is the tooltip. */
-export function dateText(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? iso
-    : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-}
-
 /** The header: subject, refs, meta line, message and, for a merge, the parent picker. */
-export function renderCommitHeader(
-  c: CommitView,
-  o: CommitHeaderOptions,
-): HTMLElement {
+export function renderCommitHeader(c: CommitView, o: CommitHeaderOptions): HTMLElement {
   const head = el("div", "show-head");
 
   // A heading, so the subject and the refs are one accessible name.
   const title = el("h1", "show-title");
   title.append(el("span", "show-subject", c.subject));
   if (c.merge) title.append(el("span", "tag show-merge", "Merge"));
-  for (const r of c.refs ?? [])
-    title.append(el("span", `ref ref-${r.kind}`, refLabel(r)));
+  for (const r of c.refs ?? []) title.append(el("span", `ref ref-${r.kind}`, refLabel(r)));
   head.append(title);
 
   const meta = el("div", "show-meta");
@@ -77,17 +61,14 @@ export function renderCommitHeader(
       toggle.addEventListener("click", () => {
         const open = toggle.getAttribute("aria-expanded") !== "true";
         toggle.setAttribute("aria-expanded", String(open));
-        toggle.textContent = open
-          ? "Hide full message ▾"
-          : "Show full message ▸";
+        toggle.textContent = open ? "Hide full message ▾" : "Show full message ▸";
         text.textContent = open ? body : preview.text;
       });
       head.append(toggle);
     }
   }
 
-  if (c.merge && (c.parents?.length ?? 0) > 1)
-    head.append(parentPicker(c, o.parentChosen));
+  if (c.merge && (c.parents?.length ?? 0) > 1) head.append(parentPicker(c, o.parentChosen));
   return head;
 }
 
@@ -96,43 +77,20 @@ function parentPicker(c: CommitView, chosen: (i: number) => void): HTMLElement {
   const row = el("div", "show-against");
   row.append(el("span", "show-against-label", "Changes against"));
   const group = el("div", "seg");
-  group.setAttribute("role", "radiogroup");
   group.setAttribute("aria-label", "Changes against");
   const buttons = (c.parents ?? []).map((p, i) => {
     const b = el("button", "seg-item", parentLabel(i, p));
     b.type = "button";
-    b.setAttribute("role", "radio");
     b.addEventListener("click", () => pick(i));
     group.append(b);
     return b;
   });
   const pick = (i: number) => {
-    buttons.forEach((b, j) => {
-      b.classList.toggle("seg-active", i === j);
-      b.setAttribute("aria-checked", String(i === j));
-      b.tabIndex = i === j ? 0 : -1;
-    });
+    setChecked(buttons, i, "seg-active");
     chosen(i);
   };
-  group.addEventListener("keydown", (e) => {
-    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    const step =
-      e.key === "ArrowRight" || e.key === "ArrowDown"
-        ? 1
-        : e.key === "ArrowLeft" || e.key === "ArrowUp"
-          ? -1
-          : 0;
-    if (at < 0 || !step) return;
-    e.preventDefault();
-    const next = (at + step + buttons.length) % buttons.length;
-    pick(next);
-    buttons[next].focus();
-  });
+  radioKeys(group, buttons, pick);
   row.append(group);
-  buttons.forEach((b, j) => {
-    b.classList.toggle("seg-active", j === 0);
-    b.setAttribute("aria-checked", String(j === 0));
-    b.tabIndex = j === 0 ? 0 : -1;
-  });
+  setChecked(buttons, 0, "seg-active");
   return row;
 }

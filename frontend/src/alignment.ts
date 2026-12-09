@@ -65,7 +65,11 @@ export function lineIndexCount(doc: LineLookup): number {
  * pane's ranges come from the tracked chunk positions, so they stay right
  * while the user edits; unchanged chunks fill the gaps between them.
  */
-export function mergeSegments(chunks: readonly MergeChunk[], tracked: readonly Tracked[], result: LineLookup): Segments {
+export function mergeSegments(
+  chunks: readonly MergeChunk[],
+  tracked: readonly Tracked[],
+  result: LineLookup,
+): Segments {
   // Line range of every changed chunk in the result.
   const ranges: LineRange[] = [];
   let floor = 0;

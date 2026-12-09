@@ -7,7 +7,8 @@
 
 import type { Adjacent } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
 import { hideNotice, showNotice } from "./notice.ts";
-import { NextFile, SECOND_PRESS_MS, type Dir } from "./nextfile.ts";
+import type { Direction } from "./nav.ts";
+import { NextFile, SECOND_PRESS_MS } from "./nextfile.ts";
 import { errorMessage } from "./util.ts";
 
 /** The URL parameter that makes the reloaded page land on the last change. */
@@ -15,7 +16,7 @@ export const LAND_PARAM = "land";
 
 export interface FileEdgeBackend {
   /** Backend.AdjacentFile. */
-  adjacent(dir: Dir): Promise<Adjacent>;
+  adjacent(dir: Direction): Promise<Adjacent>;
   /** Backend.SwitchFile. */
   switchTo(path: string): Promise<void>;
 }
@@ -24,7 +25,7 @@ export interface FileEdgeOptions extends FileEdgeBackend {
   /** Asks about unsaved edits (Save / Discard / Cancel); false: stay. */
   settle(): Promise<boolean>;
   /** The toolbar button the notice hangs from: ↓ for dir 1, ↑ for -1. */
-  anchor(dir: Dir): HTMLElement;
+  anchor(dir: Direction): HTMLElement;
   status(text: string): void;
 }
 
@@ -39,12 +40,31 @@ export function takeLandLast(): boolean {
   return last;
 }
 
+/**
+ * fileEdge for a window whose backend may have no list (edge undefined:
+ * null). Also asks once whether the window shows a list's file and tells
+ * setInList, so the ↑ / ↓ buttons can stay enabled without changes.
+ */
+export function installFileEdge(
+  backend: FileEdgeBackend | undefined,
+  o: Omit<FileEdgeOptions, keyof FileEdgeBackend> & { setInList(inList: boolean): void },
+): ((dir: Direction) => void) | null {
+  if (!backend) return null;
+  const { setInList, ...rest } = o;
+  backend
+    .adjacent(1)
+    .then((a) => setInList(a.inList))
+    // Only logged: the ↑ / ↓ buttons then follow the changes alone.
+    .catch((err) => console.error("asking for the list failed", err));
+  return fileEdge({ ...backend, ...rest });
+}
+
 /** Returns edge(dir): call it when F7 / ↓ (1) or Shift+F7 / ↑ (-1) found no change to move to. */
-export function fileEdge(o: FileEdgeOptions): (dir: Dir) => void {
+export function fileEdge(o: FileEdgeOptions): (dir: Direction) => void {
   const nf = new NextFile();
   let switching = false;
 
-  const switchTo = async (path: string, dir: Dir) => {
+  const switchTo = async (path: string, dir: Direction) => {
     if (switching) return;
     switching = true;
     try {
@@ -65,7 +85,7 @@ export function fileEdge(o: FileEdgeOptions): (dir: Dir) => void {
     location.reload();
   };
 
-  return (dir: Dir) => {
+  return (dir: Direction) => {
     if (switching || document.querySelector("dialog[open]")) return;
     const path = nf.second(dir);
     if (path) {

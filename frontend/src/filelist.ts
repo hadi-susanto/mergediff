@@ -2,17 +2,10 @@
 // optional directory group headers, selection, keyboard navigation and
 // "open" handling. Only the rows in view are in the DOM (virtual scrolling),
 // so lists of tens of thousands of files stay fast. It knows nothing about
-// what the rows mean; the directory view (dirview.ts) and, later, the
-// conflicts view configure it. The logic lives in filelist-core.ts.
+// what the rows mean; the list windows configure it (through
+// listwindow.ts's makeListPanel). The logic lives in filelist-core.ts.
 
-import {
-  scrollToShow,
-  Selection,
-  splitPath,
-  visibleWindow,
-  type GroupItem,
-  type ListItem,
-} from "./filelist-core.ts";
+import { scrollToShow, Selection, splitPath, visibleWindow, type GroupItem, type ListItem } from "./filelist-core.ts";
 
 /** Height of every row in px; must match .fl-body .fl-row in styles.css. */
 export const ROW_HEIGHT = 32;
@@ -181,6 +174,19 @@ export class FileList<T extends { path: string }> {
     new ResizeObserver(() => this.schedule()).observe(this.body);
     // One set of mouse handlers for all rows: rows come and go while scrolling.
     this.canvas.addEventListener("mousedown", (e) => this.onMouseDown(e));
+  }
+
+  /** Sets the second heading line of column key (a branch name known later). */
+  setSubtitle(key: string, text: string): void {
+    const h = this.root.querySelector(`.fl-header .fl-col-${key}`);
+    if (!h) return;
+    let sub = h.querySelector(".fl-subtitle");
+    if (!sub) {
+      sub = document.createElement("div");
+      sub.className = "fl-subtitle";
+      h.appendChild(sub);
+    }
+    sub.textContent = text;
   }
 
   /** Shows items (in the given order), keeping the selected items that are still listed. */

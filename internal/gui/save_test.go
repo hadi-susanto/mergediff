@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/conflicts"
 )
 
 // TestSaveSideServes: diff and scratch windows serve SaveSide; any other
@@ -36,7 +37,7 @@ func TestCopyChoicesServes(t *testing.T) {
 		}
 	}
 	for name, sess := range map[string]session.Session{
-		"scratch": session.NewScratch(), "dirdiff": &session.DirDiffSession{}, "resolve": &session.ResolveSession{},
+		"scratch": session.NewScratch(), "dirdiff": &session.DirDiffSession{}, "resolve": &conflicts.ResolveSession{},
 	} {
 		_, err := as[copyChooser](newWindowState(sess), "CopyChoices")
 		if !errors.Is(err, errWrongMode) || !strings.HasPrefix(err.Error(), "CopyChoices: ") {
@@ -48,7 +49,7 @@ func TestCopyChoicesServes(t *testing.T) {
 // TestRowCopyChoicesServes: directory and Conflicts windows serve
 // RowCopyChoices; diff, merge and scratch windows get errWrongMode.
 func TestRowCopyChoicesServes(t *testing.T) {
-	for name, sess := range map[string]session.Session{"dirdiff": &session.DirDiffSession{}, "resolve": &session.ResolveSession{}} {
+	for name, sess := range map[string]session.Session{"dirdiff": &session.DirDiffSession{}, "resolve": &conflicts.ResolveSession{}} {
 		if _, err := as[rowCopyChooser](newWindowState(sess), "RowCopyChoices"); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -110,11 +111,11 @@ func TestEntrySaved(t *testing.T) {
 		t.Fatal(err)
 	}
 	child, _ := w.byName("child-1")
-	if got := w.openChildren(mainWindowName, entryKeyPrefix, true); len(got) != 0 {
+	if got := w.openChildren(mainWindowName, session.KeyEntry, true); len(got) != 0 {
 		t.Errorf("unsaved before an edit = %v", got)
 	}
 	child.SetDirty(true)
-	if got := w.openChildren(mainWindowName, entryKeyPrefix, true); len(got) != 1 || got[0] != "m.txt" {
+	if got := w.openChildren(mainWindowName, session.KeyEntry, true); len(got) != 1 || got[0] != "m.txt" {
 		t.Errorf("unsaved after an edit = %v", got)
 	}
 	if got := w.openMerges(mainWindowName, true); len(got) != 0 {

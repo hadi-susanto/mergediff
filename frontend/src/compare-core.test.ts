@@ -3,16 +3,10 @@ import { describe, it } from "node:test";
 import type {
   RevCompareInfo,
   RevSide,
-} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import type { RefKind } from "../bindings/github.com/hadi-susanto/mergediff/internal/githistory/models";
-import {
-  countLinks,
-  countNumber,
-  middleText,
-  noteText,
-  pathsText,
-  sideChip,
-} from "./compare-core.ts";
+import { countLinks, middleText, noteText, pathsText, sideChip } from "./compare-core.ts";
+import { num } from "./util.ts";
 
 function side(name: string, more: Partial<RevSide> = {}): RevSide {
   return {
@@ -50,13 +44,11 @@ describe("countLinks", () => {
     assert.equal(l.length, 1);
     assert.equal(l[0].n, null);
     assert.equal(l[0].active, false);
-    assert.equal(countNumber(l[0].n), "…");
+    assert.equal(num(l[0].n), "…");
     assert.equal(l[0].text, "commits in feature/checkout-session not in main");
   });
   it("links both counts once known", () => {
-    const l = countLinks(
-      info({ counts: { ahead: 7, behind: 2, known: true } }),
-    );
+    const l = countLinks(info({ counts: { ahead: 7, behind: 2, known: true } }));
     assert.deepEqual(
       l.map((x) => [x.which, x.n, x.active, x.text]),
       [
@@ -66,17 +58,13 @@ describe("countLinks", () => {
     );
   });
   it("leaves out a zero second count and does not link a zero first one", () => {
-    const l = countLinks(
-      info({ counts: { ahead: 0, behind: 0, known: true } }),
-    );
+    const l = countLinks(info({ counts: { ahead: 0, behind: 0, known: true } }));
     assert.equal(l.length, 1);
     assert.equal(l[0].active, false);
-    assert.equal(countNumber(l[0].n), "0");
+    assert.equal(num(l[0].n), "0");
   });
   it("says commit for one", () => {
-    const l = countLinks(
-      info({ counts: { ahead: 1, behind: 1, known: true } }),
-    );
+    const l = countLinks(info({ counts: { ahead: 1, behind: 1, known: true } }));
     assert.match(l[0].text, /^commit in /);
     assert.match(l[1].text, /^commit in /);
   });
@@ -87,7 +75,7 @@ describe("countLinks", () => {
     assert.ok(!l[0].text.includes(long));
   });
   it("formats large numbers", () => {
-    assert.equal(countNumber(12345), "12,345");
+    assert.equal(num(12345), "12,345");
   });
 });
 
@@ -106,10 +94,7 @@ describe("middleText and noteText", () => {
       middleText(info({ base, threeDot: true, multipleBases: true }))?.multiple,
       "multiple merge bases · using b81d4f0",
     );
-    assert.match(
-      noteText(info({ base })),
-      /merge-base, as in git diff A\.\.\.B/,
-    );
+    assert.match(noteText(info({ base })), /merge-base, as in git diff A\.\.\.B/);
   });
 });
 
@@ -133,9 +118,6 @@ describe("sideChip", () => {
 describe("pathsText", () => {
   it("lists the PATHs", () => {
     assert.equal(pathsText(info()), "");
-    assert.equal(
-      pathsText(info({ paths: ["src", "docs"] })),
-      "under src, docs",
-    );
+    assert.equal(pathsText(info({ paths: ["src", "docs"] })), "under src, docs");
   });
 });

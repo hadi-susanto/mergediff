@@ -1,11 +1,9 @@
 package command
 
 import (
-	"fmt"
-
 	"github.com/hadi-susanto/mergediff/internal/cliargs"
 	"github.com/hadi-susanto/mergediff/internal/githistory"
-	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/history"
 )
 
 // Compare is "mergediff compare": the files that differ between two Git
@@ -50,10 +48,6 @@ Exit codes:
      repository, git missing or older than 2.11
 `
 
-func compareUsagef(format string, args ...any) *UsageError {
-	return &UsageError{Msg: fmt.Sprintf(format, args...), Usage: compareUsage}
-}
-
 // newCompare checks "mergediff compare A [B] [-- PATH...]" and "compare
 // A..B | A...B [-- PATH...]"; args are the positionals after "compare".
 // --help shows the compare usage and --version the version.
@@ -63,40 +57,33 @@ func newCompare(opt cliargs.Option, args []string) (Command, error) {
 		return Help{text: compareUsage}, nil
 	case opt.Version():
 		return Version{}, nil
-	case opt.HasOutput():
-		return nil, compareUsagef("-o is not valid with compare: it only reads the repository")
-	case opt.AutoApply():
-		return nil, compareUsagef("--auto-apply is not valid with compare")
-	case opt.MaxCount() > 0:
-		return nil, compareUsagef(errMaxCount)
 	}
-	// DashDash is an index into the positionals, which started with "compare".
-	revs, paths := args, []string(nil)
-	if dd := opt.DashDash(); dd >= 0 {
-		revs, paths = args[:dd-1], args[dd-1:]
+	if err := rejectFlags(opt, flags{cmd: "compare", usage: compareUsage, outputWhy: readOnly, settings: true}); err != nil {
+		return nil, err
 	}
+	revs, paths := splitPaths(opt, args)
 	c := Compare{paths: paths, settings: opt.Settings()}
 	switch len(revs) {
 	case 0:
-		return nil, compareUsagef("compare needs a revision: A [B], A..B or A...B")
+		return nil, usageFor(compareUsage, "compare needs a revision: A [B], A..B or A...B")
 	case 1, 2:
 	default:
-		return nil, compareUsagef("compare takes two revisions at most, got %d (put PATHs after --)", len(revs))
+		return nil, usageFor(compareUsage, "compare takes two revisions at most, got %d (put PATHs after --)", len(revs))
 	}
 	for _, r := range revs {
 		if msg := revProblem("compare", r); msg != "" {
-			return nil, compareUsagef("%s", msg)
+			return nil, usageFor(compareUsage, "%s", msg)
 		}
 	}
 	a, b, three, isRange := githistory.SplitRange(revs[0])
 	switch {
 	case isRange && len(revs) == 2:
-		return nil, compareUsagef("compare takes A..B or A B, not both (put PATHs after --)")
+		return nil, usageFor(compareUsage, "compare takes A..B or A B, not both (put PATHs after --)")
 	case isRange:
 		c.a, c.b, c.threeDot = a, b, three
 	case len(revs) == 2:
 		if _, _, _, r := githistory.SplitRange(revs[1]); r {
-			return nil, compareUsagef("compare takes A..B or A B, not both (put PATHs after --)")
+			return nil, usageFor(compareUsage, "compare takes A..B or A B, not both (put PATHs after --)")
 		}
 		c.a, c.b = revs[0], revs[1]
 	default:
@@ -111,7 +98,7 @@ func (c Compare) Run(env Env) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
-	sess, err := session.StartRevCompare(cwd, c.a, c.b, c.threeDot, c.paths)
+	sess, err := history.StartRevCompare(cwd, c.a, c.b, c.threeDot, c.paths)
 	if err != nil {
 		return ExitError, err
 	}

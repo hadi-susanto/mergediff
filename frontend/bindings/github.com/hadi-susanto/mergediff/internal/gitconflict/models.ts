@@ -80,19 +80,6 @@ export interface Phrase {
 }
 
 /**
- * Side is a side as the user sees it.
- */
-export enum Side {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    Yours = "yours",
-    Theirs = "theirs",
-};
-
-/**
  * State is the conflict's state as the Conflicts window shows it.
  */
 export enum State {

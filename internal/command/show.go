@@ -1,11 +1,9 @@
 package command
 
 import (
-	"fmt"
-
 	"github.com/hadi-susanto/mergediff/internal/cliargs"
 	"github.com/hadi-susanto/mergediff/internal/githistory"
-	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/history"
 )
 
 // Show is "mergediff show": one Git commit of the repository containing the
@@ -45,10 +43,6 @@ Exit codes:
      the repository, git missing or older than 2.11
 `
 
-func showUsagef(format string, args ...any) *UsageError {
-	return &UsageError{Msg: fmt.Sprintf(format, args...), Usage: showUsage}
-}
-
 // newShow checks "mergediff show [REV] [-- PATH...]"; args are the
 // positionals after "show". Without "--" the only argument is a revision;
 // PATHs come after it. --help shows the show usage and --version the
@@ -59,28 +53,21 @@ func newShow(opt cliargs.Option, args []string) (Command, error) {
 		return Help{text: showUsage}, nil
 	case opt.Version():
 		return Version{}, nil
-	case opt.HasOutput():
-		return nil, showUsagef("-o is not valid with show: it only reads the repository")
-	case opt.AutoApply():
-		return nil, showUsagef("--auto-apply is not valid with show")
-	case opt.MaxCount() > 0:
-		return nil, showUsagef(errMaxCount)
 	}
-	// DashDash is an index into the positionals, which started with "show".
-	revs, paths := args, []string(nil)
-	if dd := opt.DashDash(); dd >= 0 {
-		revs, paths = args[:dd-1], args[dd-1:]
+	if err := rejectFlags(opt, flags{cmd: "show", usage: showUsage, outputWhy: readOnly, settings: true}); err != nil {
+		return nil, err
 	}
+	revs, paths := splitPaths(opt, args)
 	if len(revs) > 1 {
-		return nil, showUsagef("show takes one revision, got %d (put PATHs after --)", len(revs))
+		return nil, usageFor(showUsage, "show takes one revision, got %d (put PATHs after --)", len(revs))
 	}
 	s := Show{paths: paths, settings: opt.Settings()}
 	if len(revs) == 1 {
 		if msg := revProblem("show", revs[0]); msg != "" {
-			return nil, showUsagef("%s", msg)
+			return nil, usageFor(showUsage, "%s", msg)
 		}
 		if _, _, _, isRange := githistory.SplitRange(revs[0]); isRange {
-			return nil, showUsagef("show takes one revision, not the range %q (use: mergediff log %s)", revs[0], revs[0])
+			return nil, usageFor(showUsage, "show takes one revision, not the range %q (use: mergediff log %s)", revs[0], revs[0])
 		}
 		s.rev = revs[0]
 	}
@@ -93,7 +80,7 @@ func (s Show) Run(env Env) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
-	sess, err := session.StartShow(cwd, s.rev, s.paths)
+	sess, err := history.StartShow(cwd, s.rev, s.paths)
 	if err != nil {
 		return ExitError, err
 	}

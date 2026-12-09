@@ -31,7 +31,7 @@ func compareContents(entries []Entry, p *Progress) {
 	for range workers() {
 		wg.Go(func() {
 			defer crash.Guard()
-			bufs := &buffers{a: make([]byte, chunkSize), b: make([]byte, chunkSize)}
+			bufs := newBuffers()
 			for e := range jobs {
 				check(e, bufs)
 				p.addCompared(1)
@@ -54,6 +54,8 @@ func compareContents(entries []Entry, p *Progress) {
 // buffers are one worker's read buffers, reused for every file pair so
 // tens of thousands of comparisons do not churn the garbage collector.
 type buffers struct{ a, b []byte }
+
+func newBuffers() *buffers { return &buffers{a: make([]byte, chunkSize), b: make([]byte, chunkSize)} }
 
 // check settles one entry (see compareContents).
 func check(e *Entry, bufs *buffers) {
@@ -98,9 +100,6 @@ func sameFiles(a, b string, bufs *buffers) (bool, error) {
 		return false, err
 	}
 	defer fb.Close()
-	if bufs == nil {
-		bufs = &buffers{a: make([]byte, chunkSize), b: make([]byte, chunkSize)}
-	}
 	bufA, bufB := bufs.a, bufs.b
 	for {
 		na, errA := io.ReadFull(fa, bufA)
@@ -152,7 +151,7 @@ func Recheck(e Entry) Entry {
 	}
 	next := pair(e.Path, side(e.Left), side(e.Right))
 	if next.Status != Error && next.Status != Unchanged && next.Note == "" {
-		check(&next, &buffers{a: make([]byte, chunkSize), b: make([]byte, chunkSize)})
+		check(&next, newBuffers())
 	}
 	return next
 }

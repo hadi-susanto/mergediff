@@ -225,3 +225,25 @@ One commit per item, each with a test that failed first:
 5. CLAUDE.md, docs/architecture.md, this file; `mergetool.sh` and
    `log.sh` checks.
 
+## Refactor 3 — Boundaries (docs/specs/13-refactor-boundaries.md, done)
+
+1. Commands and Git: one flag check (`rejectFlags`), one Git runner and
+   repository (`gitexec.Repo`, `BatchCheck`, `Filtered`), errors and
+   sizes in one place.
+2. Sessions and gui: `internal/gui` imports no Git package; the Git
+   windows' sessions moved to `session/history` and `session/conflicts`;
+   child windows from one table (`childKinds`, `session.Parent`); bound
+   methods split by window (`api.go`, `api_dir.go`, `api_resolve.go`,
+   `api_history.go`).
+3. Diff and merge frontend: shared save, file-edge, menu and dialog code
+   (`diffedit.ts`, `fileedge.ts`, `menu.ts`, `dialogs.ts`), the diff view
+   split (`diffcompare.ts`, `diffnav.ts`, `toolbar.ts`), `backend.ts`;
+   merge+diffview+main 25 % shorter.
+4. List windows: `statuscols.ts`, one filter pipeline, `makeListPanel`,
+   `changeListWindow`, `statusBar`, `CommitPager`; dead code removed; the
+   five list windows 23 % shorter.
+5. Prettier (pinned 3.10.1, 120 columns, `make format` / `format-check`),
+   stale comments.
+6. Docs and positioning: a diff and merge tool for everyday code review
+   that reads Git and never changes commits (README, GIT.md, CLAUDE.md's
+   Goal and scope rule).

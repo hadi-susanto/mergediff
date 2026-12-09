@@ -188,7 +188,7 @@ func TestAcceptSubmoduleRefused(t *testing.T) {
 	sub.commit("s2")
 	c2 := strings.TrimSpace(sub.git("rev-parse", "HEAD"))
 	info := "160000 " + c0 + " 1\tmod\n160000 " + c1 + " 2\tmod\n160000 " + c2 + " 3\tmod\n"
-	if _, err := r.gitIn(strings.NewReader(info), "update-index", "--index-info"); err != nil {
+	if _, err := r.GitIn(strings.NewReader(info), "update-index", "--index-info"); err != nil {
 		t.Fatal(err)
 	}
 	err := r.Accept([]string{"a.txt", "mod"}, Yours, r.Operation().Sides())

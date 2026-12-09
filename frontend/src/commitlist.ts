@@ -4,7 +4,7 @@
 // The focus stays on the list; the selected row is announced through
 // aria-activedescendant, as in filelist.ts.
 
-import type { CommitRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CommitRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { el } from "./dom.ts";
 import { scrollToShow, visibleWindow } from "./filelist-core.ts";
 import { isDoubleClick } from "./filelist.ts";
@@ -73,8 +73,7 @@ export class CommitList {
   /** Shows rows; the selection moves to index select (-1: none) without telling selected. */
   setRows(rows: CommitRow[], select = this.current): void {
     this.rows = rows;
-    this.current =
-      rows.length === 0 ? -1 : Math.min(Math.max(select, -1), rows.length - 1);
+    this.current = rows.length === 0 ? -1 : Math.min(Math.max(select, -1), rows.length - 1);
     this.canvas.style.height = `${rows.length * COMMIT_ROW_HEIGHT}px`;
     for (const e of this.rendered.values()) e.remove();
     this.rendered.clear();
@@ -107,14 +106,6 @@ export class CommitList {
     return this.rows;
   }
 
-  selectedRow(): CommitRow | null {
-    return this.rows[this.current] ?? null;
-  }
-
-  selectedIndex(): number {
-    return this.current;
-  }
-
   focus(): void {
     this.root.focus();
   }
@@ -131,12 +122,7 @@ export class CommitList {
 
   private reveal(): void {
     if (this.current < 0) return;
-    this.body.scrollTop = scrollToShow(
-      this.current,
-      this.body.scrollTop,
-      this.canvasViewport(),
-      COMMIT_ROW_HEIGHT,
-    );
+    this.body.scrollTop = scrollToShow(this.current, this.body.scrollTop, this.canvasViewport(), COMMIT_ROW_HEIGHT);
   }
 
   /** The height rows can take (the footer, when shown, is below the rows). */
@@ -186,8 +172,7 @@ export class CommitList {
     const line = el("div", "cl-line");
     line.append(el("span", "cl-dot"), el("span", "cl-subject", c.subject));
     if (c.merge) line.append(el("span", "tag show-merge", "Merge"));
-    for (const r of c.refs ?? [])
-      line.append(el("span", `ref ref-${r.kind}`, refLabel(r)));
+    for (const r of c.refs ?? []) line.append(el("span", `ref ref-${r.kind}`, refLabel(r)));
     const meta = el("div", "cl-meta", metaText(c, now));
     meta.title = c.date;
     row.append(line, meta);
@@ -235,16 +220,11 @@ export class CommitList {
 
   private onKey(e: KeyboardEvent): void {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const page = Math.max(
-      1,
-      Math.floor(this.body.clientHeight / COMMIT_ROW_HEIGHT) - 1,
-    );
+    const page = Math.max(1, Math.floor(this.body.clientHeight / COMMIT_ROW_HEIGHT) - 1);
     const at = Math.max(this.current, 0);
     switch (e.key) {
       case "ArrowDown":
-        this.select(
-          this.current < 0 ? 0 : Math.min(at + 1, this.rows.length - 1),
-        );
+        this.select(this.current < 0 ? 0 : Math.min(at + 1, this.rows.length - 1));
         break;
       case "ArrowUp":
         this.select(Math.max(at - 1, 0));

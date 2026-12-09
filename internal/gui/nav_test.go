@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/conflicts"
 	"github.com/hadi-susanto/mergediff/internal/testrepo"
 )
 
@@ -52,7 +53,7 @@ func TestSetNavOrder(t *testing.T) {
 	if got := w.navOrder[mainWindowName]; len(got) != 2 || got[0].Path != "a" {
 		t.Errorf("navOrder = %v", got)
 	}
-	if err := w.setNavOrder(mainWindowName, newWindowState(&session.ResolveSession{}), nil); err != nil {
+	if err := w.setNavOrder(mainWindowName, newWindowState(&conflicts.ResolveSession{}), nil); err != nil {
 		t.Errorf("from a Conflicts window: %v", err)
 	}
 	err := w.setNavOrder(mainWindowName, newWindowState(diffSession()), nil)
@@ -201,7 +202,7 @@ func TestSwitchRefused(t *testing.T) {
 
 func TestSwitchMerge(t *testing.T) {
 	dir := testrepo.Conflicted(t)
-	s, err := session.StartResolve(dir, nil, false)
+	s, err := conflicts.StartResolve(dir, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}

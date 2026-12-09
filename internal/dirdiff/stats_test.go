@@ -5,6 +5,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/hadi-susanto/mergediff/internal/textio"
 )
 
 func TestStats(t *testing.T) {
@@ -52,7 +54,7 @@ func TestStats(t *testing.T) {
 func TestStatsLargeFile(t *testing.T) {
 	l, r := trees(t)
 	small := strings.Repeat("x\n", 10)
-	large := strings.Repeat("y\n", MaxOpenSize/2+1) // just over 5 MB
+	large := strings.Repeat("y\n", textio.MaxOpenSize/2+1) // just over 5 MB
 	mkTree(t, l, map[string]string{"big.txt": small, "gone.txt": large})
 	mkTree(t, r, map[string]string{"big.txt": large, "huge.txt": large})
 	entries, err := Compare(l, r, nil)

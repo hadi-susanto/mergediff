@@ -1,6 +1,6 @@
 // DOM-free logic of the file list (filelist.ts): path splitting, ordering,
-// truncation and the selection model. Shared by the directory diff and, later,
-// the conflicts window; runs under node --test.
+// truncation, the selection model, filtering and grouping. Shared by every
+// list window; runs under node --test.
 
 /** A relative path split into its directory part and file name. */
 export interface PathParts {
@@ -18,11 +18,6 @@ export function splitPath(path: string): PathParts {
 /** Compares paths in code-unit order, the order the backend sorts in for ASCII. */
 export function comparePaths(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
-}
-
-/** Returns rows sorted by path; the input is not changed. */
-export function sortByPath<T extends { path: string }>(rows: readonly T[]): T[] {
-  return [...rows].sort((a, b) => comparePaths(a.path, b.path));
 }
 
 /**
@@ -155,12 +150,6 @@ export class Selection {
   }
 }
 
-/** Whether path contains text, ignoring case. Empty text matches everything. */
-export function matchesText(path: string, text: string): boolean {
-  if (!text) return true;
-  return path.toLowerCase().includes(text.toLowerCase());
-}
-
 /** The rows whose path contains text (ignoring case) and that keep() accepts. */
 export function filterRows<T extends { path: string }>(
   rows: readonly T[],
@@ -266,6 +255,45 @@ export function groupItems<T extends { path: string }>(
     if (!isCollapsed) for (const row of members) items.push({ kind: "row", row, group: dir });
   }
   return items;
+}
+
+/** What a list's filter bar is set to. */
+export interface ListFilter {
+  text: string;
+  chip: string;
+  grouped: boolean;
+  /** Collapsed group directories (Group by directory). */
+  collapsed: ReadonlySet<string>;
+}
+
+/** A new filter: everything, not grouped. */
+export function newListFilter(): ListFilter {
+  return { text: "", chip: "all", grouped: false, collapsed: new Set() };
+}
+
+/** What a list shows for a filter, and the counts the filter bar shows. */
+export interface ListView<T> {
+  items: ListItem<T>[];
+  /** Rows each chip keeps, after the text filter. */
+  chipCounts: Map<string, number>;
+}
+
+/**
+ * Applies the filter bar to rows (sorted by path): the text filter, then
+ * the chip (an unknown one keeps every row), then grouping, whose headers
+ * count their rows by groupKey.
+ */
+export function applyListFilter<T extends { path: string }>(
+  rows: readonly T[],
+  chips: readonly Chip<T>[],
+  f: ListFilter,
+  groupKey: (row: T) => string,
+): ListView<T> {
+  const matched = filterRows(rows, f.text);
+  const chip = chips.find((c) => c.id === f.chip) ?? chips[0];
+  const shown = matched.filter((r) => chip.keep(r));
+  const items = f.grouped ? groupItems(shown, groupKey, f.collapsed) : flatItems(shown);
+  return { items, chipCounts: chipCounts(matched, chips) };
 }
 
 /** Rows [start, end) of a virtually scrolled list worth rendering. */

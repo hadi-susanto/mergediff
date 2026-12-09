@@ -2,15 +2,8 @@
 // which actions the selection allows and what they are called. Runs under
 // node --test, so it only imports types from the bindings.
 
-import type { MergeCounts } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
-import {
-  chipCounts,
-  filterRows,
-  flatItems,
-  groupItems,
-  type Chip,
-  type ListItem,
-} from "./filelist-core.ts";
+import type { MergeCounts } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/conflicts/models";
+import type { Chip } from "./filelist-core.ts";
 import { plural } from "./util.ts";
 
 /**
@@ -29,7 +22,7 @@ export interface ConflictRow {
   resolved: boolean;
 }
 
-/** The user's sides, as the backend names them (gitconflict.Side). */
+/** The user's sides, as AcceptSide takes them. */
 export type Side = "yours" | "theirs";
 
 export const RESOLVE_CHIPS: Chip<ConflictRow>[] = [
@@ -38,32 +31,9 @@ export const RESOLVE_CHIPS: Chip<ConflictRow>[] = [
   { id: "resolved", label: "Resolved", keep: (r) => r.resolved },
 ];
 
-/** What the filter bar is set to. */
-export interface ResolveFilter {
-  text: string;
-  chip: string;
-  grouped: boolean;
-  collapsed: ReadonlySet<string>;
-}
-
-/** What the list shows for a filter, and the chip counts. */
-export interface ResolveView {
-  items: ListItem<ConflictRow>[];
-  chipCounts: Map<string, number>;
-}
-
 /** Group headers count their rows by this key. */
 export function groupKey(r: ConflictRow): string {
   return r.resolved ? "resolved" : "unresolved";
-}
-
-/** Applies the text filter, then the chip, then grouping. Rows come sorted by path. */
-export function resolveItems(rows: readonly ConflictRow[], f: ResolveFilter): ResolveView {
-  const matched = filterRows(rows, f.text);
-  const chip = RESOLVE_CHIPS.find((c) => c.id === f.chip) ?? RESOLVE_CHIPS[0];
-  const shown = matched.filter((r) => chip.keep(r));
-  const items = f.grouped ? groupItems(shown, groupKey, f.collapsed) : flatItems(shown);
-  return { items, chipCounts: chipCounts(matched, RESOLVE_CHIPS) };
 }
 
 const STATUS_NAMES: Record<string, string> = { modified: "Modified", added: "Added", deleted: "Deleted" };
@@ -186,11 +156,12 @@ export function actionsFor(selected: readonly ConflictRow[], locked: ReadonlySet
   if (selected.length > 1) merge = { enabled: false, label: "Merge…", title: "Select one file to merge" };
   else if (one) {
     const reason = mergeBlocked(one);
-    merge = reason !== null
-      ? { enabled: false, label: "Merge…", title: `Cannot merge: ${reason}` }
-      : locked.has(one.path)
-        ? { enabled: true, label: "Merge…", title: "Show its open merge window (Enter)" }
-        : { enabled: true, label: "Merge…", title: "Open the 3-way merge (Enter)" };
+    merge =
+      reason !== null
+        ? { enabled: false, label: "Merge…", title: `Cannot merge: ${reason}` }
+        : locked.has(one.path)
+          ? { enabled: true, label: "Merge…", title: "Show its open merge window (Enter)" }
+          : { enabled: true, label: "Merge…", title: "Open the 3-way merge (Enter)" };
   }
   return {
     merge,
@@ -207,7 +178,9 @@ export function actionsFor(selected: readonly ConflictRow[], locked: ReadonlySet
 export function canShowChanges(selected: readonly ConflictRow[]): boolean {
   if (selected.length !== 1) return false;
   const r = selected[0];
-  return !r.resolved && r.state === "modifyDelete" && r.kind === "text" && (r.yours !== "deleted" || r.theirs !== "deleted");
+  return (
+    !r.resolved && r.state === "modifyDelete" && r.kind === "text" && (r.yours !== "deleted" || r.theirs !== "deleted")
+  );
 }
 
 /** The all-resolved banner, or null while conflicts remain or the list is empty. */
@@ -236,13 +209,16 @@ export function describe(selected: readonly ConflictRow[], counts?: MergeCounts,
   if (r.resolved) return "Resolved. The result is staged in Git's index.";
   switch (r.state) {
     case "conflict": {
-      const what = r.yours === "added" && r.theirs === "added" ? "Both sides added this file." : "Both sides changed this file.";
+      const what =
+        r.yours === "added" && r.theirs === "added" ? "Both sides added this file." : "Both sides changed this file.";
       if (!counts) return what;
       return `${what} ${plural(counts.conflicts, "conflict")}, ${plural(counts.nonConflicting, "non-conflicting change")}.`;
     }
     case "modifyDelete":
-      if (r.yours === "deleted" && r.theirs === "deleted") return "Both sides deleted or renamed this file. Accept either side to delete it.";
-      if (r.yours === "deleted") return `Yours deleted this file; theirs ${r.theirs === "added" ? "added" : "modified"} it.`;
+      if (r.yours === "deleted" && r.theirs === "deleted")
+        return "Both sides deleted or renamed this file. Accept either side to delete it.";
+      if (r.yours === "deleted")
+        return `Yours deleted this file; theirs ${r.theirs === "added" ? "added" : "modified"} it.`;
       return `Yours ${r.yours === "added" ? "added" : "modified"} this file; theirs deleted it.`;
     case "binary":
       return r.kind === "notUTF8"
@@ -276,7 +252,8 @@ export class Latest {
 }
 
 /** The side panel's warning for a file edited since Git stopped. */
-export const EDITED_NOTE = "Edited since Git stopped: accepting a side or saving a merge replaces your changes in the file.";
+export const EDITED_NOTE =
+  "Edited since Git stopped: accepting a side or saving a merge replaces your changes in the file.";
 
 /**
  * The confirmation before accepting, or null when none is needed: one
@@ -318,7 +295,12 @@ export class PathCache<T> {
    * Asks fetch for path unless its value is known or on its way; done
    * gets a reply that is still current, failed its failure.
    */
-  ask(path: string, fetch: (path: string) => Promise<T>, done: (value: T) => void, failed: (err: unknown) => void): void {
+  ask(
+    path: string,
+    fetch: (path: string) => Promise<T>,
+    done: (value: T) => void,
+    failed: (err: unknown) => void,
+  ): void {
     if (this.values.has(path) || this.pending.has(path)) return;
     const gen = this.generation;
     this.pending.add(path);

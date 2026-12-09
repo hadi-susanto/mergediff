@@ -73,13 +73,13 @@ func TestLoadDiffErrors(t *testing.T) {
 		t.Fatalf("binary RIGHT: err = %v", err)
 	}
 	big := write(t, dir, "big.txt", strings.Repeat("x\n", textio.MaxOpenSize/2+1))
-	if _, err := LoadDiff(ok, big); !errors.Is(err, ErrTooLarge) || !strings.Contains(err.Error(), big) {
-		t.Fatalf("RIGHT over 5 MB: err = %v, want ErrTooLarge naming it", err)
+	if _, err := LoadDiff(ok, big); !errors.Is(err, textio.ErrTooLarge) || !strings.Contains(err.Error(), big) {
+		t.Fatalf("RIGHT over 5 MB: err = %v, want textio.ErrTooLarge naming it", err)
 	}
 	// A directory comparison's entry is checked when it opens: the file
 	// may have grown since the comparison.
-	if _, err := LoadPair(big, ok, "big.txt"); !errors.Is(err, ErrTooLarge) {
-		t.Fatalf("entry over 5 MB: err = %v, want ErrTooLarge", err)
+	if _, err := LoadPair(big, ok, "big.txt"); !errors.Is(err, textio.ErrTooLarge) {
+		t.Fatalf("entry over 5 MB: err = %v, want textio.ErrTooLarge", err)
 	}
 }
 
@@ -195,8 +195,5 @@ func TestSaveSideRefused(t *testing.T) {
 
 	if err := pair.SaveSide("middle", "x", false); err == nil || errors.Is(err, ErrNotSaveable) {
 		t.Errorf("unknown side: err = %v", err)
-	}
-	if err := (&DiffSession{view: View{Text: &Texts{}}}).SaveSide(SideRight, "x", false); !errors.Is(err, ErrNotSaveable) {
-		t.Errorf("a diff without files (Show changes): err = %v", err)
 	}
 }

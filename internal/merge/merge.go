@@ -101,7 +101,10 @@ func Merge(base, local, remote []string) []Chunk {
 		case remoteChanged:
 			c.Kind = RemoteOnly
 		default:
-			c.Kind = Unchanged // unreachable with minimal diffs
+			// Neither side's text differs from base here: diff.Lines'
+			// bounded fallback (a heavy rewrite of a large file) can report
+			// a coarser, non-minimal change.
+			c.Kind = Unchanged
 		}
 		chunks = append(chunks, c)
 		pos, offL, offR = end, endL, endR

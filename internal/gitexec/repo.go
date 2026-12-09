@@ -1,12 +1,15 @@
 package gitexec
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"fmt"
 	"io"
 	"os/exec"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -146,4 +149,92 @@ func (r *Repo) relFromAbs(abs string) (string, error) {
 // outside reports whether rel, from filepath.Rel, leaves its base.
 func outside(rel string) bool {
 	return rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// Batch returns the raw content of objects (names Git understands, one
+// per line), read with one "git cat-file --batch". A missing object is
+// left out of the map.
+func (r *Repo) Batch(objects []string) (map[string][]byte, error) {
+	blobs := make(map[string][]byte, len(objects))
+	if len(objects) == 0 {
+		return blobs, nil
+	}
+	var in strings.Builder
+	for _, o := range objects {
+		in.WriteString(o)
+		in.WriteByte('\n')
+	}
+	out, err := r.GitIn(strings.NewReader(in.String()), "cat-file", "--batch")
+	if err != nil {
+		return nil, err
+	}
+	br := bufio.NewReader(bytes.NewReader(out))
+	for range objects {
+		header, err := br.ReadString('\n')
+		if err != nil {
+			return nil, fmt.Errorf("git cat-file --batch: short output: %w", err)
+		}
+		f := strings.Fields(header)
+		if len(f) == 2 && f[1] == "missing" {
+			continue // e.g. a partial clone; the content read will report it
+		}
+		if len(f) != 3 {
+			return nil, fmt.Errorf("git cat-file --batch: unexpected header %q", header)
+		}
+		size, err := strconv.Atoi(f[2])
+		if err != nil {
+			return nil, fmt.Errorf("git cat-file --batch: unexpected header %q", header)
+		}
+		data := make([]byte, size)
+		if _, err := io.ReadFull(br, data); err != nil {
+			return nil, fmt.Errorf("git cat-file --batch: short output: %w", err)
+		}
+		if _, err := br.Discard(1); err != nil { // the "\n" after the content
+			return nil, fmt.Errorf("git cat-file --batch: short output: %w", err)
+		}
+		blobs[f[0]] = data
+	}
+	return blobs, nil
+}
+
+// BatchCheck returns the size in bytes of each object (a name Git
+// understands, such as "<rev>:<path>"), -1 for one that does not exist or
+// whose name cannot be passed on a line, with one "cat-file --batch-check".
+func (r *Repo) BatchCheck(objs []string) ([]int64, error) {
+	sizes := make([]int64, len(objs))
+	if len(objs) == 0 {
+		return sizes, nil
+	}
+	var in strings.Builder
+	for _, o := range objs {
+		if strings.ContainsAny(o, "\n\r") {
+			o = "" // keeps the line count: an empty name is "missing"
+		}
+		in.WriteString(o)
+		in.WriteByte('\n')
+	}
+	out, err := r.GitIn(strings.NewReader(in.String()), "cat-file", "--batch-check=%(objectsize)")
+	if err != nil {
+		return nil, err
+	}
+	lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+	if len(lines) != len(objs) {
+		return nil, fmt.Errorf("git cat-file --batch-check: %d answers for %d objects", len(lines), len(objs))
+	}
+	for i, l := range lines {
+		n, err := strconv.ParseInt(strings.TrimSpace(l), 10, 64)
+		if err != nil {
+			n = -1 // "<name> missing"
+		}
+		sizes[i] = n
+	}
+	return sizes, nil
+}
+
+// Filtered returns the content of obj (e.g. "<rev>:<path>" or
+// ":<stage>:<path>") as a checkout would write it: "cat-file --filters"
+// applies the same smudge and line-ending conversion, without touching the
+// working tree.
+func (r *Repo) Filtered(obj string) ([]byte, error) {
+	return r.Git("cat-file", "--filters", obj)
 }

@@ -1,4 +1,4 @@
-package session
+package history
 
 import (
 	"context"
@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hadi-susanto/mergediff/internal/crash"
 	"github.com/hadi-susanto/mergediff/internal/githistory"
+	"github.com/hadi-susanto/mergediff/internal/session"
 )
 
 // ErrNoCommits is returned by StartLog when the range has no commits (within
@@ -29,7 +29,7 @@ const (
 // a page at a time, and each listed commit's header and files. Commits never
 // change, so what is read is kept until Refresh.
 type LogSession struct {
-	view  View
+	view  session.View
 	repo  *githistory.Repo
 	spec  string   // the range as typed
 	specs []string // PATH limits, relative to the top level; nil for all
@@ -41,28 +41,20 @@ type LogSession struct {
 	listed  map[string]int      // hash → index in commits
 	done    bool                // every commit is loaded
 	gen     int                 // counts reloads: a read from before one is dropped
-	count   *logCount           // the range's size, counted in the background
+	count   *pending[int]       // the range's size, counted in the background
 	shows   map[string]*ShowSession
 	recent  []string // hashes in shows, least recently used first
 
-	// life ends when the window closes (Close); stopCount stops the
-	// running background count (a reload starts another).
-	life      context.Context
-	end       context.CancelFunc
-	stopCount context.CancelFunc
+	// life ends when the window closes (Close), and with it any count; a
+	// reload stops the count it replaces.
+	life context.Context
+	end  context.CancelFunc
 }
 
 // countCommits counts a range in the background (a variable so tests can
 // hold a count until it is stopped).
 var countCommits = func(ctx context.Context, repo *githistory.Repo, rg githistory.Range, specs []string) (int, error) {
 	return repo.Count(ctx, rg, specs)
-}
-
-// logCount is one background count; ready is closed when n or err is set.
-type logCount struct {
-	ready chan struct{}
-	n     int
-	err   error
 }
 
 // LogInfo is what the window's top bar shows.
@@ -128,7 +120,7 @@ func StartLog(dir, spec string, paths []string, limit int) (*LogSession, error) 
 // error here.
 func newLogSession(repo *githistory.Repo, spec string, specs []string, limit int) (*LogSession, error) {
 	s := &LogSession{
-		view:  View{Mode: Log, Paths: []string{repo.Top}, Title: "History · " + repo.Name()},
+		view:  session.View{Mode: session.Log, Paths: []string{repo.Top}, Title: "History · " + repo.Name()},
 		repo:  repo,
 		spec:  spec,
 		specs: specs,
@@ -143,7 +135,7 @@ func newLogSession(repo *githistory.Repo, spec string, specs []string, limit int
 }
 
 // View returns what the frontend shows.
-func (s *LogSession) View() View { return s.view }
+func (s *LogSession) View() session.View { return s.view }
 
 // ExitCode: closing the window ends normally.
 func (s *LogSession) ExitCode(code int, quit bool) int { return code }
@@ -172,25 +164,19 @@ func (s *LogSession) reload() error {
 	s.listed = map[string]int{}
 	s.appendLocked(commits)
 	s.shows, s.recent = map[string]*ShowSession{}, nil
-	c := &logCount{ready: make(chan struct{})}
-	s.count = c
-	if s.stopCount != nil {
-		s.stopCount()
+	if s.count != nil {
+		s.count.Cancel()
 	}
-	ctx, stop := context.WithCancel(s.life)
-	s.stopCount = stop
 	repo, specs, limit, n := s.repo, s.specs, s.limit, len(s.commits)
-	crash.Go(func() {
-		defer close(c.ready)
-		defer stop()
+	s.count = startPending(s.life, func(ctx context.Context) (int, error) {
 		if done { // the first page was all of it
-			c.n = n
-			return
+			return n, nil
 		}
-		c.n, c.err = countCommits(ctx, repo, rg, specs)
-		if limit > 0 && c.n > limit {
-			c.n = limit
+		n, err := countCommits(ctx, repo, rg, specs)
+		if limit > 0 && n > limit {
+			n = limit
 		}
+		return n, err
 	})
 	return nil
 }
@@ -278,14 +264,8 @@ func (s *LogSession) Commits(offset, n int) (CommitPage, error) {
 	page.Done = s.done && end >= len(s.commits)
 	if s.done {
 		page.Total = len(s.commits)
-	} else if c := s.count; c != nil {
-		select {
-		case <-c.ready:
-			if c.err == nil {
-				page.Total = c.n
-			}
-		default:
-		}
+	} else if n, err, done := s.count.Peek(); done && err == nil {
+		page.Total = n
 	}
 	return page, nil
 }
@@ -305,17 +285,17 @@ func (s *LogSession) Count() (int, error) {
 		s.mu.Lock()
 		c := s.count
 		s.mu.Unlock()
-		<-c.ready
+		n, err := c.Wait()
 		s.mu.Lock()
 		current := c == s.count
 		s.mu.Unlock()
 		if current {
-			return c.n, c.err
+			return n, err
 		}
 	}
 }
 
-// Close stops the background count and waits for it to end (waitStopped);
+// Close stops the background count and waits for it to end (pending.Stop);
 // the window has closed.
 func (s *LogSession) Close() {
 	s.end()
@@ -323,7 +303,7 @@ func (s *LogSession) Close() {
 	c := s.count
 	s.mu.Unlock()
 	if c != nil {
-		waitStopped(c.ready)
+		c.Stop()
 	}
 }
 
@@ -380,7 +360,7 @@ func (s *LogSession) Changes(hash string, parent int) ([]FileChange, error) {
 }
 
 // OpenFile loads a file of the listed commit hash, as ShowSession.OpenFile.
-func (s *LogSession) OpenFile(hash string, parent int, path string) (*DiffSession, error) {
+func (s *LogSession) OpenFile(hash string, parent int, path string) (*session.ReadOnlyDiffSession, error) {
 	sh, err := s.show(hash)
 	if err != nil {
 		return nil, err
@@ -389,7 +369,7 @@ func (s *LogSession) OpenFile(hash string, parent int, path string) (*DiffSessio
 }
 
 // RowCopyChoices lists the copy choices for a file of the listed commit hash.
-func (s *LogSession) RowCopyChoices(hash, path string) ([]CopyChoice, error) {
+func (s *LogSession) RowCopyChoices(hash, path string) ([]session.CopyChoice, error) {
 	sh, err := s.show(hash)
 	if err != nil {
 		return nil, err

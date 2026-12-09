@@ -15,24 +15,14 @@ import {
 import { copyControl, copyKeys, type CopyControl } from "./copymenu.ts";
 import { askSave, confirmDialog, showError } from "./dialogs.ts";
 import { ButtonStrip, type ChunkAction } from "./gutter.ts";
-import {
-  changedOn,
-  charMarks,
-  charMarkSet,
-  lineOffset,
-  resultHighlight,
-  setCharMarks,
-  sideClass,
-  sideDecorations,
-  type CharMarkInput,
-} from "./highlight.ts";
+import { charMarks, mergeSummary, resultHighlight, setCharMarks, sideCharMarks, sideDecorations } from "./highlight.ts";
 import { installShortcuts } from "./keys.ts";
-import { sliceLines, splitLines, type CharPair, type CharSpan, type MergeChunk, type Side, type Source } from "./model.ts";
-import { landing, landingLast, step, targets, type Direction } from "./nav.ts";
-import { fileEdge, type FileEdgeBackend } from "./fileedge.ts";
-import { createEditablePane, createReadOnlyPane, searchActions, type Pane } from "./panes.ts";
+import type { CharPair, CharSpan, MergeChunk, Side, Source } from "./model.ts";
+import { caretTo, landing, landingLast, step, targets, type Direction } from "./nav.ts";
+import { installFileEdge, type FileEdgeBackend } from "./fileedge.ts";
+import { createEditablePane, createReadOnlyPane, searchActions } from "./panes.ts";
 import { ScrollSync } from "./scrollsync.ts";
-import { CODE_CHANGED_ON_DISK, errorCode } from "./diffedit.ts";
+import { changeReporter, saveWithOverwrite } from "./diffedit.ts";
 import { createMergeToolbar, type MergeToolbarActions } from "./toolbar.ts";
 import { CloseFlow } from "./closeflow.ts";
 import { baseName, errorMessage, plural } from "./util.ts";
@@ -81,40 +71,6 @@ export interface MergeInput {
   landLast?: boolean;
 }
 
-/**
- * Highlights, in a side pane, the characters that side changed relative to
- * base, for chunks with lines on both. Runs once; marks arrive async.
- */
-async function paintCharMarks(
-  pane: Pane,
-  side: Side,
-  tracked: readonly Tracked[],
-  base: string,
-  text: string,
-  charDiffs: MergeBackend["charDiffs"],
-): Promise<void> {
-  const baseLines = splitLines(base);
-  const sideLines = splitLines(text);
-  const doc = pane.view.state.doc;
-  const marked = tracked.filter(
-    (t) => changedOn(t.chunk, side) && sideClass(t.chunk, side) !== "added" && sideClass(t.chunk, side) !== "deleted",
-  );
-  if (marked.length === 0) return;
-  // One call for the pane, not one per chunk.
-  const results = await charDiffs(
-    marked.map((t) => ({ left: sliceLines(baseLines, t.chunk.base), right: sliceLines(sideLines, t.chunk[side]) })),
-  );
-  const inputs = marked.map(
-    (t, i): CharMarkInput => ({
-      offset: lineOffset(doc, t.chunk[side].start),
-      spans: results[i] ?? [],
-      kind: "insert",
-      cls: `md-char-${sideClass(t.chunk, side)}`,
-    }),
-  );
-  pane.view.dispatch({ effects: setCharMarks.of(charMarkSet(inputs)) });
-}
-
 /** What a rendered view hands back to main. */
 export interface Rendered {
   /** Static status-bar text. */
@@ -142,14 +98,18 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   // Side panes: their line highlights depend on chunk states (resolved
   // chunks fade), so they sit in a compartment repainted when states change.
   const sideDeco = { local: new Compartment(), remote: new Compartment() };
-  const localPane = createReadOnlyPane(`Local (yours) · ${input.localLabel || baseName(localPath)}`, localPath, input.local, [
-    sideDeco.local.of([]),
-    charMarks,
-  ]);
-  const remotePane = createReadOnlyPane(`Remote (theirs) · ${input.remoteLabel || baseName(remotePath)}`, remotePath, input.remote, [
-    sideDeco.remote.of([]),
-    charMarks,
-  ]);
+  const localPane = createReadOnlyPane(
+    `Local (yours) · ${input.localLabel || baseName(localPath)}`,
+    localPath,
+    input.local,
+    [sideDeco.local.of([]), charMarks],
+  );
+  const remotePane = createReadOnlyPane(
+    `Remote (theirs) · ${input.remoteLabel || baseName(remotePath)}`,
+    remotePath,
+    input.remote,
+    [sideDeco.remote.of([]), charMarks],
+  );
   const paintSides = (tracked: readonly Tracked[]) => {
     for (const [side, pane] of [
       ["local", localPane],
@@ -177,12 +137,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     const tracked = state.field(chunkField);
     const starts = targets(tracked, kind).map((i) => tracked[i].from);
     const k = step(starts, state.selection.main.head, dir);
-    if (k >= 0) {
-      result.view.dispatch({
-        selection: { anchor: starts[k] },
-        effects: EditorView.scrollIntoView(starts[k], { y: "center" }),
-      });
-    }
+    if (k >= 0) caretTo(result.view, starts[k]);
     result.view.focus();
     return k >= 0;
   };
@@ -190,21 +145,11 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   let edge: ((dir: Direction) => void) | null = null;
 
   let editedOnDisk = input.editedOnDisk;
-  // Whether the backend was told the result has unsaved edits.
-  let dirty = false;
-  const markDirty = (now: boolean): void => {
-    if (now === dirty || !backend.setDirty) return;
-    dirty = now;
-    backend.setDirty(now);
-  };
-  // A save (or save and close) in progress: a second click or Ctrl+S waits
-  // for nothing and does nothing.
+  // Tells the backend whether the result has unsaved edits, once per change.
+  const markDirty = changeReporter(backend.setDirty?.bind(backend));
+  // A save (or save and close) in progress: a second click or Ctrl+S
+  // meanwhile does nothing.
   let saving = false;
-  /**
-   * Saves the result after its confirmations (edited since Git stopped,
-   * conflicts left); returns whether it was saved and how many conflicts
-   * are left.
-   */
   const saveResult = async (): Promise<{ saved: boolean; left: number }> => {
     if (saving) return { saved: false, left: 0 };
     saving = true;
@@ -214,6 +159,11 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
       saving = false;
     }
   };
+  /**
+   * Saves the result after its confirmations (edited since Git stopped,
+   * conflicts left, changed on disk); returns whether it was saved and how
+   * many conflicts are left.
+   */
   const saveResultOnce = async (): Promise<{ saved: boolean; left: number }> => {
     if (editedOnDisk) {
       const ok = await confirmDialog(
@@ -233,25 +183,21 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
       if (!ok) return { saved: false, left };
     }
     const doc = result.view.state.doc;
-    let force = false;
-    for (;;) {
-      try {
-        await backend.save(doc.toString(), force);
-        break;
-      } catch (err) {
-        if (errorCode(err) === CODE_CHANGED_ON_DISK && !force) {
-          const ok = await confirmDialog(
+    try {
+      const text = doc.toString();
+      const saved = await saveWithOverwrite(
+        (force) => backend.save(text, force),
+        () =>
+          confirmDialog(
             `${baseName(mergedPath)} changed on disk since this window opened. Overwrite it?`,
             "Overwrite",
             "Keep editing",
-          );
-          if (!ok) return { saved: false, left };
-          force = true;
-          continue;
-        }
-        showError(`Could not save the result:\n${errorMessage(err)}`);
-        return { saved: false, left };
-      }
+          ),
+      );
+      if (!saved) return { saved: false, left };
+    } catch (err) {
+      showError(`Could not save the result:\n${errorMessage(err)}`);
+      return { saved: false, left };
     }
     savedText = doc;
     editedOnDisk = false;
@@ -292,21 +238,17 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     save: () => closeFlow.saveAndClose(),
     cancel: () => closeFlow.cancel(),
   };
-  const toolbar = createMergeToolbar(document.getElementById("toolbar-left")!, document.getElementById("toolbar-right")!, actions);
-  if (backend.edge) {
-    const edgeBackend = backend.edge;
-    edge = fileEdge({
-      ...edgeBackend,
-      settle: settleUnsaved,
-      anchor: (dir) => toolbar.changeButtons[dir === 1 ? 1 : 0],
-      status: (text) => (document.getElementById("status-left")!.textContent = text),
-    });
-    edgeBackend
-      .adjacent(1)
-      .then((a) => toolbar.setInList(a.inList))
-      // Only logged: the ↑ / ↓ buttons then follow the changes alone.
-      .catch((err) => console.error("asking for the list failed", err));
-  }
+  const toolbar = createMergeToolbar(
+    document.getElementById("toolbar-left")!,
+    document.getElementById("toolbar-right")!,
+    actions,
+  );
+  edge = installFileEdge(backend.edge, {
+    settle: settleUnsaved,
+    anchor: (dir) => toolbar.changeButtons[dir === 1 ? 1 : 0],
+    status: (text) => (document.getElementById("status-left")!.textContent = text),
+    setInList: (inList) => toolbar.setInList(inList),
+  });
 
   const refresh = (tracked: readonly Tracked[]) => {
     toolbar.update(tracked);
@@ -315,6 +257,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   };
 
   let sync: ScrollSync | null = null;
+  let alignFrame = 0; // a re-alignment waiting for the next frame
   const onResultUpdate = (u: ViewUpdate) => {
     if (u.docChanged) markDirty(edited(u.state.doc));
     const before = u.startState.field(chunkField);
@@ -326,7 +269,13 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     if (u.docChanged || before !== after) {
       sync?.invalidate();
       // Keep the side panes aligned with the result while it changes.
-      if (u.docChanged) requestAnimationFrame(() => sync?.alignTo(1));
+      // Once per frame, however many edits it has (as ScrollSync.onScroll).
+      if (u.docChanged && !alignFrame) {
+        alignFrame = requestAnimationFrame(() => {
+          alignFrame = 0;
+          sync?.alignTo(1);
+        });
+      }
     }
     if (before === after) return;
     // Fade resolved chunks in the side panes too.
@@ -391,8 +340,14 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
 
   // Only logged: character highlights are cosmetic; the chunks stand.
   const logCharDiffError = (err: unknown) => console.error("character diff failed", err);
-  paintCharMarks(localPane, "local", init.tracked, input.base, input.local, backend.charDiffs).catch(logCharDiffError);
-  paintCharMarks(remotePane, "remote", init.tracked, input.base, input.remote, backend.charDiffs).catch(logCharDiffError);
+  for (const [side, pane, text] of [
+    ["local", localPane, input.local],
+    ["remote", remotePane, input.remote],
+  ] as const) {
+    sideCharMarks(pane.view.state.doc, side, init.tracked, input.base, text, backend.charDiffs)
+      .then((marks) => marks && pane.view.dispatch({ effects: setCharMarks.of(marks) }))
+      .catch(logCharDiffError);
+  }
   result.view.focus();
   // Open on the first unresolved conflict (else the first change), as the
   // conflict / change buttons would go to it. After the first layout, so
@@ -400,26 +355,9 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   requestAnimationFrame(() => {
     const tracked = result.view.state.field(chunkField);
     const k = input.landLast ? landingLast(tracked) : landing(tracked);
-    if (k < 0) return;
-    const pos = tracked[k].from;
-    result.view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "center" }) });
+    if (k >= 0) caretTo(result.view, tracked[k].from);
   });
 
-  let local = 0;
-  let remote = 0;
-  let both = 0;
-  let conflicts = 0;
-  for (const c of input.chunks) {
-    if (c.kind === "local") local++;
-    else if (c.kind === "remote") remote++;
-    else if (c.kind === "both") both++;
-    else if (c.kind === "conflict") conflicts++;
-  }
-  const nonConflicting = local + remote + both;
-  const changes = nonConflicting + conflicts;
-  const status =
-    changes === 0
-      ? "No changes"
-      : `${plural(changes, "change")} · ${nonConflicting} non-conflicting · ${plural(conflicts, "conflict")}`;
+  const status = mergeSummary(input.chunks);
   return { status, views: [localPane.view, result.view, remotePane.view] };
 }

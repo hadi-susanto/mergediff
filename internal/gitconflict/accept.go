@@ -52,15 +52,15 @@ func (r *Repo) Accept(paths []string, side Side, sides Sides) error {
 	}
 	flag := sides.CheckoutFlag(side)
 	for _, chunk := range chunks(keep) {
-		if _, err := r.git(append([]string{"checkout", flag, "--"}, chunk...)...); err != nil {
+		if _, err := r.Git(append([]string{"checkout", flag, "--"}, chunk...)...); err != nil {
 			return err
 		}
-		if _, err := r.git(append([]string{"add", "--"}, chunk...)...); err != nil {
+		if _, err := r.Git(append([]string{"add", "--"}, chunk...)...); err != nil {
 			return err
 		}
 	}
 	for _, chunk := range chunks(remove) {
-		if _, err := r.git(append([]string{"rm", "--quiet", "--"}, chunk...)...); err != nil {
+		if _, err := r.Git(append([]string{"rm", "--quiet", "--"}, chunk...)...); err != nil {
 			return err
 		}
 	}
@@ -76,7 +76,7 @@ func (r *Repo) SaveMerged(path, text string, eol textio.EOL) error {
 	if err := textio.WriteFile(r.Abs(path), text, eol); err != nil {
 		return err // names the file
 	}
-	if _, err := r.git("add", "--", path); err != nil {
+	if _, err := r.Git("add", "--", path); err != nil {
 		return err
 	}
 	return nil

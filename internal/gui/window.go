@@ -21,7 +21,7 @@ type window struct {
 	sess     session.Session
 	exitCode int    // what Quit set; 0 until then
 	quitted  bool   // Quit was called
-	quit     func() // closes the window (the main one: the application); set once Wails is created
+	quit     func() // closes this window; for the main window it quits the application. Set once Wails is created
 
 	// Close guard (see GuardClose): while on, the window's close button asks
 	// the frontend instead of closing. closeAsked is when a request was sent

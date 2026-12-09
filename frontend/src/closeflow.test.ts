@@ -106,20 +106,31 @@ describe("mayCloseList", () => {
 
   it("closes without asking when nothing is open", async () => {
     const a = ask(false);
-    assert.equal(await mayCloseList({ unsaved: async () => [], question: () => "?", open: async () => [], ...a }), true);
+    assert.equal(
+      await mayCloseList({ unsaved: async () => [], question: () => "?", open: async () => [], ...a }),
+      true,
+    );
     assert.deepEqual(a.asked, []);
   });
 
   it("asks about unsaved edits first", async () => {
     const a = ask(false);
-    const ok = await mayCloseList({ unsaved: async () => ["a.txt"], question: (p) => `unsaved ${p}`, open: async () => ["a.txt"], ...a });
+    const ok = await mayCloseList({
+      unsaved: async () => ["a.txt"],
+      question: (p) => `unsaved ${p}`,
+      open: async () => ["a.txt"],
+      ...a,
+    });
     assert.equal(ok, false);
     assert.deepEqual(a.asked, ["unsaved a.txt"]);
   });
 
   it("asks about open windows", async () => {
     const a = ask(true);
-    assert.equal(await mayCloseList({ unsaved: async () => [], question: () => "?", open: async () => ["b.txt"], ...a }), true);
+    assert.equal(
+      await mayCloseList({ unsaved: async () => [], question: () => "?", open: async () => ["b.txt"], ...a }),
+      true,
+    );
     assert.match(a.asked[0], /b\.txt is still open/);
   });
 

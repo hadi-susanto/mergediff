@@ -4,15 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/hadi-susanto/mergediff/internal/session"
 )
 
-// NavRow is one file row of a list window (directory diff, Conflicts
-// window, Show) in the order the list shows it, for moving between its files
-// from a file window (F7 pressed twice at the last change).
+// NavRow is one file row of a list window (directory diff, Conflicts,
+// Show, Compare) in the order the list shows it, for moving between its
+// files from a file window (F7 pressed twice at the last change).
 type NavRow struct {
 	Path string `json:"path"`
 	// Openable: the list would open the row in a window of its own (not
@@ -33,10 +32,8 @@ func (w *Windows) SetNavOrder(ctx context.Context, rows []NavRow) error {
 
 // setNavOrder records list window name's file order.
 func (w *Windows) setNavOrder(name string, win *window, rows []NavRow) error {
-	switch win.session().(type) {
-	case *session.DirDiffSession, *session.ResolveSession, *session.ShowSession, *session.RevCompareSession:
-	default:
-		return fmt.Errorf("SetNavOrder: %w", errWrongMode)
+	if _, err := as[session.Parent](win, "SetNavOrder"); err != nil {
+		return err
 	}
 	w.mu.Lock()
 	w.navOrder[name] = append([]NavRow(nil), rows...)
@@ -64,39 +61,6 @@ func adjacent(order []NavRow, current string, dir int, taken func(string) bool) 
 		}
 	}
 	return ""
-}
-
-// navPrefixes are the child-window keys that take part in moving between
-// a list's files: a directory comparison's entry and a conflict's merge (a
-// commit's files are keyed commit:<n>:, see navPrefix).
-var navPrefixes = []string{entryKeyPrefix, mergeKeyPrefix, compareKeyPrefix}
-
-// navPrefix returns the key prefix of a child that can move between its
-// list's files, or "". A commit's file window keeps the parent it is
-// compared with in the prefix ("commit:1:"), so the path that follows is
-// the list's own.
-func navPrefix(key string) string {
-	for _, p := range navPrefixes {
-		if strings.HasPrefix(key, p) {
-			return p
-		}
-	}
-	if rest, ok := strings.CutPrefix(key, commitKeyPrefix); ok {
-		if i := strings.IndexByte(rest, ':'); i > 0 {
-			return commitKeyPrefix + rest[:i+1]
-		}
-	}
-	return ""
-}
-
-// commitParent is the parent number in a "commit:<n>:" prefix.
-func commitParent(prefix string) (int, bool) {
-	rest, ok := strings.CutPrefix(prefix, commitKeyPrefix)
-	if !ok {
-		return 0, false
-	}
-	n, err := strconv.Atoi(strings.TrimSuffix(rest, ":"))
-	return n, err == nil
 }
 
 // Adjacent is the file a file window would move to (AdjacentFile).
@@ -202,12 +166,19 @@ func (w *Windows) switchFile(name string, win *window, path string) error {
 	if err != nil {
 		return err
 	}
-	release, err := w.reserve(parent, prefix+path)
+	kind, _ := kindOf(prefix)
+	if kind.reserve {
+		release, err := w.reserve(parent, prefix+path)
+		if err != nil {
+			return err
+		}
+		defer release()
+	}
+	lister, err := as[session.Parent](list, "SwitchFile")
 	if err != nil {
 		return err
 	}
-	defer release()
-	sess, err := w.navSession(list, prefix, path)
+	sess, err := lister.Child(prefix + path)
 	if err != nil {
 		return err
 	}
@@ -232,41 +203,9 @@ func (w *Windows) switchFile(name string, win *window, path string) error {
 	}
 	w.setTitle(name, windowTitle(sess.View()))
 	w.emit(childSwitchedEvent(parent), path)
-	if prefix == mergeKeyPrefix {
+	if kind.reserve {
 		// The lock moved from the old file's row to the new one.
 		w.emit(conflictsChangedEvent(parent))
 	}
 	return nil
-}
-
-// navSession builds the session list window list would open for path:
-// a directory comparison's entry, a conflict's merge, a commit's file or
-// a file of a comparison.
-func (w *Windows) navSession(list *window, prefix, path string) (session.Session, error) {
-	if parent, ok := commitParent(prefix); ok {
-		show, err := as[*session.ShowSession](list, "SwitchFile")
-		if err != nil {
-			return nil, err
-		}
-		return show.OpenFile(parent, path)
-	}
-	if prefix == compareKeyPrefix {
-		cmp, err := as[*session.RevCompareSession](list, "SwitchFile")
-		if err != nil {
-			return nil, err
-		}
-		return cmp.OpenFile(path)
-	}
-	if prefix == mergeKeyPrefix {
-		res, err := as[*session.ResolveSession](list, "SwitchFile")
-		if err != nil {
-			return nil, err
-		}
-		return res.Merge(path)
-	}
-	dir, err := as[*session.DirDiffSession](list, "SwitchFile")
-	if err != nil {
-		return nil, err
-	}
-	return dir.Entry(path)
 }

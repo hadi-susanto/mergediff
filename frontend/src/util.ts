@@ -46,3 +46,35 @@ export function newestWins<A, R>(load: (arg: A) => Promise<R>): (arg: A) => Prom
     return mine === newest ? { value } : null;
   };
 }
+
+/**
+ * The row a menu key moves to over rows (true: enabled): ↓ / ↑ the next /
+ * previous enabled row, wrapping (from -1: the first / last), Home / End
+ * the first / last. -1 for another key or when no row is enabled.
+ */
+export function moveOver(enabled: readonly boolean[], from: number, key: string): number {
+  const n = enabled.length;
+  if (!enabled.some(Boolean)) return -1;
+  switch (key) {
+    case "Home":
+      return enabled.indexOf(true);
+    case "End":
+      return enabled.lastIndexOf(true);
+    case "ArrowDown":
+    case "ArrowUp": {
+      const d = key === "ArrowDown" ? 1 : -1;
+      let i = from < 0 && d < 0 ? 0 : from;
+      for (let k = 0; k < n; k++) {
+        i = (i + d + n) % n;
+        if (enabled[i]) return i;
+      }
+      return -1;
+    }
+  }
+  return -1;
+}
+
+/** A count with thousands separators ("12,345"); "…" while it is not known (null). */
+export function num(n: number | null): string {
+  return n === null ? "…" : n.toLocaleString("en-US");
+}

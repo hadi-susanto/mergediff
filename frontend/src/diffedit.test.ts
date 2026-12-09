@@ -13,7 +13,9 @@ import {
   Modified,
   saveEnabled,
   saveErrorDisplay,
-  unsavedEntriesText,
+  saveWithOverwrite,
+  changeReporter,
+  CODE_CHANGED_ON_DISK,
 } from "./diffedit.ts";
 import { errorMessage } from "./util.ts";
 
@@ -123,16 +125,6 @@ describe("save errors", () => {
   });
 });
 
-describe("unsavedEntriesText", () => {
-  it("names one file, or lists several", () => {
-    assert.equal(unsavedEntriesText(["a/b.txt"]), "a/b.txt has unsaved edits.\n\nClose anyway and discard them?");
-    assert.equal(
-      unsavedEntriesText(["a.txt", "b.txt"]),
-      "2 files have unsaved edits:\na.txt\nb.txt\n\nClose anyway and discard all of them?",
-    );
-  });
-});
-
 describe("exclusive", () => {
   it("runs one call per key at a time", async () => {
     let release!: () => void;
@@ -158,5 +150,70 @@ describe("exclusive", () => {
     }, "busy");
     await assert.rejects(f(0));
     await assert.rejects(f(0));
+  });
+});
+
+describe("saveWithOverwrite", () => {
+  const changed = () => Object.assign(new Error("changed"), { cause: { code: CODE_CHANGED_ON_DISK } });
+
+  it("saves once when the backend accepts", async () => {
+    const calls: boolean[] = [];
+    const ok = await saveWithOverwrite(
+      async (force) => void calls.push(force),
+      async () => assert.fail("asked"),
+    );
+    assert.equal(ok, true);
+    assert.deepEqual(calls, [false]);
+  });
+
+  it("asks on changedOnDisk and saves with force on yes", async () => {
+    const calls: boolean[] = [];
+    const ok = await saveWithOverwrite(
+      async (force) => {
+        calls.push(force);
+        if (!force) throw changed();
+      },
+      async () => true,
+    );
+    assert.equal(ok, true);
+    assert.deepEqual(calls, [false, true]);
+  });
+
+  it("keeps the file on no", async () => {
+    const calls: boolean[] = [];
+    const ok = await saveWithOverwrite(
+      async (force) => {
+        calls.push(force);
+        throw changed();
+      },
+      async () => false,
+    );
+    assert.equal(ok, false);
+    assert.deepEqual(calls, [false]);
+  });
+
+  it("rejects other failures without asking", async () => {
+    await assert.rejects(
+      saveWithOverwrite(
+        async () => {
+          throw new Error("disk full");
+        },
+        async () => assert.fail("asked"),
+      ),
+      /disk full/,
+    );
+  });
+});
+
+describe("changeReporter", () => {
+  it("reports only changes, starting from false", () => {
+    const got: boolean[] = [];
+    const report = changeReporter((v) => got.push(v));
+    for (const v of [false, true, true, false, false, true]) report(v);
+    assert.deepEqual(got, [true, false, true]);
+  });
+
+  it("does nothing without a report function", () => {
+    changeReporter()(true);
   });
 });

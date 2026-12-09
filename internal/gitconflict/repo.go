@@ -2,7 +2,6 @@ package gitconflict
 
 import (
 	"fmt"
-	"io"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -38,12 +37,6 @@ func Open(dir string) (*Repo, error) {
 	return &Repo{Repo: r}, nil
 }
 
-// git runs git in the top-level directory and returns its output.
-func (r *Repo) git(args ...string) ([]byte, error) { return r.Git(args...) }
-
-// gitIn is git with standard input.
-func (r *Repo) gitIn(stdin io.Reader, args ...string) ([]byte, error) { return r.GitIn(stdin, args...) }
-
 // gitPaths returns the file names of Git state files (e.g. "MERGE_HEAD",
 // "rebase-merge"), with "rev-parse --git-path" so linked worktrees work.
 func (r *Repo) gitPaths(names ...string) (map[string]string, error) {
@@ -51,7 +44,7 @@ func (r *Repo) gitPaths(names ...string) (map[string]string, error) {
 	for _, n := range names {
 		args = append(args, "--git-path", n)
 	}
-	out, err := r.git(args...)
+	out, err := r.Git(args...)
 	if err != nil {
 		return nil, err
 	}

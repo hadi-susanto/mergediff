@@ -1,7 +1,6 @@
 package session
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -22,11 +21,8 @@ type PaneFile struct {
 	Saveable bool   `json:"saveable"` // Save writes the file (false in scratch)
 }
 
-// ErrTooLarge is returned for a file over textio.MaxOpenSize.
-var ErrTooLarge = errors.New("larger than 5 MB")
-
 // readText reads path as a diff pane's text: a regular file of at most
-// textio.MaxOpenSize (ErrTooLarge), valid UTF-8 (textio's errors
+// textio.MaxOpenSize (textio.ErrTooLarge), valid UTF-8 (textio's errors
 // otherwise), with its stamp. Every file a diff window shows comes
 // through here: the command line, a directory comparison's entry (its
 // size may have changed since the comparison) and Load.
@@ -39,7 +35,7 @@ func readText(path string) (textio.File, textio.Stamp, error) {
 		return textio.File{}, textio.Stamp{}, fmt.Errorf("%s is a directory", path)
 	}
 	if info.Size() > textio.MaxOpenSize {
-		return textio.File{}, textio.Stamp{}, fmt.Errorf("%s is %w", path, ErrTooLarge)
+		return textio.File{}, textio.Stamp{}, fmt.Errorf("%s is %w", path, textio.ErrTooLarge)
 	}
 	return textio.ReadFileStamp(path)
 }
@@ -69,12 +65,6 @@ func (s *DiffSession) OpenSide(side, path string) (PaneFile, error) {
 	i, err := sideIndex(side)
 	if err != nil {
 		return PaneFile{}, err
-	}
-	s.mu.Lock()
-	readonly := s.sides[i] == nil
-	s.mu.Unlock()
-	if readonly {
-		return PaneFile{}, notSaveable{"these are Git's versions, not files"}
 	}
 	pf, f, st, err := readPane(path)
 	if err != nil {
@@ -110,8 +100,8 @@ func (s *DiffSession) Untied() bool {
 	return s.untied
 }
 
-// SidePath returns the file behind side, "" if none (a missing side, Show
-// changes, or an unknown side): where the file dialog starts.
+// SidePath returns the file behind side, "" if none (a missing side or an
+// unknown side): where the file dialog starts.
 func (s *DiffSession) SidePath(side string) string {
 	i, err := sideIndex(side)
 	if err != nil {
@@ -119,9 +109,6 @@ func (s *DiffSession) SidePath(side string) string {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.sides[i] == nil {
-		return ""
-	}
 	return s.sides[i].path
 }
 

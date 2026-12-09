@@ -12,7 +12,10 @@ describe("language names", () => {
     const names = languageOptions().map((o) => o.name);
     assert.equal(names[0], PLAIN_TEXT);
     const rest = names.slice(1);
-    assert.deepEqual(rest, [...rest].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })));
+    assert.deepEqual(
+      rest,
+      [...rest].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })),
+    );
     assert.equal(languageOptions()[0].id, "");
   });
 

@@ -1,7 +1,12 @@
 # Using mergediff with Git
 
-mergediff works as Git's merge tool and diff tool. Git starts it with the
-right files and reads its exit code, so you keep using the usual commands:
+mergediff is a diff and merge tool for everyday code review. It works as
+Git's merge tool and diff tool: Git starts it with the right files and reads
+its exit code, so you keep using the usual commands. It also reads Git
+itself: `resolve` lists a merge's conflicts, and `show`, `log` and `compare`
+open commits, history and branch comparisons. Those only read the
+repository; `resolve` writes only the files you resolve and stages them, and
+never commits.
 
 | Command           | What mergediff shows                                      |
 |-------------------|-----------------------------------------------------------|

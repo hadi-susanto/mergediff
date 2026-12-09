@@ -6,14 +6,12 @@
 
 import type { Operation } from "../bindings/github.com/hadi-susanto/mergediff/internal/gitconflict/models";
 import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
-import type { CopyChoice, MergeCounts } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { MergeCounts } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/conflicts/models";
 import { confirmDialog, showError } from "./dialogs.ts";
-import { foldGroup, middleEllipsis, type GroupItem } from "./filelist-core.ts";
-import { FileList, groupHeader, renderPath, type Column } from "./filelist.ts";
-import { makeFilterBar } from "./filterbar.ts";
+import { middleEllipsis, newListFilter, type GroupItem } from "./filelist-core.ts";
+import { groupHeader, renderPath, type Column } from "./filelist.ts";
 import { installShortcuts } from "./keys.ts";
-import { listNav, selectPath } from "./listnav.ts";
-import { rowCopy } from "./rowcopy.ts";
 import {
   actionsFor,
   banner,
@@ -21,25 +19,24 @@ import {
   confirmText,
   describe,
   EDITED_NOTE,
+  groupKey,
   groupSummary,
   Latest,
   mergeBlocked,
   PathCache,
   pillText,
   RESOLVE_CHIPS,
-  resolveItems,
   stateClass,
   stateText,
   statusText,
   type ConflictRow,
-  type ResolveFilter,
   type Side,
   unsavedText,
 } from "./resolve-core.ts";
 import { el } from "./dom.ts";
 import { SELECT_DELAY_MS } from "./log-core.ts";
 import { errorMessage, EXIT_ERROR, EXIT_OK } from "./util.ts";
-import { filterToList, listClose, listEsc } from "./listwindow.ts";
+import { listClose, makeListPanel, statusBar } from "./listwindow.ts";
 
 /** The rows and operation the backend reports (session.ConflictList). */
 export interface ConflictListData {
@@ -90,7 +87,8 @@ function tag(cls: string, text: string): HTMLSpanElement {
   return el("span", `tag ${cls}`, text);
 }
 
-function columns(op: Operation): Column<ConflictRow>[] {
+/** The list's columns; Yours and Theirs get the branch names as subtitles once known. */
+function columns(): Column<ConflictRow>[] {
   return [
     {
       key: "file",
@@ -101,14 +99,12 @@ function columns(op: Operation): Column<ConflictRow>[] {
     {
       key: "yours",
       title: "Yours",
-      subtitle: op.yoursLabel,
       width: "150px",
       render: (row, cell) => cell.replaceChildren(tag(`st-${row.yours}`, statusText(row.yours))),
     },
     {
       key: "theirs",
       title: "Theirs",
-      subtitle: op.theirsLabel,
       width: "150px",
       render: (row, cell) => cell.replaceChildren(tag(`st-${row.theirs}`, statusText(row.theirs))),
     },
@@ -123,7 +119,10 @@ function columns(op: Operation): Column<ConflictRow>[] {
 
 function renderGroup(g: GroupItem, cell: HTMLElement): void {
   const s = groupSummary(g.counts, g.size);
-  cell.replaceChildren(...groupHeader(g), el("span", s.done ? "fl-group-summary fl-group-done" : "fl-group-summary", s.text));
+  cell.replaceChildren(
+    ...groupHeader(g),
+    el("span", s.done ? "fl-group-summary fl-group-done" : "fl-group-summary", s.text),
+  );
 }
 
 /** The operation bar: the sentence (names in bold) and the pill. */
@@ -140,12 +139,8 @@ function renderOperation(host: HTMLElement, pill: HTMLElement, op: Operation, un
 
 /** Builds the conflicts window into the page (index.html's toolbar, panes and status bar). */
 export function renderResolveView(o: ResolveViewOptions): void {
-  const statusLeft = document.getElementById("status-left")!;
-  const statusRight = document.getElementById("status-right")!;
-  const setHint = (text = HINT) => (statusLeft.textContent = text);
-  setHint();
-  statusRight.textContent = `${o.repo} · mergediff ${o.version}`;
-  statusRight.title = o.repo;
+  const status = statusBar(o.version, HINT);
+  const setHint = status.setHint;
 
   const opHost = document.getElementById("toolbar-left")!;
   opHost.parentElement?.classList.add("toolbar-operation");
@@ -153,8 +148,6 @@ export function renderResolveView(o: ResolveViewOptions): void {
   pill.setAttribute("role", "status");
   document.getElementById("toolbar-right")!.appendChild(pill);
 
-  const filter: ResolveFilter = { text: "", chip: "all", grouped: false, collapsed: new Set() };
-  let rows: ConflictRow[] = [];
   /** Paths open in a merge window: they cannot be accepted. */
   let locked = new Set<string>();
   /** Conflict counts by path, for the description; reset on every refresh. */
@@ -163,12 +156,34 @@ export function renderResolveView(o: ResolveViewOptions): void {
   const edited = new PathCache<boolean>();
   /** The panel's details are asked for after the selection rests (a held ↓ asks for one row). */
   let detailsTimer: number | undefined;
-  let list: FileList<ConflictRow> | null = null;
-  /** Sends the list's order to the backend (listnav.ts); set with the list. */
-  let navChanged: (() => void) | null = null;
   let busy = false;
   /** Conflicts() and Accept replies: only the newest request's is shown. */
   const latest = new Latest();
+
+  const panel = makeListPanel<ConflictRow>({
+    filter: newListFilter(),
+    chips: RESOLVE_CHIPS,
+    columns: columns(),
+    renderGroup,
+    groupKey,
+    emptyText: (total) => (total === 0 ? "No conflicts" : "No files match the filter"),
+    blocked: mergeBlocked,
+    open: (row) =>
+      o.backend.openMerge(row.path).catch((err) => {
+        showError(`Could not open ${row.path}: ${errorMessage(err)}`);
+        refresh();
+      }),
+    verb: "merged",
+    setHint,
+    rowCopyChoices: o.backend.rowCopyChoices,
+    copy: o.backend.copy,
+    multi: true,
+    rowClass: (row) => (row.resolved ? "fl-faded" : locked.has(row.path) ? "fl-locked" : ""),
+    selected: () => updatePanel(),
+    shown: () => updatePanel(),
+    sendNavOrder: o.backend.setNavOrder,
+    onChildSwitched: o.backend.onChildSwitched,
+  });
 
   // Side panel.
   const side = el("aside", "resolve-side");
@@ -185,7 +200,18 @@ export function renderResolveView(o: ResolveViewOptions): void {
   const changesBtn = el("button", "link-btn", "Show changes");
   changesBtn.title = "Compare base with the side that kept the file";
   const closeBtn = el("button", "btn resolve-btn", "Close");
-  side.append(mergeBtn, yoursBtn, theirsBtn, selLabel, selPath, desc, warn, changesBtn, el("div", "resolve-spacer"), closeBtn);
+  side.append(
+    mergeBtn,
+    yoursBtn,
+    theirsBtn,
+    selLabel,
+    selPath,
+    desc,
+    warn,
+    changesBtn,
+    el("div", "resolve-spacer"),
+    closeBtn,
+  );
 
   // All-resolved banner: the command that finishes the operation.
   const bannerEl = el("div", "resolve-banner");
@@ -197,7 +223,7 @@ export function renderResolveView(o: ResolveViewOptions): void {
   bannerEl.append(bannerText, bannerCmd, copyBtn);
   bannerEl.hidden = true;
 
-  const selected = (): ConflictRow[] => list?.selectedRows() ?? [];
+  const selected = (): ConflictRow[] => panel.list.selectedRows();
 
   const updatePanel = () => {
     const sel = selected();
@@ -256,18 +282,8 @@ export function renderResolveView(o: ResolveViewOptions): void {
     }
   };
 
-  const show = () => {
-    if (!list) return;
-    const view = resolveItems(rows, filter);
-    bar.update(view.chipCounts, filter.chip);
-    if (view.items.length > 0) list.setItems(view.items);
-    else list.showMessage(rows.length === 0 ? "No conflicts" : "No files match the filter");
-    navChanged?.();
-    updatePanel();
-  };
-
   const apply = (data: ConflictListData) => {
-    rows = data.rows ?? [];
+    const rows = data.rows ?? [];
     locked = new Set(data.open ?? []);
     counts.reset();
     edited.reset();
@@ -278,42 +294,9 @@ export function renderResolveView(o: ResolveViewOptions): void {
       bannerText.textContent = b.text;
       bannerCmd.textContent = b.command;
     }
-    if (!list) list = makeList(data.operation);
-    show();
-  };
-
-  const makeList = (op: Operation): FileList<ConflictRow> => {
-    const l = new FileList<ConflictRow>({
-      columns: columns(op),
-      renderGroup,
-      toggleGroup(dir, collapse) {
-        filter.collapsed = foldGroup(filter.collapsed, dir, collapse);
-        show();
-      },
-      blocked: mergeBlocked,
-      open: (row) => {
-        setHint();
-        o.backend.openMerge(row.path).catch((err) => {
-          showError(`Could not open ${row.path}: ${errorMessage(err)}`);
-          refresh();
-        });
-      },
-      refused: (row, reason) => setHint(`${row.path} cannot be merged: ${reason}`),
-      selected: () => {
-        setHint();
-        copy.close();
-        updatePanel();
-      },
-      afterName: copy.afterName,
-      scrolled: copy.close,
-      multi: true,
-      rowClass: (row) => (row.resolved ? "fl-faded" : locked.has(row.path) ? "fl-locked" : ""),
-    });
-    panes.insertBefore(l.root, side);
-    copy.attach(l);
-    navChanged = listNav(l, { blocked: mergeBlocked, send: o.backend.setNavOrder });
-    o.backend.onChildSwitched((path) => selectPath(l, path));
-    return l;
+    panel.list.setSubtitle("yours", data.operation.yoursLabel);
+    panel.list.setSubtitle("theirs", data.operation.theirsLabel);
+    panel.setRows(rows);
   };
 
   const refresh = () => {
@@ -355,17 +338,19 @@ export function renderResolveView(o: ResolveViewOptions): void {
     } finally {
       busy = false;
       updatePanel();
-      list?.focus();
+      panel.list.focus();
     }
   };
 
   yoursBtn.addEventListener("click", () => void accept("yours"));
   theirsBtn.addEventListener("click", () => void accept("theirs"));
-  mergeBtn.addEventListener("click", () => list?.openCurrent());
+  mergeBtn.addEventListener("click", () => panel.list.openCurrent());
   changesBtn.addEventListener("click", () => {
     const sel = selected();
     if (!canShowChanges(sel)) return;
-    o.backend.showChanges(sel[0].path).catch((err) => showError(`Could not show the changes of ${sel[0].path}: ${errorMessage(err)}`));
+    o.backend
+      .showChanges(sel[0].path)
+      .catch((err) => showError(`Could not show the changes of ${sel[0].path}: ${errorMessage(err)}`));
   });
   copyBtn.addEventListener("click", () => {
     o.backend
@@ -379,31 +364,24 @@ export function renderResolveView(o: ResolveViewOptions): void {
     unsaved: o.backend.unsavedMerges,
     question: unsavedText,
     open: o.backend.openChildren,
-    focus: () => list?.focus(),
+    focus: () => panel.list.focus(),
     quit: () => o.backend.quit(EXIT_OK),
   });
   closeBtn.addEventListener("click", () => void close());
 
-  const bar = makeFilterBar(filter, RESOLVE_CHIPS, show);
-  const copy = rowCopy<ConflictRow>({ choices: o.backend.rowCopyChoices, copy: o.backend.copy, filter: bar.input });
-  filterToList(bar.input, () => list?.focus());
-
   const panes = document.getElementById("panes")!;
   panes.classList.add("panes-resolve");
-  panes.append(bar.root, bannerEl, side);
+  panes.append(panel.bar.root, bannerEl, panel.list.root, side);
 
   installShortcuts({
-    copyDefault: copy.copyDefault,
-    copyMenu: copy.copyMenu,
+    copyDefault: panel.copyDefault,
+    copyMenu: panel.copyMenu,
     acceptYours: () => void accept("yours"),
     acceptTheirs: () => void accept("theirs"),
     refresh,
-    find: () => {
-      bar.input.focus();
-      bar.input.select();
-    },
+    find: panel.find,
     // Esc clears the filter first; with an empty filter it closes the window.
-    cancel: listEsc({ input: bar.input, filter, show, focus: () => list?.focus(), close: () => void close() }),
+    cancel: panel.cancel(() => void close()),
   });
   o.backend.onChanged(refresh);
   o.backend.guardClose(() => void close());
@@ -415,16 +393,20 @@ export function renderResolveView(o: ResolveViewOptions): void {
     .conflicts()
     .then((data) => {
       if (latest.current(first)) apply(data);
-      list?.focus();
+      panel.list.focus();
     })
     .catch((err) => {
-      if (latest.current(first)) showError(`Could not read the conflicts: ${errorMessage(err)}`, () => o.backend.quit(EXIT_ERROR));
+      if (latest.current(first))
+        showError(`Could not read the conflicts: ${errorMessage(err)}`, () => o.backend.quit(EXIT_ERROR));
     });
 
   // The repository path in the status bar, shortened in the middle when long.
   const fitRepo = () => {
-    const room = Math.max(20, Math.floor(statusRight.parentElement!.clientWidth / 2 / 7) - 20);
-    statusRight.textContent = `${middleEllipsis(o.repo, room)} · mergediff ${o.version}`;
+    const room = Math.max(
+      20,
+      Math.floor(document.getElementById("status-right")!.parentElement!.clientWidth / 2 / 7) - 20,
+    );
+    status.setRight(middleEllipsis(o.repo, room), o.repo);
   };
   fitRepo();
   window.addEventListener("resize", fitRepo);

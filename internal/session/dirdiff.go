@@ -10,6 +10,7 @@ import (
 
 	"github.com/hadi-susanto/mergediff/internal/crash"
 	"github.com/hadi-susanto/mergediff/internal/dirdiff"
+	"github.com/hadi-susanto/mergediff/internal/textio"
 )
 
 // DirDiffSession is a directory comparison (git difftool -d), running in
@@ -157,7 +158,8 @@ func (s *DirDiffSession) findEntry(path string) (dirdiff.Entry, error) {
 }
 
 // Entry loads the two sides of the directory comparison's entry at path
-// (relative, "/" separators) as a read-only diff. An error, a symlink to a
+// (relative, "/" separators) as an editable diff, each side saved to its
+// own file (a missing side cannot be saved). An error, a symlink to a
 // directory or a large file fails with ErrCannotOpen; binary and invalid
 // UTF-8 files with textio's errors.
 func (s *DirDiffSession) Entry(path string) (*DiffSession, error) {
@@ -168,7 +170,7 @@ func (s *DirDiffSession) Entry(path string) (*DiffSession, error) {
 	switch {
 	case e.Note != "":
 		return nil, fmt.Errorf("%s %w: %s", path, ErrCannotOpen, e.Note)
-	case e.LeftSize > dirdiff.MaxOpenSize || e.RightSize > dirdiff.MaxOpenSize:
+	case e.LeftSize > textio.MaxOpenSize || e.RightSize > textio.MaxOpenSize:
 		return nil, fmt.Errorf("%s %w: %s", path, ErrCannotOpen, dirdiff.ReasonTooLarge)
 	}
 	d, err := LoadPair(e.Left, e.Right, path)

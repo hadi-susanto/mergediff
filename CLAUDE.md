@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** and **2-way diff** GUI tool, inspired by the JetBrains merge tool. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3). Windows open on their first change, and a pane's file path can be copied in several forms (Feature 4), as can the selected file's in the directory diff and the Conflicts window (Feature 5). `F7` twice at a file's last change moves a window opened from a list to the list's next file (Feature 6). `mergediff show` opens one Git commit with the files it changed, each in a read-only diff (Feature 7), `mergediff log` browses a range of history a commit at a time (Feature 8), and `mergediff compare` lists the files that differ between two revisions (Feature 9).
+Build **mergediff**: a lightweight, cross-platform, open-source **diff and merge tool for everyday code review**, inspired by the JetBrains merge tool: a **3-way merge**, editable **2-way** and **directory** diffs, and windows that read Git directly (a commit, a range of history, two branches, a merge's conflicts) without ever changing commits. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3). Windows open on their first change, and a pane's file path can be copied in several forms (Feature 4), as can the selected file's in the directory diff and the Conflicts window (Feature 5). `F7` twice at a file's last change moves a window opened from a list to the list's next file (Feature 6). `mergediff show` opens one Git commit with the files it changed, each in a read-only diff (Feature 7), `mergediff log` browses a range of history a commit at a time (Feature 8), and `mergediff compare` lists the files that differ between two revisions (Feature 9).
 
 ## Working rules
 
@@ -13,7 +13,7 @@ Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** 
 - Adding tests is pre-approved and expected: when behaviour changes, add or extend Go tests, frontend `node --test` tests and `scripts/e2e` checks without asking, so dependency upgrades that change behaviour are caught. (New test *dependencies* still need approval.)
 - Before using a third-party library, check its current API (docs or source) rather than guessing.
 - Never edit generated files (`frontend/bindings/`, `frontend/dist/`, `bin/`).
-- Keep code formatted (`gofmt`, Prettier defaults) and free of vet / type errors.
+- Keep code formatted and free of vet / type errors: `gofmt` for Go; Prettier (pinned exactly in `frontend/package.json`, `.prettierrc`: 120 columns, defaults otherwise) for the frontend's `*.ts`, `styles.css` and `index.html`. `make check` checks both; `make format` writes the frontend.
 - Make small, focused commits, one per step/completed task, with clear messages. Intermediate commits may have a broken build or failing tests; the **last commit of a phase** must be `gofmt`-clean with all tests green.
 
 ## Prerequisites
@@ -32,7 +32,7 @@ Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** 
 - **Backend:** Go + Wails **v3.1.0** (pinned; upgrade only on request).
   Default cgo backend on macOS and Linux. The `purego` tag (CGO-free builds) is
   experimental in v3.1.0 and not used; revisit when Wails marks it stable.
-- **Frontend:** Vite + TypeScript 5.x, **no UI framework** (vanilla TS)
+- **Frontend:** Vite + TypeScript 5.x, **no UI framework** (vanilla TS); Prettier (dev only, exact version) for formatting
 - **Editor:** CodeMirror 6 (`@codemirror/state`, `@codemirror/view`, `@codemirror/language`, `@codemirror/commands`, `@codemirror/search` for find / replace and go to line, plus language packages for syntax highlighting). `@codemirror/merge` may be used for the 2-way view or as reference, but the 3-pane merge view is custom.
 - **Frontend tests:** Node's built-in runner (`node --test`, Node 24 type stripping), no test framework dependency. Logic worth testing (chunk tracking, apply/undo) lives in DOM-free modules that import each other with explicit `.ts` extensions and use no TypeScript enums (Node only strips types); they may import types, not values, from `frontend/bindings/`. `@types/node` (pinned to Node 24's major) lets `tsc` type-check the test files.
 - **End-to-end tests:** `scripts/e2e/` drives the real window (Linux/X11 only) through AT-SPI (`python3-pyatspi`), XTest (`python3-xlib`) and `wmctrl`: Git mergetool runs, exit codes, file bytes, shortcuts and dialogs. Run with `make e2e`; not part of `make check` or CI (no display). See `scripts/e2e/README.md`.
@@ -57,7 +57,9 @@ internal/
   gitexec/      # running git (one runner, errors, version, the working tree), shared by gitconflict and githistory
   gitconflict/  # Git access for `resolve`
   githistory/   # read-only Git history for `show`, `log` and `compare`: a commit, a range, two revisions, two trees' changes, a file at a revision
-  session/      # what a window shows: Session interface, one type per kind of window
+  session/      # what a window shows: Session interface, one type per kind of window (no Git imports)
+    history/    # the Git history windows (show, log, compare)
+    conflicts/  # the Conflicts window (resolve)
   gui/          # the window layer, the only internal package importing Wails
   testrepo/     # tests only: a Git repository stopped by a conflicted merge
 frontend/src/   # vanilla TS views + DOM-free logic modules (*.test.ts next to them), styles.css
@@ -362,9 +364,14 @@ and loading, resolve, directory diff, editable diffs, scratch) and the close
 guard are in `docs/architecture.md`, "Bound API". The invariants:
 
 - `Windows` (`registry.go`) is the Wails service; its exported methods are in
-  `api.go`. Each takes `ctx context.Context` first and acts on the **calling
+  `api.go` (shared) and `api_dir.go`, `api_resolve.go`, `api_history.go`. Each takes `ctx context.Context` first and acts on the **calling
   window's** session (`ctx.Value(application.WindowKey)`), never another
   window's. A window is registered before it is created.
+- `internal/gui` imports no Git package (`gitexec`, `gitconflict`,
+  `githistory`): the Git windows' sessions live in `session/history` and
+  `session/conflicts`, and the generic layer (registry, nav, children,
+  close) reaches them only through `session` interfaces (`Parent`, the
+  capability table in `docs/architecture.md`).
 - The **main window** decides the exit code (`sess.ExitCode(code, quit)`) and
   closing it ends the app. **Child windows** (`openChild(parent, key, sess)`)
   are one per key and parent, their exit code is ignored, and closing a
@@ -483,6 +490,7 @@ windows, navigation, polish and packaging; then, one spec each (all done;
 - Feature 8 — Browse history (`docs/specs/10-git-log.md`)
 - Feature 9 — Compare two revisions (`docs/specs/11-git-compare.md`)
 - Fixes 1 — Bug fixes from the 2026-12-07 review (`docs/specs/12-bug-fixes.md`)
+- Refactor 3 — Boundaries (`docs/specs/13-refactor-boundaries.md`)
 
 ## Useful commands
 
@@ -504,4 +512,6 @@ make release             # tag vYYYY-MM-DD and push → triggers the release wor
 
 ## Out of scope (for now)
 
-Binary/image diff, ignore-whitespace options, encodings other than UTF-8, editing a merge's Local and Remote panes, Save As for scratch text, VCS features beyond mergetool/difftool (exception: `mergediff resolve` reads Git's conflicts and runs only `checkout --ours/--theirs`, `add` and `rm`; it never commits, continues, aborts or resolves submodules). In the directory diff: copying between sides, ignore patterns, a nested tree view, three-way directory merge. `mergediff show`, `log` and `compare` are read-only history views: they run only Git's read commands (`rev-parse`, `log`, `rev-list`, `merge-base`, `symbolic-ref`, `diff-tree`, `cat-file`, `hash-object` on stdin) and never change the repository; combined diffs of merges, the working tree or index as a side, a bare repository.
+mergediff is a diff and merge tool that reads Git directly to make everyday code review easier. Its Git features only read: they never create, change or rewrite commits, refs, the index or the working tree. The exception is `resolve`, which is part of merging: it writes the resolved files and runs only `checkout --ours/--theirs`, `add` and `rm`, and it never commits. A feature that writes to the repository in any other way is out of scope.
+
+Also out of scope: binary/image diff, ignore-whitespace options, encodings other than UTF-8, editing a merge's Local and Remote panes, Save As for scratch text. `resolve` never continues or aborts a merge and never resolves submodules. In the directory diff: copying between sides, ignore patterns, a nested tree view, three-way directory merge. `mergediff show`, `log` and `compare` run only Git's read commands (`rev-parse`, `log`, `rev-list`, `merge-base`, `symbolic-ref`, `diff-tree`, `cat-file`, `hash-object` on stdin); they do not show combined diffs of merges, the working tree or index as a side, or a bare repository.

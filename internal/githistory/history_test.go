@@ -15,6 +15,7 @@ import (
 
 	"github.com/hadi-susanto/mergediff/internal/gitexec"
 	"github.com/hadi-susanto/mergediff/internal/testrepo"
+	"github.com/hadi-susanto/mergediff/internal/textio"
 )
 
 func open(t *testing.T) (*Repo, *testrepo.HistoryRepo) {
@@ -246,22 +247,26 @@ func TestContentTooLarge(t *testing.T) {
 	h.Git("add", "big.txt")
 	h.Git("commit", "-q", "-m", "big")
 	_, err := r.Content(h.Git("rev-parse", "HEAD"), "big.txt")
-	if !errors.Is(err, ErrTooLarge) {
-		t.Errorf("Content of 5 MB + 1 = %v, want ErrTooLarge", err)
+	if !errors.Is(err, textio.ErrTooLarge) {
+		t.Errorf("Content of 5 MB + 1 = %v, want textio.ErrTooLarge", err)
 	}
 }
 
-func TestSizes(t *testing.T) {
+func TestBatchCheck(t *testing.T) {
 	r, h := open(t)
-	got, err := r.Sizes([]string{h.Commit["root"] + ":README.md", h.Commit["root"] + ":nope", h.Commit["change"] + ":data.bin", "bad\nname"})
+	objs := []string{h.Commit["root"] + ":README.md", h.Commit["root"] + ":nope", h.Commit["change"] + ":data.bin", "bad\nname"}
+	got, err := r.BatchCheck(objs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []int64{int64(len("# shop\n")), -1, int64(len("\x00\x01\x02\x03binary")), -1}; !reflect.DeepEqual(got, want) {
-		t.Errorf("Sizes = %v, want %v", got, want)
+	if objs[3] != "bad\nname" {
+		t.Errorf("BatchCheck changed its argument: %q", objs[3])
 	}
-	if got, err := r.Sizes(nil); err != nil || len(got) != 0 {
-		t.Errorf("Sizes(nil) = %v, %v", got, err)
+	if want := []int64{int64(len("# shop\n")), -1, int64(len("\x00\x01\x02\x03binary")), -1}; !reflect.DeepEqual(got, want) {
+		t.Errorf("BatchCheck = %v, want %v", got, want)
+	}
+	if got, err := r.BatchCheck(nil); err != nil || len(got) != 0 {
+		t.Errorf("BatchCheck(nil) = %v, %v", got, err)
 	}
 }
 

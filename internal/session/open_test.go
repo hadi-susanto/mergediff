@@ -102,7 +102,7 @@ func TestOpenSideErrorsLeaveTheSide(t *testing.T) {
 	}{
 		{bin, textio.ErrBinary},
 		{bad, textio.ErrNotUTF8},
-		{big, ErrTooLarge},
+		{big, textio.ErrTooLarge},
 		{filepath.Join(dir, "none"), fs.ErrNotExist},
 	} {
 		if _, err := s.OpenSide(SideLeft, c.path); !errors.Is(err, c.want) {
@@ -117,9 +117,6 @@ func TestOpenSideErrorsLeaveTheSide(t *testing.T) {
 	}
 	if s.Untied() || s.SidePath(SideLeft) != left {
 		t.Errorf("failed loads changed the side: untied %v, path %q", s.Untied(), s.SidePath(SideLeft))
-	}
-	if _, err := (&DiffSession{view: View{Text: &Texts{}}}).OpenSide(SideLeft, left); !errors.Is(err, ErrNotSaveable) {
-		t.Errorf("Show changes: err = %v", err)
 	}
 }
 

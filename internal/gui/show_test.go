@@ -6,15 +6,16 @@ import (
 	"testing"
 
 	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/history"
 	"github.com/hadi-susanto/mergediff/internal/testrepo"
 )
 
 // showWindows opens a Show window on History's "change" commit (tag v1) as
 // the main window, and gives it its files as the order to move through.
-func showWindows(t *testing.T) (w *Windows, created map[string]*fakeWindow, list *window, files []session.FileChange, h *testrepo.HistoryRepo) {
+func showWindows(t *testing.T) (w *Windows, created map[string]*fakeWindow, list *window, files []history.FileChange, h *testrepo.HistoryRepo) {
 	t.Helper()
 	h = testrepo.History(t)
-	sess, err := session.StartShow(h.Dir, "v1", nil)
+	sess, err := history.StartShow(h.Dir, "v1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,11 +51,13 @@ func TestNavPrefixOfCommitFiles(t *testing.T) {
 			t.Errorf("navPrefix(%q) = %q, want %q", key, got, want)
 		}
 	}
-	if n, ok := commitParent("commit:1:"); !ok || n != 1 {
-		t.Errorf("commitParent = %d, %v", n, ok)
+	for _, key := range []string{"logfile:abc:0:a", "show:abc", "log:a..b"} {
+		if got := navPrefix(key); got != "" {
+			t.Errorf("navPrefix(%q) = %q, want none", key, got)
+		}
 	}
-	if _, ok := commitParent("entry:"); ok {
-		t.Error("commitParent(entry:) = ok")
+	if got := navPrefix("compare:a"); got != "compare:" {
+		t.Errorf("navPrefix(compare:a) = %q", got)
 	}
 }
 

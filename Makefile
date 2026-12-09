@@ -14,7 +14,7 @@ WAILS3 ?= wails3
 ARGS ?= testdata/dev/local.go testdata/dev/remote.go
 
 .DEFAULT_GOAL := help
-.PHONY: help deps dev dev-resolve dev-dirdiff dev-difftool dev-show dev-log dev-compare build test test-backend test-frontend vet typecheck check e2e version clean \
+.PHONY: help deps dev dev-resolve dev-dirdiff dev-difftool dev-show dev-log dev-compare build test test-backend test-frontend vet format-check format typecheck check e2e version clean \
 	release release-dry-run release-preflight
 REPO_URL := https://github.com/hadi-susanto/mergediff
 
@@ -113,7 +113,15 @@ typecheck: ## Type-check the frontend
 test-frontend: ## Run frontend logic tests (node --test)
 	cd frontend && node --test src/*.test.ts
 
-check: vet typecheck test-backend test-frontend ## Run vet, gofmt check, type-check, Go and frontend tests
+FORMATTED := 'src/**/*.ts' src/styles.css index.html
+
+format-check: ## Fail if a frontend file is not Prettier-formatted (120 columns)
+	cd frontend && npx prettier --check $(FORMATTED)
+
+format: ## Format the frontend with Prettier
+	cd frontend && npx prettier --write $(FORMATTED)
+
+check: vet format-check typecheck test-backend test-frontend ## Run vet, gofmt and Prettier checks, type-check, Go and frontend tests
 
 e2e: build ## Drive the real window end to end (Linux/X11 only; see scripts/e2e/README.md)
 	scripts/e2e/run.sh

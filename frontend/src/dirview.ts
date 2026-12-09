@@ -11,26 +11,13 @@ import type {
 import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
 import type { CopyChoice, EntryUpdate } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { showError } from "./dialogs.ts";
-import { unsavedEntriesText } from "./diffedit.ts";
-import {
-  chipCounts,
-  filterRows,
-  flatItems,
-  foldGroup,
-  groupItems,
-  middleEllipsis,
-  type Chip,
-  type GroupItem,
-  type ListItem,
-} from "./filelist-core.ts";
-import { FileList, groupHeader, renderPath, type Column } from "./filelist.ts";
-import { makeFilterBar, num } from "./filterbar.ts";
+import { middleEllipsis, type Chip, type ListFilter } from "./filelist-core.ts";
+import { FileList, renderPath, type Column } from "./filelist.ts";
+import { badgeColumn, linesColumn, statusColumn, statusGroup, type LinesCell } from "./statuscols.ts";
 import { installShortcuts } from "./keys.ts";
-import { listNav, selectPath } from "./listnav.ts";
-import { rowCopy } from "./rowcopy.ts";
 import { el } from "./dom.ts";
-import { errorMessage, EXIT_ERROR, EXIT_OK } from "./util.ts";
-import { filterToList, listClose, listEsc } from "./listwindow.ts";
+import { errorMessage, EXIT_ERROR, EXIT_OK, num } from "./util.ts";
+import { listClose, makeListPanel, statusBar, stepKeys, unsavedEntriesText, type StatusBar } from "./listwindow.ts";
 
 /** What the directory view needs from the backend and the window. */
 export interface DirBackend {
@@ -82,24 +69,12 @@ const PROGRESS_INTERVAL_MS = 200;
 const STATS_INTERVAL_MS = 150;
 const MAX_OPEN_SIZE = 5 * 1024 * 1024;
 
-const STATUS_NAMES: Record<string, string> = {
-  modified: "Modified",
-  added: "Added",
-  deleted: "Deleted",
-  unchanged: "Unchanged",
-  error: "Error",
-};
-const BADGES: Record<string, string> = { modified: "M", added: "A", deleted: "D", unchanged: "", error: "!" };
-
 /** Why a row cannot be opened, or null. stat adds what reading the files found (binary, not UTF-8). */
 export function blockedReason(e: Entry, stat?: Stat): string | null {
   if (e.note) return e.note;
   if (e.leftSize > MAX_OPEN_SIZE || e.rightSize > MAX_OPEN_SIZE) return "larger than 5 MB";
   return stat?.reason || null;
 }
-
-/** What the Lines column shows: line counts, or a label (muted) instead. */
-export type LinesCell = { label: string } | { added?: number; deleted?: number };
 
 export function linesCell(e: Entry, stat?: Stat, failed = false): LinesCell {
   if (e.note) return { label: e.note };
@@ -135,50 +110,23 @@ export function progressText(p: Snapshot): string {
 }
 
 const COLUMNS: Column<DirRow>[] = [
-  {
-    key: "badge",
-    title: "",
-    width: "44px",
-    render(row, cell) {
-      const letter = BADGES[row.entry.status] ?? "";
-      cell.replaceChildren(letter ? el("span", `badge st-${row.entry.status}`, letter) : "");
-    },
-  },
+  badgeColumn((row) => row.entry.status),
   {
     key: "file",
     title: "File",
     width: "minmax(0, 1fr)",
-    render(row, cell, nameOnly) {
-      renderPath(cell, row.path, nameOnly);
-    },
+    render: (row, cell, nameOnly) => renderPath(cell, row.path, nameOnly),
   },
-  {
-    key: "lines",
-    title: "Lines",
-    width: "minmax(120px, 200px)",
-    render(row, cell) {
-      const c = linesCell(row.entry, row.stat, row.statError !== undefined);
-      cell.title = row.statError !== undefined && !row.stat ? `Line counts failed: ${row.statError}` : "label" in c ? c.label : "";
-      if ("label" in c) {
-        cell.replaceChildren(el("span", "lines-label mono", c.label));
-        return;
-      }
-      const parts: HTMLElement[] = [];
-      if (c.added !== undefined) parts.push(el("span", "lines-added mono", `+${c.added}`));
-      if (c.deleted !== undefined) parts.push(el("span", "lines-deleted mono", `−${c.deleted}`));
-      cell.replaceChildren(...parts);
-    },
-  },
-  {
-    key: "status",
-    title: "Status",
-    width: "120px",
-    render(row, cell) {
-      const s = row.entry.status;
-      cell.replaceChildren(el("span", `tag st-${s}`, STATUS_NAMES[s] ?? s));
-    },
-  },
+  linesColumn(
+    (row) => linesCell(row.entry, row.stat, row.statError !== undefined),
+    (row, c) =>
+      row.statError !== undefined && !row.stat ? `Line counts failed: ${row.statError}` : "label" in c ? c.label : "",
+  ),
+  statusColumn((row) => row.entry.status),
 ];
+
+/** The order of a directory header's status tags. */
+const DIR_STATUS_ORDER = ["modified", "added", "deleted", "error", "unchanged"];
 
 /** The filter chips of the directory view. "All changes" keeps every row shown. */
 export const DIR_CHIPS: Chip<DirRow>[] = [
@@ -188,137 +136,61 @@ export const DIR_CHIPS: Chip<DirRow>[] = [
   { id: "deleted", label: "Deleted", keep: (r) => r.entry.status === "deleted" },
 ];
 
-/** What the filter bar is set to. */
-export interface DirFilter {
-  text: string;
-  chip: string;
+/** What the filter bar is set to: a list filter and Show unchanged. */
+export interface DirFilter extends ListFilter {
   showUnchanged: boolean;
-  grouped: boolean;
-  /** Collapsed group directories (Group by directory). */
-  collapsed: ReadonlySet<string>;
 }
 
-/** What the list shows for a filter, and the counts the filter bar shows. */
-export interface DirView {
-  items: ListItem<DirRow>[];
-  /** Rows each chip keeps, after the text filter. */
-  chipCounts: Map<string, number>;
-  /** Unchanged files in the comparison (for "Show unchanged (N)"). */
-  unchanged: number;
+/** How many rows are unchanged files (for "Show unchanged (N)"). */
+export function unchangedCount(rows: readonly DirRow[]): number {
+  return rows.filter((r) => r.entry.status === "unchanged").length;
 }
 
-/**
- * Applies the filter bar to the rows (sorted by path): unchanged files only
- * with Show unchanged, then the text filter, then the chip, then grouping.
- */
-export function dirItems(rows: readonly DirRow[], f: DirFilter): DirView {
-  let unchanged = 0;
-  for (const r of rows) if (r.entry.status === "unchanged") unchanged++;
-  const base = f.showUnchanged ? rows : rows.filter((r) => r.entry.status !== "unchanged");
-  const matched = filterRows(base, f.text);
-  const chip = DIR_CHIPS.find((c) => c.id === f.chip) ?? DIR_CHIPS[0];
-  const shown = matched.filter((r) => chip.keep(r));
-  const items = f.grouped ? groupItems(shown, (r) => r.entry.status, f.collapsed) : flatItems(shown);
-  return { items, chipCounts: chipCounts(matched, DIR_CHIPS), unchanged };
-}
-
-/** Status tags on a directory header, e.g. "1 modified", "2 added". */
-export function groupTags(counts: ReadonlyMap<string, number>): { status: string; text: string }[] {
-  const out: { status: string; text: string }[] = [];
-  for (const status of ["modified", "added", "deleted", "error", "unchanged"]) {
-    const n = counts.get(status) ?? 0;
-    if (n > 0) out.push({ status, text: `${n} ${status === "error" ? (n === 1 ? "error" : "errors") : status}` });
-  }
-  return out;
-}
-
-function renderGroup(g: GroupItem, cell: HTMLElement): void {
-  cell.replaceChildren(...groupHeader(g), ...groupTags(g.counts).map((t) => el("span", `tag st-${t.status}`, t.text)));
-}
-
-/** The filter bar: text filter, chips, Show unchanged and Group by directory. */
-interface DirFilterBar {
-  root: HTMLElement;
-  input: HTMLInputElement;
-  /** Updates the chip counts, the active chip and the Show unchanged label. */
-  update(view: DirView, f: DirFilter): void;
-}
-
-function makeDirFilterBar(f: DirFilter, changed: () => void): DirFilterBar {
-  const bar = makeFilterBar(f, DIR_CHIPS, changed);
-  const unchanged = bar.checkbox("Show unchanged", f.showUnchanged, (v) => (f.showUnchanged = v));
-  return {
-    root: bar.root,
-    input: bar.input,
-    update(view, f) {
-      bar.update(view.chipCounts, f.chip);
-      unchanged.label.hidden = view.unchanged === 0;
-      unchanged.text.textContent = `Show unchanged (${num(view.unchanged)})`;
-    },
-  };
+/** The rows the filter applies to: unchanged files only with Show unchanged. */
+export function dirBase(rows: readonly DirRow[], showUnchanged: boolean): readonly DirRow[] {
+  return showUnchanged ? rows : rows.filter((r) => r.entry.status !== "unchanged");
 }
 
 /** Builds the directory window into the page (index.html's toolbar, panes and status bar). */
 export function renderDirView(o: DirViewOptions): void {
-  const statusLeft = document.getElementById("status-left")!;
-  const statusRight = document.getElementById("status-right")!;
-  const setHint = (text = HINT) => (statusLeft.textContent = text);
-  setHint();
-  statusRight.textContent = `mergediff ${o.version}`;
+  const status = statusBar(o.version, HINT);
+  const setHint = status.setHint;
 
   renderPathBar(document.getElementById("toolbar-left")!, o.left, o.right);
 
   // Filter state lives for this window only (no setting).
   const filter: DirFilter = { text: "", chip: "all", showUnchanged: false, grouped: false, collapsed: new Set() };
-  let rows: DirRow[] | null = null; // null until the comparison is done
 
-  const show = () => {
-    if (!rows) return;
-    const view = dirItems(rows, filter);
-    bar.update(view, filter);
-    if (view.items.length > 0) list.setItems(view.items);
-    else if (rows.length === 0) list.showMessage("Both directories are empty");
-    else if (filter.text || filter.chip !== "all") list.showMessage("No files match the filter");
-    else list.showMessage("No differences");
-    navChanged();
-  };
-
-  const bar = makeDirFilterBar(filter, show);
-  const copy = rowCopy<DirRow>({ choices: o.backend.rowCopyChoices, copy: o.backend.copy, filter: bar.input });
-  const list = new FileList<DirRow>({
+  const panel = makeListPanel<DirRow>({
+    filter,
+    chips: DIR_CHIPS,
     columns: COLUMNS,
-    renderGroup,
-    toggleGroup(dir, collapse) {
-      filter.collapsed = foldGroup(filter.collapsed, dir, collapse);
-      show();
-    },
+    renderGroup: statusGroup(DIR_STATUS_ORDER),
+    groupKey: (row) => row.entry.status,
+    base: (rows) => dirBase(rows, filter.showUnchanged),
+    emptyText: (total, filtered) =>
+      total === 0 ? "Both directories are empty" : filtered ? "No files match the filter" : "No differences",
     blocked: (row) => blockedReason(row.entry, row.stat),
-    open: (row) => {
-      setHint();
-      o.backend.open(row.path).catch((err) => showError(`Could not open ${row.path}: ${errorMessage(err)}`));
+    open: (row) =>
+      o.backend.open(row.path).catch((err) => showError(`Could not open ${row.path}: ${errorMessage(err)}`)),
+    setHint,
+    rowCopyChoices: o.backend.rowCopyChoices,
+    copy: o.backend.copy,
+    shown: () => {
+      const n = unchangedCount(panel.rows() ?? []);
+      unchanged.label.hidden = n === 0;
+      unchanged.text.textContent = `Show unchanged (${num(n)})`;
     },
-    refused: (row, reason) => setHint(`${row.path} cannot be opened: ${reason}`),
-    selected: () => {
-      setHint();
-      copy.close();
-    },
-    afterName: copy.afterName,
-    scrolled: copy.close,
+    sendNavOrder: o.backend.setNavOrder,
+    onChildSwitched: o.backend.onChildSwitched,
   });
-  copy.attach(list);
-  const navChanged = listNav(list, { blocked: (row) => blockedReason(row.entry, row.stat), send: o.backend.setNavOrder });
-  o.backend.onChildSwitched((path) => selectPath(list, path));
-  filterToList(bar.input, () => list.focus());
+  const { bar, list } = panel;
+  const unchanged = bar.checkbox("Show unchanged", filter.showUnchanged, (v) => (filter.showUnchanged = v));
 
   const panes = document.getElementById("panes")!;
   panes.classList.add("panes-dir");
   panes.append(bar.root, list.root);
 
-  // Next / previous file that can be opened, then open it.
-  const step = (dir: 1 | -1) => {
-    const i = list.find(dir, (row) => blockedReason(row.entry, row.stat) === null);
-    if (i >= 0 && list.select(i)) list.openCurrent();
-  };
   // Closing the list closes the diff windows opened from it: ask first
   // when one is open (Esc, and the window's close button).
   const close = listClose({
@@ -331,26 +203,17 @@ export function renderDirView(o: DirViewOptions): void {
   o.backend.guardClose(() => void close());
 
   installShortcuts({
-    copyDefault: copy.copyDefault,
-    copyMenu: copy.copyMenu,
+    copyDefault: panel.copyDefault,
+    copyMenu: panel.copyMenu,
     // F7 opens a window: a held key opens one, not one per file.
-    next: (repeat) => {
-      if (!repeat) step(1);
-    },
-    prev: (repeat) => {
-      if (!repeat) step(-1);
-    },
-    find: () => {
-      bar.input.focus();
-      bar.input.select();
-    },
+    ...stepKeys(panel.step),
+    find: panel.find,
     // Esc clears the filter first; with an empty filter it closes the window.
-    cancel: listEsc({ input: bar.input, filter, show, focus: () => list.focus(), close: () => void close() }),
+    cancel: panel.cancel(() => void close()),
   });
 
-  void load(o, list, statusRight, navChanged, (loaded) => {
-    rows = loaded;
-    show();
+  void load(o, list, status, panel.navChanged, (loaded) => {
+    panel.setRows(loaded);
     list.focus();
     // A file saved from its diff window: its row (status, line counts),
     // the filter counts and the status bar follow.
@@ -358,9 +221,10 @@ export function renderDirView(o: DirViewOptions): void {
       o.backend
         .recheck()
         .then((updates) => {
+          const rows = panel.rows();
           if (!rows || !applyUpdates(rows, updates)) return;
-          show();
-          statusRight.textContent = `${countsText(rows.map((r) => r.entry))} · mergediff ${o.version}`;
+          panel.show();
+          status.setRight(countsText(rows.map((r) => r.entry)));
         })
         .catch((err) => setHint(`Could not refresh the saved file's row: ${errorMessage(err)}`));
     });
@@ -388,7 +252,7 @@ export function applyUpdates(rows: DirRow[], updates: readonly EntryUpdate[]): b
 async function load(
   o: DirViewOptions,
   list: FileList<DirRow>,
-  statusRight: HTMLElement,
+  status: StatusBar,
   statsChanged: () => void,
   loaded: (rows: DirRow[]) => void,
 ): Promise<void> {
@@ -420,14 +284,19 @@ async function load(
     polling = undefined;
   }
 
-  statusRight.textContent = `${countsText(entries)} · mergediff ${o.version}`;
+  status.setRight(countsText(entries));
   const rows = entries.map((entry) => ({ path: entry.path, entry }));
   loaded(rows);
   await loadStats(o, list, rows, statsChanged);
 }
 
 /** Fills in the line counts as the backend computes them; changed() after each batch (they decide what can be opened). */
-async function loadStats(o: DirViewOptions, list: FileList<DirRow>, rows: DirRow[], changed: () => void): Promise<void> {
+async function loadStats(
+  o: DirViewOptions,
+  list: FileList<DirRow>,
+  rows: DirRow[],
+  changed: () => void,
+): Promise<void> {
   const byPath = new Map(rows.map((r) => [r.path, r]));
   for (;;) {
     let batch: StatsBatch;
@@ -461,7 +330,13 @@ function renderPathBar(host: HTMLElement, left: string, right: string): void {
   const r = el("span", "path-bar-path mono", right);
   l.title = left;
   r.title = right;
-  bar.append(el("span", "path-bar-label", "Left"), l, el("span", "path-bar-arrow", "↔"), el("span", "path-bar-label", "Right"), r);
+  bar.append(
+    el("span", "path-bar-label", "Left"),
+    l,
+    el("span", "path-bar-arrow", "↔"),
+    el("span", "path-bar-label", "Right"),
+    r,
+  );
   host.appendChild(bar);
   host.parentElement?.classList.add("toolbar-paths");
 

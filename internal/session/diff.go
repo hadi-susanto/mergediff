@@ -8,24 +8,49 @@ import (
 	"github.com/hadi-susanto/mergediff/internal/textio"
 )
 
-// DiffSession is a two-way diff: two files (editable and saved per side),
-// a file of a directory comparison, or a modify/delete conflict's changes
-// (read-only: Git stages, not files).
+// DiffSession is a two-way diff of files, editable and saved per side: two
+// files from the command line, or a file of a directory comparison.
 type DiffSession struct {
 	view View
 
 	mu sync.Mutex
-	// sides are the files behind the left and right panes; nil for a
-	// diff that is not of files (Show changes).
+	// sides are the files behind the left and right panes.
 	sides [2]*diffSide
 	// untied: a pane was switched to another file (OpenSide).
 	untied bool
 	// entry is the path ("/" separators) of the directory comparison's
 	// entry the window shows; "" when not opened from a comparison.
 	entry string
-	// git is set for a file of a Git commit (ShowSession.OpenFile): panes
-	// that are revisions, not files on disk.
-	git *gitFile
+}
+
+// ReadOnlyDiffSession is a two-way diff whose panes are not files on disk:
+// a modify/delete conflict's changes (Git's stages) or a file at two Git
+// revisions. It has no Save and no Load; only its copy-path menus.
+type ReadOnlyDiffSession struct {
+	view View
+	// choices lists the copy choices of a pane (0 left, 1 right).
+	choices func(side int) []CopyChoice
+}
+
+// NewReadOnlyDiff is a read-only diff showing view; choices lists the copy
+// choices of a pane (0 left, 1 right).
+func NewReadOnlyDiff(view View, choices func(side int) []CopyChoice) *ReadOnlyDiffSession {
+	return &ReadOnlyDiffSession{view: view, choices: choices}
+}
+
+// View returns what the frontend shows.
+func (s *ReadOnlyDiffSession) View() View { return s.view }
+
+// ExitCode: closing a diff ends normally, unless Quit said otherwise.
+func (s *ReadOnlyDiffSession) ExitCode(code int, quit bool) int { return code }
+
+// CopyChoices lists the copy choices for the pane side ("left" or "right").
+func (s *ReadOnlyDiffSession) CopyChoices(side string) ([]CopyChoice, error) {
+	i, err := sideIndex(side)
+	if err != nil {
+		return nil, err
+	}
+	return s.choices(i), nil
 }
 
 // diffSide is the file behind one pane of a diff.
@@ -118,7 +143,7 @@ func loadPair(left, right, title, name string) (*DiffSession, error) {
 			Mode:  Diff,
 			Paths: []string{left, right},
 			Title: title,
-			Text:  diffTexts(l.Text, r.Text, detect(name, r.Text, l.Text), textio.DetectEOL(r, l)),
+			Text:  DiffTexts(l.Text, r.Text, Detect(name, r.Text, l.Text), textio.DetectEOL(r, l)),
 		},
 		sides: sides,
 	}
@@ -147,10 +172,7 @@ func (s *DiffSession) SaveSide(side, text string, force bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	f := s.sides[i]
-	switch {
-	case f == nil:
-		return notSaveable{"these are Git's versions, not files"}
-	case f.refused != "":
+	if f.refused != "" {
 		return notSaveable{f.refused}
 	}
 	if !force {

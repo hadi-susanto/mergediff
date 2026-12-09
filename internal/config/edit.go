@@ -31,8 +31,9 @@ func Set(path, key, value string) error {
 	assignment := strings.TrimSpace(string(line))
 	return edit(path, func(lines []string) []string {
 		found := false
+		re := keyLine(key)
 		for i, l := range lines {
-			if m := keyLine(key).FindStringSubmatch(l); m != nil {
+			if m := re.FindStringSubmatch(l); m != nil {
 				lines[i] = m[1] + assignment + m[2]
 				found = true
 			}
@@ -55,8 +56,9 @@ func Unset(path, key string) error {
 	}
 	return edit(path, func(lines []string) []string {
 		kept := lines[:0]
+		re := keyLine(key)
 		for _, l := range lines {
-			if !keyLine(key).MatchString(l) {
+			if !re.MatchString(l) {
 				kept = append(kept, l)
 			}
 		}

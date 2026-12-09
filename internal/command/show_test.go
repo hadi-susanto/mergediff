@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/hadi-susanto/mergediff/internal/gitexec"
-	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/history"
 	"github.com/hadi-susanto/mergediff/internal/testrepo"
 )
 
@@ -31,7 +31,7 @@ func TestShow(t *testing.T) {
 	if code, err := runShow(t, f); code != 7 || err != nil {
 		t.Fatalf("exit code %d, %v", code, err)
 	}
-	s, ok := f.opened.(*session.ShowSession)
+	s, ok := f.opened.(*history.ShowSession)
 	if !ok || !strings.HasPrefix(s.View().Title, "Show "+h.Commit["empty"][:7]+" · ") {
 		t.Fatalf("session = %#v", f.opened)
 	}
@@ -40,7 +40,7 @@ func TestShow(t *testing.T) {
 	if code, err := runShow(t, f, "v1", "--", "."); code != 7 || err != nil {
 		t.Fatalf("show v1 -- .: %d, %v", code, err)
 	}
-	files, err := f.opened.(*session.ShowSession).Changes(0)
+	files, err := f.opened.(*history.ShowSession).Changes(0)
 	if err != nil || len(files) != 1 || files[0].Path != "src/Checkout.java" {
 		t.Fatalf("show v1 -- . = %+v, %v", files, err)
 	}

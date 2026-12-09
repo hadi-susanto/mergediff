@@ -2,6 +2,9 @@ package command
 
 import (
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 
 	"github.com/hadi-susanto/mergediff/internal/cliargs"
 )
@@ -31,7 +34,7 @@ var helpTopics = map[string]string{
 // newHelp checks "mergediff help [TOPIC]"; args are the positionals after
 // "help".
 func newHelp(opt cliargs.Option, args []string) (Command, error) {
-	if err := rejectFlags(opt, "help"); err != nil {
+	if err := rejectFlags(opt, flags{cmd: "help"}); err != nil {
 		return nil, err
 	}
 	switch len(args) {
@@ -41,7 +44,7 @@ func newHelp(opt cliargs.Option, args []string) (Command, error) {
 		if text, ok := helpTopics[args[0]]; ok {
 			return Help{text: text}, nil
 		}
-		return nil, usagef("unknown help topic %q (known: compare, log, resolve, settings, show)", args[0])
+		return nil, usagef("unknown help topic %q (known: %s)", args[0], strings.Join(slices.Sorted(maps.Keys(helpTopics)), ", "))
 	}
 	return nil, usagef("help takes at most one topic, got %d", len(args))
 }

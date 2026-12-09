@@ -1,4 +1,4 @@
-package session
+package history
 
 import (
 	"errors"
@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/hadi-susanto/mergediff/internal/gitexec"
+	"github.com/hadi-susanto/mergediff/internal/session"
 	"github.com/hadi-susanto/mergediff/internal/testrepo"
 	"github.com/hadi-susanto/mergediff/internal/textio"
 )
@@ -38,7 +39,7 @@ func TestStartShowErrors(t *testing.T) {
 func TestShowView(t *testing.T) {
 	s, h := startShow(t, "")
 	v := s.View()
-	if v.Mode != Show || !strings.HasPrefix(v.Title, "Show "+h.Commit["empty"][:7]+" · ") || len(v.Paths) != 1 {
+	if v.Mode != session.Show || !strings.HasPrefix(v.Title, "Show "+h.Commit["empty"][:7]+" · ") || len(v.Paths) != 1 {
 		t.Errorf("View = %+v", v)
 	}
 	if code := s.ExitCode(0, false); code != 0 {
@@ -154,7 +155,7 @@ func TestShowOpenFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := d.View()
-	if v.Mode != Diff || v.Title != "README.md · "+h.Commit["change"][:7] {
+	if v.Mode != session.Diff || v.Title != "README.md · "+h.Commit["change"][:7] {
 		t.Errorf("view = %+v", v)
 	}
 	tx := v.Text
@@ -167,8 +168,10 @@ func TestShowOpenFile(t *testing.T) {
 	if tx.Language != "markdown" {
 		t.Errorf("language = %q", tx.Language)
 	}
-	if err := d.SaveSide(SideRight, "x", false); !errors.Is(err, ErrNotSaveable) {
-		t.Errorf("SaveSide = %v, want ErrNotSaveable", err)
+	if _, ok := session.Session(d).(interface {
+		SaveSide(string, string, bool) error
+	}); ok {
+		t.Error("a commit's file has SaveSide")
 	}
 
 	// A rename: the left pane is the old file.
@@ -196,7 +199,7 @@ func TestShowOpenFile(t *testing.T) {
 
 	// Blocked and unknown files.
 	for _, p := range []string{"data.bin", "vendor/lib"} {
-		if _, err := s.OpenFile(0, p); !errors.Is(err, ErrCannotOpen) {
+		if _, err := s.OpenFile(0, p); !errors.Is(err, session.ErrCannotOpen) {
 			t.Errorf("OpenFile(%s) = %v, want ErrCannotOpen", p, err)
 		}
 	}
@@ -227,27 +230,28 @@ func TestShowCopyChoices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	left, err := d.CopyChoices(SideLeft)
+	left, err := d.CopyChoices(session.SideLeft)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []CopyChoice{
-		{Kind: CopyName, Label: labelName, Text: "Cart.java"},
-		{Kind: CopyRepo, Label: labelRepo, Text: "src/Cart.java"},
-		{Kind: CopyRevision, Label: labelRevision, Text: h.Commit["root"][:7] + ":src/Cart.java"},
+	want := []session.CopyChoice{
+		{Kind: session.CopyName, Label: "File name", Text: "Cart.java"},
+		{Kind: session.CopyRepo, Label: "Path from repository root", Text: "src/Cart.java"},
+		{Kind: session.CopyRevision, Label: "Path at revision", Text: h.Commit["root"][:7] + ":src/Cart.java"},
 	}
 	if !equalChoices(left, want) {
 		t.Errorf("left = %+v, want %+v", left, want)
 	}
-	right, _ := d.CopyChoices(SideRight)
+	right, _ := d.CopyChoices(session.SideRight)
 	if len(right) != 3 || right[2].Text != h.Commit["change"][:7]+":src/Checkout.java" {
 		t.Errorf("right = %+v", right)
 	}
 
 	// An absent side keeps the name and disables the rest, with a reason.
+	const missing = "the file does not exist on this side"
 	d, _ = s.OpenFile(0, "docs/new.txt")
-	left, _ = d.CopyChoices(SideLeft)
-	if len(left) != 3 || left[0].Text != "new.txt" || left[1].Reason != reasonMissing || left[2].Reason != reasonMissing {
+	left, _ = d.CopyChoices(session.SideLeft)
+	if len(left) != 3 || left[0].Text != "new.txt" || left[1].Reason != missing || left[2].Reason != missing {
 		t.Errorf("absent left = %+v", left)
 	}
 
@@ -260,7 +264,7 @@ func TestShowCopyChoices(t *testing.T) {
 	}
 }
 
-func equalChoices(a, b []CopyChoice) bool {
+func equalChoices(a, b []session.CopyChoice) bool {
 	if len(a) != len(b) {
 		return false
 	}

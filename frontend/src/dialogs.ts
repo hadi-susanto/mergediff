@@ -41,33 +41,10 @@ export function showError(message: string, onClose: () => void = () => {}): void
  * Asks a yes/no question. Resolves true for the confirm button, false for
  * the cancel button or Escape.
  */
-export function confirmDialog(message: string, confirmLabel: string, cancelLabel: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    const dialog = makeDialog(message);
-    let result = false;
-    const row = document.createElement("div");
-    row.className = "md-dialog-buttons";
-    row.append(
-      makeButton(cancelLabel, "", () => dialog.close()),
-      makeButton(confirmLabel, "btn-primary", () => {
-        result = true;
-        dialog.close();
-      }),
-    );
-    dialog.appendChild(row);
-    dialog.addEventListener("close", () => {
-      dialog.remove();
-      resolve(result);
-    });
-    document.body.appendChild(dialog);
-    dialog.showModal();
-  });
+export async function confirmDialog(message: string, confirmLabel: string, cancelLabel: string): Promise<boolean> {
+  return (await choiceIndex(message, [cancelLabel, confirmLabel])) === 1;
 }
 
-/**
- * Asks a question with several answers, laid out left to right (the last
- * is the primary button). Resolves the chosen label, or null for Escape.
- */
 /**
  * Asks about a file's unsaved edits: "Save", "Discard", or null (Cancel,
  * Esc). The question every editable window asks before letting a file go.
@@ -77,16 +54,26 @@ export async function askSave(name: string): Promise<"Save" | "Discard" | null> 
   return choice === "Save" || choice === "Discard" ? choice : null;
 }
 
-export function choiceDialog(message: string, labels: readonly string[]): Promise<string | null> {
+/**
+ * Asks a question with several answers, laid out left to right (the last
+ * is the primary button). Resolves the chosen label, or null for Escape.
+ */
+export async function choiceDialog(message: string, labels: readonly string[]): Promise<string | null> {
+  const i = await choiceIndex(message, labels);
+  return i < 0 ? null : labels[i];
+}
+
+/** choiceDialog by position: the chosen button's index, -1 for Escape. */
+function choiceIndex(message: string, labels: readonly string[]): Promise<number> {
   return new Promise((resolve) => {
     const dialog = makeDialog(message);
-    let result: string | null = null;
+    let result = -1;
     const row = document.createElement("div");
     row.className = "md-dialog-buttons";
     labels.forEach((label, i) =>
       row.appendChild(
         makeButton(label, i === labels.length - 1 ? "btn-primary" : "", () => {
-          result = label;
+          result = i;
           dialog.close();
         }),
       ),

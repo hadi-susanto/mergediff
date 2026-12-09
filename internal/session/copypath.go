@@ -49,6 +49,30 @@ const (
 	reasonMissing  = "the file does not exist on this side"
 )
 
+// labels are the copy choices' labels by kind.
+var labels = map[string]string{
+	CopyName: labelName, CopyCommon: labelCommon, CopyRepo: labelRepo, CopyFull: labelFull,
+	CopyEntry: labelEntry, CopyLeft: labelLeft, CopyRight: labelRight, CopyRevision: labelRevision,
+}
+
+// NewChoice is the copy choice of kind (a Copy constant) copying text.
+func NewChoice(kind, text string) CopyChoice {
+	return CopyChoice{Kind: kind, Label: labels[kind], Text: text}
+}
+
+// MissingChoice is the disabled copy choice of kind for a side the file is
+// missing from.
+func MissingChoice(kind string) CopyChoice {
+	return CopyChoice{Kind: kind, Label: labels[kind], Reason: reasonMissing}
+}
+
+// PathChoices lists the copy choices of a pane showing the file at path
+// where a common folder makes no sense (a merge's result, both panes the
+// same file): name, path from the repository root, full path.
+func PathChoices(path string) []CopyChoice {
+	return copyChoices(copyPane{path: path, hideCommon: true})
+}
+
 // paneResult names a merge window's result pane.
 const paneResult = "result"
 
@@ -187,8 +211,7 @@ func repoRel(p string) (string, bool) {
 
 // CopyChoices lists the copy choices for the file behind side ("left" or
 // "right"): its current file (Load switches it), or the entry path of a
-// directory comparison while the window still shows that entry. Show
-// changes (both panes are the same file) has no common folder.
+// directory comparison while the window still shows that entry.
 func (s *DiffSession) CopyChoices(side string) ([]CopyChoice, error) {
 	i, err := sideIndex(side)
 	if err != nil {
@@ -196,12 +219,6 @@ func (s *DiffSession) CopyChoices(side string) ([]CopyChoice, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.git != nil {
-		return s.git.choices(i), nil
-	}
-	if s.sides[0] == nil || s.sides[1] == nil {
-		return copyChoices(copyPane{path: s.view.Paths[i], hideCommon: true}), nil
-	}
 	p := copyPane{path: s.sides[i].path, other: s.sides[1-i].path}
 	if !s.untied {
 		p.entry = s.entry
@@ -215,7 +232,7 @@ func (s *MergeSession) CopyChoices(pane string) ([]CopyChoice, error) {
 	if pane != paneResult {
 		return nil, fmt.Errorf("copy path: unknown pane %q", pane)
 	}
-	return copyChoices(copyPane{path: s.output, hideCommon: true}), nil
+	return PathChoices(s.output), nil
 }
 
 // entryChoices lists the copy choices for a directory comparison's entry:
@@ -255,17 +272,6 @@ func entryChoices(e dirdiff.Entry) []CopyChoice {
 	}
 }
 
-// conflictChoices lists the copy choices for a conflicted file: file name,
-// its path in the repository (rel, "/" separators) and abs, the
-// working-tree file, which may be gone (modify/delete).
-func conflictChoices(rel, abs string) []CopyChoice {
-	return []CopyChoice{
-		{Kind: CopyName, Label: labelName, Text: path.Base(rel)},
-		{Kind: CopyRepo, Label: labelRepo, Text: rel},
-		{Kind: CopyFull, Label: labelFull, Text: abs},
-	}
-}
-
 // RowCopyChoices lists the copy choices for the comparison's entry at path
 // (waiting for the comparison, like Entry).
 func (s *DirDiffSession) RowCopyChoices(path string) ([]CopyChoice, error) {
@@ -274,16 +280,4 @@ func (s *DirDiffSession) RowCopyChoices(path string) ([]CopyChoice, error) {
 		return nil, err
 	}
 	return entryChoices(e), nil
-}
-
-// RowCopyChoices lists the copy choices for the listed conflict at path.
-func (s *ResolveSession) RowCopyChoices(path string) ([]CopyChoice, error) {
-	rs := s.res
-	rs.mu.Lock()
-	_, ok := rs.rows[path]
-	rs.mu.Unlock()
-	if !ok {
-		return nil, fmt.Errorf("%s: not in the conflicts list", path)
-	}
-	return conflictChoices(path, rs.repo.Abs(path)), nil
 }

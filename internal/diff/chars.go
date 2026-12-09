@@ -2,7 +2,6 @@ package diff
 
 import (
 	"slices"
-	"strings"
 	"time"
 	"unicode"
 	"unicode/utf16"
@@ -107,29 +106,20 @@ func widenToWords(text string, spans []Span) []Span {
 	return out
 }
 
-// spanBuilder collects spans for one side, merging those separated by a
-// short gap.
+// spanBuilder collects the spans of one side by UTF-16 offset. Spans close
+// together are merged later, by widenToWords: a gap short enough before
+// widening is still short enough after it.
 type spanBuilder struct {
-	pos   int    // current UTF-16 offset
-	gap   string // unchanged text since the last span
+	pos   int // current UTF-16 offset
 	spans []Span
 }
 
-func (b *spanBuilder) skip(text string) {
-	b.pos += utf16Len(text)
-	b.gap += text
-}
+func (b *spanBuilder) skip(text string) { b.pos += utf16Len(text) }
 
 func (b *spanBuilder) add(kind SpanKind, text string) {
 	n := utf16Len(text)
-	last := len(b.spans) - 1
-	if last >= 0 && len([]rune(b.gap)) < MergeGap && !strings.Contains(b.gap, "\n") {
-		b.spans[last].End = b.pos + n
-	} else {
-		b.spans = append(b.spans, Span{Kind: kind, Start: b.pos, End: b.pos + n})
-	}
+	b.spans = append(b.spans, Span{Kind: kind, Start: b.pos, End: b.pos + n})
 	b.pos += n
-	b.gap = ""
 }
 
 func utf16Len(s string) int {

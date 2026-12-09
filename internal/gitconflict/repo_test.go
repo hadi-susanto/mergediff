@@ -2,12 +2,13 @@ package gitconflict
 
 import (
 	"errors"
-	"github.com/hadi-susanto/mergediff/internal/gitexec"
 	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
 	"testing"
+
+	"github.com/hadi-susanto/mergediff/internal/gitexec"
 )
 
 func TestOpenTopAndSubdirectory(t *testing.T) {

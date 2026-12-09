@@ -1,13 +1,15 @@
 // The Log window's logic without the DOM (tested in log-core.test.ts): the
 // top bar's texts, the commit filter over the commits loaded so far, the
-// rows' relative dates and the commit copy menu.
+// rows' relative dates, the commit copy menu and the paging (CommitPager).
 
+import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import type {
+  CommitPage,
   CommitRow,
-  CopyChoice,
   LogInfo,
-} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { refLabel } from "./show-core.ts";
+import { errorMessage, plural } from "./util.ts";
 
 /** Commits asked for at a time, and at most (Load all); session.LogPageSize, LogLoadAllCap. */
 export const PAGE_SIZE = 200;
@@ -16,11 +18,6 @@ export const LOAD_ALL_CAP = 20000;
 export const NEAR_END = 40;
 /** Pause after a selection before its commit is read (a held ↓ reads one). */
 export const SELECT_DELAY_MS = 120;
-
-/** "s" when n is not 1. */
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
-}
 
 /** The top bar: the range ("HEAD" when none was given) and "under src/, docs/". */
 export function rangeText(info: LogInfo): { range: string; under: string } {
@@ -70,33 +67,17 @@ export function commitMatches(c: CommitRow, text: string): boolean {
 }
 
 /** The commits shown for a filter text. */
-export function filterCommits(
-  commits: readonly CommitRow[],
-  text: string,
-): CommitRow[] {
-  return text.trim()
-    ? commits.filter((c) => commitMatches(c, text))
-    : commits.slice();
+export function filterCommits(commits: readonly CommitRow[], text: string): CommitRow[] {
+  return text.trim() ? commits.filter((c) => commitMatches(c, text)) : commits.slice();
 }
 
 /** The status-bar note while a filter hides commits not loaded yet; "" when there is none. */
-export function filterNote(
-  filtering: boolean,
-  loaded: number,
-  done: boolean,
-): string {
-  return filtering && !done
-    ? `Filtering ${plural(loaded, "loaded commit")}`
-    : "";
+export function filterNote(filtering: boolean, loaded: number, done: boolean): string {
+  return filtering && !done ? `Filtering ${plural(loaded, "loaded commit")}` : "";
 }
 
 /** Whether the list should ask for the next page: the view reaches near its end. */
-export function wantsMore(
-  lastShown: number,
-  loaded: number,
-  done: boolean,
-  busy: boolean,
-): boolean {
+export function wantsMore(lastShown: number, loaded: number, done: boolean, busy: boolean): boolean {
   return !done && !busy && lastShown >= loaded - NEAR_END;
 }
 
@@ -120,10 +101,7 @@ export function commitCopyChoices(c: CommitRow): CopyChoice[] {
  * Where the selection goes after the list is loaded again (F5): the same
  * commit when it is still listed, else the first.
  */
-export function keepSelection(
-  commits: readonly CommitRow[],
-  hash: string | null,
-): number {
+export function keepSelection(commits: readonly CommitRow[], hash: string | null): number {
   if (commits.length === 0) return -1;
   const i = hash ? commits.findIndex((c) => c.hash === hash) : -1;
   return i >= 0 ? i : 0;
@@ -136,4 +114,147 @@ export function keepSelection(
  */
 export function loadAllCount(loaded: number, done: boolean): number {
   return done ? 0 : Math.max(0, LOAD_ALL_CAP - loaded);
+}
+
+/** What CommitPager reads from the backend. */
+export interface PagerBackend {
+  commits(offset: number, n: number): Promise<CommitPage>;
+  /** Waits for the number of commits in the range. */
+  count(): Promise<number>;
+}
+
+/** What CommitPager tells the window. */
+export interface PagerEvents {
+  /** A page was appended to loaded (the list can append those rows). */
+  added(rows: CommitRow[]): void;
+  /** loaded was replaced or completed (F5, Load all): show the list again. */
+  reset(): void;
+  /** The counts, done or the page error changed (the footer, the pill). */
+  changed(): void;
+}
+
+/**
+ * The Log window's commits, read a page at a time: one request at a time,
+ * and a reply for a list F5 replaced (an older generation) is dropped.
+ * "Load all" waits for the page on its way, then asks for the rest up to
+ * the cap, never for nothing (a held End, a second Load all).
+ */
+export class CommitPager {
+  /** Every commit read so far, in order. */
+  loaded: CommitRow[] = [];
+  /** The range's size; -1 until known. */
+  total = -1;
+  /** Every commit is read. */
+  done = false;
+  /** The last page failed: no more pages until retry(). */
+  pageError = "";
+  private running: Promise<unknown> | null = null;
+  private generation = 0;
+  private readonly backend: PagerBackend;
+  private readonly events: PagerEvents;
+
+  constructor(backend: PagerBackend, events: PagerEvents) {
+    this.backend = backend;
+    this.events = events;
+  }
+
+  /** A page is on its way. */
+  get busy(): boolean {
+    return this.running !== null;
+  }
+
+  /** The range's size if known (all read counts too), else -1. */
+  get known(): number {
+    return this.done ? this.loaded.length : this.total;
+  }
+
+  /** Reads the list from the top (start, F5); rejects when that fails. */
+  async reload(): Promise<void> {
+    const gen = ++this.generation;
+    const page = await this.request(this.backend.commits(0, PAGE_SIZE));
+    if (gen !== this.generation) return;
+    this.loaded = [];
+    this.total = -1;
+    this.done = false;
+    this.pageError = "";
+    this.add(page);
+    if (!this.done) this.askCount(gen);
+    this.events.reset();
+  }
+
+  /** Reads the next page, unless one is on its way, all are read or the last failed. */
+  async loadMore(): Promise<void> {
+    if (this.busy || this.done || this.pageError) return;
+    const gen = this.generation;
+    let page: CommitPage;
+    try {
+      page = await this.request(this.backend.commits(this.loaded.length, PAGE_SIZE));
+    } catch (err) {
+      if (gen !== this.generation) return;
+      this.pageError = errorMessage(err);
+      this.events.changed();
+      return;
+    }
+    if (gen !== this.generation) return;
+    const before = this.loaded.length;
+    this.add(page);
+    this.events.added(this.loaded.slice(before));
+    this.events.changed();
+  }
+
+  /** Reads every commit left, up to the cap ("Load all", End). */
+  async loadAll(): Promise<void> {
+    while (this.running) await this.running.catch(() => {});
+    const n = loadAllCount(this.loaded.length, this.done);
+    if (n <= 0) return;
+    const gen = this.generation;
+    try {
+      const page = await this.request(this.backend.commits(this.loaded.length, n));
+      if (gen !== this.generation) return;
+      this.add(page);
+      this.done = true; // the cap is the end
+    } catch (err) {
+      if (gen !== this.generation) return;
+      this.pageError = errorMessage(err);
+    }
+    this.events.reset();
+  }
+
+  /** The list showed row lastShown: read the next page when near the end (not while filtering). */
+  maybeMore(lastShown: number, filtering: boolean): void {
+    if (!filtering && wantsMore(lastShown, this.loaded.length, this.done, this.busy || this.pageError !== ""))
+      void this.loadMore();
+  }
+
+  /** Tries the failed page again. */
+  retry(): void {
+    this.pageError = "";
+    void this.loadMore();
+  }
+
+  /** Waits for p as the request on its way (busy until the newest one settles). */
+  private request<T>(p: Promise<T>): Promise<T> {
+    const mine: Promise<T> = p.finally(() => {
+      if (this.running === mine) this.running = null;
+    });
+    this.running = mine;
+    return mine;
+  }
+
+  private add(page: CommitPage): void {
+    this.loaded = this.loaded.concat(page.commits ?? []);
+    this.done = page.done;
+    if (page.total >= 0) this.total = page.total;
+  }
+
+  private askCount(gen: number): void {
+    this.backend
+      .count()
+      .then((n) => {
+        if (gen !== this.generation) return;
+        this.total = n;
+        this.events.changed();
+      })
+      .catch(() => {}); // the pill keeps "N loaded"
+  }
 }
