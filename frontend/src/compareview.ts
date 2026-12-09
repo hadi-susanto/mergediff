@@ -7,7 +7,8 @@
 import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
 import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import type { FileChange, RevCompareInfo, RevCounts, RevSide } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
-import { makeChangeList, newShowFilter } from "./changelist.ts";
+import { makeChangeList } from "./changelist.ts";
+import { newListFilter } from "./filelist-core.ts";
 import { dateText } from "./commitpanel.ts";
 import {
   countLinks,
@@ -87,7 +88,7 @@ export function renderCompareView(o: CompareViewOptions): void {
   statusRight.textContent = `mergediff ${o.version}`;
 
   const files = makeChangeList({
-    filter: newShowFilter(),
+    filter: newListFilter(),
     open: b.open,
     rowCopyChoices: b.rowCopyChoices,
     copy: b.copy,

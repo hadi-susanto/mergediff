@@ -9,7 +9,7 @@ import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/inter
 import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import type { MergeCounts } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/conflicts/models";
 import { confirmDialog, showError } from "./dialogs.ts";
-import { foldGroup, middleEllipsis, type GroupItem } from "./filelist-core.ts";
+import { applyListFilter, foldGroup, middleEllipsis, newListFilter, type GroupItem } from "./filelist-core.ts";
 import { FileList, groupHeader, renderPath, type Column } from "./filelist.ts";
 import { makeFilterBar } from "./filterbar.ts";
 import { installShortcuts } from "./keys.ts";
@@ -22,18 +22,17 @@ import {
   confirmText,
   describe,
   EDITED_NOTE,
+  groupKey,
   groupSummary,
   Latest,
   mergeBlocked,
   PathCache,
   pillText,
   RESOLVE_CHIPS,
-  resolveItems,
   stateClass,
   stateText,
   statusText,
   type ConflictRow,
-  type ResolveFilter,
   type Side,
   unsavedText,
 } from "./resolve-core.ts";
@@ -154,7 +153,7 @@ export function renderResolveView(o: ResolveViewOptions): void {
   pill.setAttribute("role", "status");
   document.getElementById("toolbar-right")!.appendChild(pill);
 
-  const filter: ResolveFilter = { text: "", chip: "all", grouped: false, collapsed: new Set() };
+  const filter = newListFilter();
   let rows: ConflictRow[] = [];
   /** Paths open in a merge window: they cannot be accepted. */
   let locked = new Set<string>();
@@ -259,7 +258,7 @@ export function renderResolveView(o: ResolveViewOptions): void {
 
   const show = () => {
     if (!list) return;
-    const view = resolveItems(rows, filter);
+    const view = applyListFilter(rows, RESOLVE_CHIPS, filter, groupKey);
     bar.update(view.chipCounts, filter.chip);
     if (view.items.length > 0) list.setItems(view.items);
     else list.showMessage(rows.length === 0 ? "No conflicts" : "No files match the filter");

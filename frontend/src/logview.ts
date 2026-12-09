@@ -7,7 +7,8 @@
 
 import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import type { CommitPage, CommitRow, CommitView, FileChange, LogInfo } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
-import { makeChangeList, newShowFilter } from "./changelist.ts";
+import { makeChangeList } from "./changelist.ts";
+import { newListFilter } from "./filelist-core.ts";
 import { CommitList } from "./commitlist.ts";
 import { renderCommitHeader } from "./commitpanel.ts";
 import { copyControl, copyKeys } from "./copymenu.ts";
@@ -128,7 +129,7 @@ export function renderLogView(o: LogViewOptions): void {
   const right = el("div", "log-right");
   const header = el("div", "log-head");
   const files = makeChangeList({
-    filter: newShowFilter(),
+    filter: newListFilter(),
     open: (path) => {
       const l = listed.listed;
       return l ? b.openFile(l.hash, l.parent, path) : Promise.resolve();

@@ -11,16 +11,7 @@ import type {
 import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
 import type { CopyChoice, EntryUpdate } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { showError } from "./dialogs.ts";
-import {
-  chipCounts,
-  filterRows,
-  flatItems,
-  foldGroup,
-  groupItems,
-  middleEllipsis,
-  type Chip,
-  type ListItem,
-} from "./filelist-core.ts";
+import { applyListFilter, foldGroup, middleEllipsis, type Chip, type ListFilter, type ListView } from "./filelist-core.ts";
 import { FileList, renderPath, type Column } from "./filelist.ts";
 import { badgeColumn, linesColumn, statusColumn, statusGroup, type LinesCell } from "./statuscols.ts";
 import { makeFilterBar } from "./filterbar.ts";
@@ -142,21 +133,13 @@ export const DIR_CHIPS: Chip<DirRow>[] = [
   { id: "deleted", label: "Deleted", keep: (r) => r.entry.status === "deleted" },
 ];
 
-/** What the filter bar is set to. */
-export interface DirFilter {
-  text: string;
-  chip: string;
+/** What the filter bar is set to: a list filter and Show unchanged. */
+export interface DirFilter extends ListFilter {
   showUnchanged: boolean;
-  grouped: boolean;
-  /** Collapsed group directories (Group by directory). */
-  collapsed: ReadonlySet<string>;
 }
 
 /** What the list shows for a filter, and the counts the filter bar shows. */
-export interface DirView {
-  items: ListItem<DirRow>[];
-  /** Rows each chip keeps, after the text filter. */
-  chipCounts: Map<string, number>;
+export interface DirView extends ListView<DirRow> {
   /** Unchanged files in the comparison (for "Show unchanged (N)"). */
   unchanged: number;
 }
@@ -169,11 +152,7 @@ export function dirItems(rows: readonly DirRow[], f: DirFilter): DirView {
   let unchanged = 0;
   for (const r of rows) if (r.entry.status === "unchanged") unchanged++;
   const base = f.showUnchanged ? rows : rows.filter((r) => r.entry.status !== "unchanged");
-  const matched = filterRows(base, f.text);
-  const chip = DIR_CHIPS.find((c) => c.id === f.chip) ?? DIR_CHIPS[0];
-  const shown = matched.filter((r) => chip.keep(r));
-  const items = f.grouped ? groupItems(shown, (r) => r.entry.status, f.collapsed) : flatItems(shown);
-  return { items, chipCounts: chipCounts(matched, DIR_CHIPS), unchanged };
+  return { ...applyListFilter(base, DIR_CHIPS, f, (r) => r.entry.status), unchanged };
 }
 
 /** The filter bar: text filter, chips, Show unchanged and Group by directory. */

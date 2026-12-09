@@ -268,6 +268,45 @@ export function groupItems<T extends { path: string }>(
   return items;
 }
 
+/** What a list's filter bar is set to. */
+export interface ListFilter {
+  text: string;
+  chip: string;
+  grouped: boolean;
+  /** Collapsed group directories (Group by directory). */
+  collapsed: ReadonlySet<string>;
+}
+
+/** A new filter: everything, not grouped. */
+export function newListFilter(): ListFilter {
+  return { text: "", chip: "all", grouped: false, collapsed: new Set() };
+}
+
+/** What a list shows for a filter, and the counts the filter bar shows. */
+export interface ListView<T> {
+  items: ListItem<T>[];
+  /** Rows each chip keeps, after the text filter. */
+  chipCounts: Map<string, number>;
+}
+
+/**
+ * Applies the filter bar to rows (sorted by path): the text filter, then
+ * the chip (an unknown one keeps every row), then grouping, whose headers
+ * count their rows by groupKey.
+ */
+export function applyListFilter<T extends { path: string }>(
+  rows: readonly T[],
+  chips: readonly Chip<T>[],
+  f: ListFilter,
+  groupKey: (row: T) => string,
+): ListView<T> {
+  const matched = filterRows(rows, f.text);
+  const chip = chips.find((c) => c.id === f.chip) ?? chips[0];
+  const shown = matched.filter((r) => chip.keep(r));
+  const items = f.grouped ? groupItems(shown, groupKey, f.collapsed) : flatItems(shown);
+  return { items, chipCounts: chipCounts(matched, chips) };
+}
+
 /** Rows [start, end) of a virtually scrolled list worth rendering. */
 export interface RowWindow {
   start: number;

@@ -12,12 +12,15 @@ import {
   mergeBlocked,
   PathCache,
   pillText,
-  type ResolveFilter,
-  resolveItems,
   stateText,
   statusText,
   unsavedText,
+  RESOLVE_CHIPS,
+  groupKey,
 } from "./resolve-core.ts";
+import { applyListFilter, type ListFilter } from "./filelist-core.ts";
+
+const resolveItems = (rows: readonly ConflictRow[], f: ListFilter) => applyListFilter(rows, RESOLVE_CHIPS, f, groupKey);
 
 function row(path: string, more: Partial<ConflictRow> = {}): ConflictRow {
   return {
@@ -39,7 +42,7 @@ const ROWS = [
   row("img/logo.png", { kind: "binary", state: "binary" }),
 ];
 
-function filter(more: Partial<ResolveFilter> = {}): ResolveFilter {
+function filter(more: Partial<ListFilter> = {}): ListFilter {
   return { text: "", chip: "all", grouped: false, collapsed: new Set(), ...more };
 }
 

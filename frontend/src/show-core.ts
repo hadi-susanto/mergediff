@@ -2,14 +2,7 @@
 // their status labels and Lines column, the filter chips, the header's texts.
 
 import type { FileChange, ParentView } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
-import {
-  chipCounts,
-  filterRows,
-  flatItems,
-  groupItems,
-  type Chip,
-  type ListItem,
-} from "./filelist-core.ts";
+import type { Chip } from "./filelist-core.ts";
 import type { LinesCell } from "./statuscols.ts";
 import { num } from "./util.ts";
 
@@ -63,6 +56,9 @@ export function rowTooltip(c: FileChange): string {
   return `${c.path}\n← ${c.oldPath} (${c.score}% similar)`;
 }
 
+/** Group headers count their rows by status. */
+export const showGroupKey = (r: ShowRow): string => r.change.status;
+
 /** The filter chips: "All changes" keeps every row shown. */
 export const SHOW_CHIPS: Chip<ShowRow>[] = [
   { id: "all", label: "All changes", keep: () => true },
@@ -83,32 +79,6 @@ export const SHOW_CHIPS: Chip<ShowRow>[] = [
     keep: (r) => r.change.status === "renamed",
   },
 ];
-
-/** What the filter bar is set to. */
-export interface ShowFilter {
-  text: string;
-  chip: string;
-  grouped: boolean;
-  /** Collapsed group directories (Group by directory). */
-  collapsed: ReadonlySet<string>;
-}
-
-export interface ShowItems {
-  items: ListItem<ShowRow>[];
-  /** Rows each chip keeps, after the text filter. */
-  chipCounts: Map<string, number>;
-}
-
-/** Applies the text filter, the chip and grouping to the rows (sorted by path). */
-export function showItems(rows: readonly ShowRow[], f: ShowFilter): ShowItems {
-  const matched = filterRows(rows, f.text);
-  const chip = SHOW_CHIPS.find((c) => c.id === f.chip) ?? SHOW_CHIPS[0];
-  const shown = matched.filter((r) => chip.keep(r));
-  const items = f.grouped
-    ? groupItems(shown, (r) => r.change.status, f.collapsed)
-    : flatItems(shown);
-  return { items, chipCounts: chipCounts(matched, SHOW_CHIPS) };
-}
 
 /** Status bar counts: "9 files · +153 −338" (binary files add no lines). */
 export function statsText(rows: readonly ShowRow[]): string {

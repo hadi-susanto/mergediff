@@ -6,7 +6,8 @@
 import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
 import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import type { CommitView, FileChange } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
-import { makeChangeList, newShowFilter } from "./changelist.ts";
+import { makeChangeList } from "./changelist.ts";
+import { newListFilter } from "./filelist-core.ts";
 import { renderCommitHeader } from "./commitpanel.ts";
 import { showError } from "./dialogs.ts";
 import { installShortcuts } from "./keys.ts";
@@ -55,7 +56,7 @@ export function renderShowView(o: ShowViewOptions): void {
   const listed = new ListedFiles();
 
   const files = makeChangeList({
-    filter: newShowFilter(),
+    filter: newListFilter(),
     open: (path) => {
       const l = listed.listed;
       return l ? o.backend.open(l.parent, path) : Promise.resolve();

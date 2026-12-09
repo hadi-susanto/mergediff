@@ -11,11 +11,15 @@ import {
   parentLabel,
   refLabel,
   rowTooltip,
-  showItems,
   showRows,
   statsText,
-  type ShowFilter,
+  SHOW_CHIPS,
+  showGroupKey,
+  type ShowRow,
 } from "./show-core.ts";
+import { applyListFilter, type ListFilter } from "./filelist-core.ts";
+
+const showItems = (rows: readonly ShowRow[], f: ListFilter) => applyListFilter(rows, SHOW_CHIPS, f, showGroupKey);
 import { groupTags } from "./statuscols.ts";
 
 function change(
@@ -38,7 +42,7 @@ function change(
   } as FileChange;
 }
 
-const filter = (more: Partial<ShowFilter> = {}): ShowFilter => ({
+const filter = (more: Partial<ListFilter> = {}): ListFilter => ({
   text: "",
   chip: "all",
   grouped: false,

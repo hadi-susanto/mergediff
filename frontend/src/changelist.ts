@@ -9,7 +9,7 @@ import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/i
 import type { FileChange } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { showError } from "./dialogs.ts";
 import { el } from "./dom.ts";
-import { foldGroup } from "./filelist-core.ts";
+import { applyListFilter, foldGroup, type ListFilter } from "./filelist-core.ts";
 import { FileList, renderPath, type Column } from "./filelist.ts";
 import { badgeColumn, linesColumn, statusColumn, statusGroup } from "./statuscols.ts";
 import { makeFilterBar, type FilterBar } from "./filterbar.ts";
@@ -23,9 +23,8 @@ import {
   emptyText,
   linesCell,
   rowTooltip,
-  showItems,
+  showGroupKey,
   showRows,
-  type ShowFilter,
   type ShowRow,
 } from "./show-core.ts";
 
@@ -48,14 +47,9 @@ const COLUMNS: Column<ShowRow>[] = [
 /** The order of a directory header's status tags. */
 const SHOW_STATUS_ORDER = ["modified", "renamed", "added", "deleted"];
 
-/** A new filter: everything, not grouped. */
-export function newShowFilter(): ShowFilter {
-  return { text: "", chip: "all", grouped: false, collapsed: new Set() };
-}
-
 export interface ChangeListOptions {
   /** The filter state; the caller keeps it (the Log window across commits). */
-  filter: ShowFilter;
+  filter: ListFilter;
   /** Opens a file in its own window. */
   open(path: string): Promise<void>;
   /** The ways to copy the path of the file at path. */
@@ -97,7 +91,7 @@ export function makeChangeList(o: ChangeListOptions): ChangeList {
 
   const show = () => {
     if (!rows) return;
-    const view = showItems(rows, filter);
+    const view = applyListFilter(rows, SHOW_CHIPS, filter, showGroupKey);
     bar.update(view.chipCounts, filter.chip);
     if (view.items.length > 0) list.setItems(view.items);
     else if (rows.length === 0 && o.noneText) list.showMessage(o.noneText);

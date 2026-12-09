@@ -3,14 +3,7 @@
 // node --test, so it only imports types from the bindings.
 
 import type { MergeCounts } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/conflicts/models";
-import {
-  chipCounts,
-  filterRows,
-  flatItems,
-  groupItems,
-  type Chip,
-  type ListItem,
-} from "./filelist-core.ts";
+import type { Chip } from "./filelist-core.ts";
 import { plural } from "./util.ts";
 
 /**
@@ -38,32 +31,9 @@ export const RESOLVE_CHIPS: Chip<ConflictRow>[] = [
   { id: "resolved", label: "Resolved", keep: (r) => r.resolved },
 ];
 
-/** What the filter bar is set to. */
-export interface ResolveFilter {
-  text: string;
-  chip: string;
-  grouped: boolean;
-  collapsed: ReadonlySet<string>;
-}
-
-/** What the list shows for a filter, and the chip counts. */
-export interface ResolveView {
-  items: ListItem<ConflictRow>[];
-  chipCounts: Map<string, number>;
-}
-
 /** Group headers count their rows by this key. */
 export function groupKey(r: ConflictRow): string {
   return r.resolved ? "resolved" : "unresolved";
-}
-
-/** Applies the text filter, then the chip, then grouping. Rows come sorted by path. */
-export function resolveItems(rows: readonly ConflictRow[], f: ResolveFilter): ResolveView {
-  const matched = filterRows(rows, f.text);
-  const chip = RESOLVE_CHIPS.find((c) => c.id === f.chip) ?? RESOLVE_CHIPS[0];
-  const shown = matched.filter((r) => chip.keep(r));
-  const items = f.grouped ? groupItems(shown, groupKey, f.collapsed) : flatItems(shown);
-  return { items, chipCounts: chipCounts(matched, RESOLVE_CHIPS) };
 }
 
 const STATUS_NAMES: Record<string, string> = { modified: "Modified", added: "Added", deleted: "Deleted" };
