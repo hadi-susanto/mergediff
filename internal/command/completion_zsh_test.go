@@ -162,7 +162,8 @@ func TestCompletionZsh(t *testing.T) {
 		{history, "mergediff compare main fe", nil, []string{"feature"}},
 		{history, "mergediff compare main..feature ", nil, nil},
 		{history, "mergediff log v1..fe", nil, []string{"v1..feature"}},
-		{history, "mergediff log main..ev", nil, []string{"main.." + evil}},
+		// compadd quotes the match it inserts: the command is not run.
+		{history, "mergediff log main..ev", nil, []string{`main..evil\$\(touch\$\{IFS\}pwned\)`}},
 		{history, "mergediff show main..fe", nil, nil},
 		{history, "mergediff show v1 ", nil, nil},
 		{history, "mergediff log ^ma", nil, nil},
