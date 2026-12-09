@@ -288,6 +288,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   };
 
   let sync: ScrollSync | null = null;
+  let alignFrame = 0; // a re-alignment waiting for the next frame
   const onResultUpdate = (u: ViewUpdate) => {
     if (u.docChanged) markDirty(edited(u.state.doc));
     const before = u.startState.field(chunkField);
@@ -299,7 +300,13 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     if (u.docChanged || before !== after) {
       sync?.invalidate();
       // Keep the side panes aligned with the result while it changes.
-      if (u.docChanged) requestAnimationFrame(() => sync?.alignTo(1));
+      // Once per frame, however many edits it has (as ScrollSync.onScroll).
+      if (u.docChanged && !alignFrame) {
+        alignFrame = requestAnimationFrame(() => {
+          alignFrame = 0;
+          sync?.alignTo(1);
+        });
+      }
     }
     if (before === after) return;
     // Fade resolved chunks in the side panes too.

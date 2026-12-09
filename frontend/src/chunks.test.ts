@@ -318,3 +318,19 @@ describe("tracking through edits", () => {
     assert.equal(textOf(ed, tracked(ed)[0]), "c\nd\n");
   });
 });
+
+describe("chunkField identity", () => {
+  it("keeps the same array when an edit moves no chunk", () => {
+    const ed = editor(MCHUNKS, MB, ML, MR);
+    const before = tracked(ed);
+    type(ed, ed.state.doc.length, "\n// end");
+    assert.equal(tracked(ed), before);
+  });
+
+  it("gives a new array when an edit moves a chunk", () => {
+    const ed = editor(MCHUNKS, MB, ML, MR);
+    const before = tracked(ed);
+    type(ed, 0, "// start\n");
+    assert.notEqual(tracked(ed), before);
+  });
+});
