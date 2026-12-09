@@ -37,3 +37,21 @@ jobs:
         working-directory: frontend
       - name: Vet, gofmt, Prettier, type-check, Go and frontend tests
         run: make check GOTESTFLAGS=-count=1
+
+  # Shell completion with macOS's /bin/bash 3.2 (Feature 12, D4/D6). Not a
+  # required check: the protected-main ruleset requires only `check`.
+  completion-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: /bin/bash is bash 3
+        run: |
+          /bin/bash --version | head -n 1
+          /bin/bash -c '[ "${BASH_VERSINFO[0]}" = 3 ]'
+      - name: Completion tests
+        run: go test -count=1 -v -run Completion ./internal/command
+        env:
+          MERGEDIFF_TEST_BASH: /bin/bash

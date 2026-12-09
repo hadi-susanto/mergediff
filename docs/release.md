@@ -83,7 +83,8 @@ Required targets (each with a one-line `## description` shown by `make help`):
 ## Pull request checks (`.github/workflows/ci.yml`)
 
 - Trigger: every pull request into `main`, and every push to `main`. Permissions: `contents: read`. A newer push to a pull request cancels its older run.
-- One job, **check** (ubuntu-latest): the same steps as the release workflow's **test** job, without the tag-derived version: install GTK / WebKitGTK, `npm ci`, `make check GOTESTFLAGS=-count=1`.
+- **check** (ubuntu-latest): the same steps as the release workflow's **test** job, without the tag-derived version: install GTK / WebKitGTK, `npm ci`, `make check GOTESTFLAGS=-count=1`. Its bash (5.x) runs the shell completion tests.
+- **completion-macos** (macos-latest): Go only, `go test -count=1 -v -run Completion ./internal/command` with `MERGEDIFF_TEST_BASH=/bin/bash`, so the completion script is tested with macOS's bash 3.2 (spec 16, D4 / D6). A step fails first if `/bin/bash` is not bash 3, so a runner image change cannot silently drop that coverage; with the variable set, a missing shell fails the test instead of skipping it. It is **not** required by `protected-main`; adding it there is the maintainer's call.
 - The repository ruleset `protected-main` (on the default branch) requires the `check` status from GitHub Actions to pass before a pull request merges, with no bypass, admins included. Renaming the job means updating the ruleset in the same change, or every pull request is blocked.
 - `make e2e` needs a display and is not part of it.
 
