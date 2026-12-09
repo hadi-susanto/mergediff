@@ -302,6 +302,25 @@ type MergeView struct {
 (cancelled); a Conflicts window asks Git (`Remaining`: `0` none left within
 its paths, `1` some, `2` when Git fails; a `Quit(2)` stays `2`).
 
+**Optional capabilities.** `Session` is only `View` and `ExitCode`; what
+else a window can do is an optional interface the window layer asks for
+(`as[T]`), so `gui` needs no session type to serve it:
+
+| Interface (where it is used) | Method(s) | Sessions |
+|---|---|---|
+| `session.Parent` (`children.go`, `nav.go`) | `Child(key)` | `DirDiffSession`, `conflicts.ResolveSession`, `history.ShowSession`, `history.LogSession`, `history.RevCompareSession` |
+| `Close()` (`registry.go`: `closed`, `shutdown`) | `Close()`: stop background work, wait for it | `history.LogSession`, `history.RevCompareSession` |
+| `sideSaver` (`api.go`: `SaveSide`) | `SaveSide` | `DiffSession`, `ScratchSession` |
+| `sideOpener` (`api.go`: `OpenFile`) | `OpenSide`, `SidePath` | `DiffSession`, `ScratchSession` |
+| `untier` (`registry.go`, `nav.go`) | `Untied` | `DiffSession` |
+| `copyChooser` (`api.go`: `CopyChoices`) | `CopyChoices(pane)` | `DiffSession`, `ReadOnlyDiffSession`, `MergeSession` |
+| `rowCopyChooser` (`api.go`: `RowCopyChoices`) | `RowCopyChoices(path)` | `DirDiffSession`, `conflicts.ResolveSession`, `history.ShowSession`, `history.RevCompareSession` |
+| `logRanger` (`children.go`: `openRevLog`) | `LogRange(which)` + `Child` | `history.RevCompareSession` |
+
+Bound methods that only one kind of window has (`DirEntries`, `Conflicts`,
+`Commits`, …) take its session type directly; each Wails binding is its own
+method.
+
 ```go
 // All on *Windows; ctx is the calling window.
 LoadSession(ctx) (session.View, error)
