@@ -20,7 +20,7 @@ func newVersion(opt cliargs.Option, args []string) (Command, error) {
 	if opt.Help() {
 		return Help{}, nil
 	}
-	if err := rejectFlags(opt, "version"); err != nil {
+	if err := rejectFlags(opt, flags{cmd: "version"}); err != nil {
 		return nil, err
 	}
 	if len(args) > 0 {

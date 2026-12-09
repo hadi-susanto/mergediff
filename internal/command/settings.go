@@ -27,19 +27,11 @@ func newSettings(opt cliargs.Option, args []string) (Command, error) {
 	if opt.Help() {
 		return Help{text: settingsUsage}, nil
 	}
-	switch s := opt.Settings(); {
-	case opt.HasOutput():
-		return nil, settingsUsagef("-o is not valid with settings")
-	case opt.AutoApply():
-		return nil, settingsUsagef("--auto-apply is not valid with settings")
-	case len(s) > 0:
-		// Point at the command that does what the flag would.
-		return nil, settingsUsagef("--%s is not valid with settings; to save it, use: mergediff settings set %s %s",
-			s[0].Key, s[0].Key, s[0].Value)
-	case opt.Version():
-		return nil, settingsUsagef("--version is not valid with settings")
-	case opt.MaxCount() > 0:
-		return nil, settingsUsagef(errMaxCount)
+	if err := rejectFlags(opt, flags{cmd: "settings", usage: settingsUsage, settingsHint: true}); err != nil {
+		return nil, err
+	}
+	if opt.Version() {
+		return nil, usageFor(settingsUsage, "--version is not valid with settings")
 	}
 	sub := "list"
 	if len(args) > 0 {
@@ -48,21 +40,17 @@ func newSettings(opt cliargs.Option, args []string) (Command, error) {
 	n, known := settingsArgs[sub]
 	switch {
 	case !known:
-		return nil, settingsUsagef("unknown settings command %q", sub)
+		return nil, usageFor(settingsUsage, "unknown settings command %q", sub)
 	case len(args) != n:
-		return nil, settingsUsagef("settings %s takes %d argument(s), got %d", sub, n, len(args))
+		return nil, usageFor(settingsUsage, "settings %s takes %d argument(s), got %d", sub, n, len(args))
 	case sub == "help":
 		return Help{text: settingsUsage}, nil
 	case sub == "get" || sub == "set" || sub == "unset":
 		if _, err := config.Lookup(args[0]); err != nil {
-			return nil, settingsUsagef("%v", err)
+			return nil, usageFor(settingsUsage, "%v", err)
 		}
 	}
 	return Settings{sub: sub, args: args}, nil
-}
-
-func settingsUsagef(format string, args ...any) *UsageError {
-	return &UsageError{Msg: fmt.Sprintf(format, args...), Usage: settingsUsage}
 }
 
 // Run shows or changes the settings.

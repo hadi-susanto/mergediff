@@ -45,10 +45,6 @@ Exit codes:
   2  usage or I/O error, not in a Git working tree, git missing or older than 2.11
 `
 
-func resolveUsagef(format string, args ...any) *UsageError {
-	return &UsageError{Msg: fmt.Sprintf(format, args...), Usage: resolveUsage}
-}
-
 // newResolve checks "mergediff resolve ..."; args are the positionals
 // after "resolve" (PATH limits). --help shows the resolve usage and
 // --version the version.
@@ -58,10 +54,10 @@ func newResolve(opt cliargs.Option, args []string) (Command, error) {
 		return Help{text: resolveUsage}, nil
 	case opt.Version():
 		return Version{}, nil
-	case opt.HasOutput():
-		return nil, resolveUsagef("-o is not valid with resolve: each file is written where it is")
-	case opt.MaxCount() > 0:
-		return nil, resolveUsagef(errMaxCount)
+	}
+	f := flags{cmd: "resolve", usage: resolveUsage, outputWhy: ": each file is written where it is", autoApply: true, settings: true}
+	if err := rejectFlags(opt, f); err != nil {
+		return nil, err
 	}
 	return Resolve{paths: args, autoApply: opt.AutoApply(), settings: opt.Settings()}, nil
 }

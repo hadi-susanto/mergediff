@@ -52,9 +52,13 @@ type UsageError struct {
 
 func (e *UsageError) Error() string { return e.Msg }
 
-func usagef(format string, args ...any) error {
-	return &UsageError{Msg: fmt.Sprintf(format, args...)}
+// usageFor is a usage error that prints usage (a command's own; "" is
+// the general one).
+func usageFor(usage, format string, args ...any) *UsageError {
+	return &UsageError{Msg: fmt.Sprintf(format, args...), Usage: usage}
 }
+
+func usagef(format string, args ...any) error { return usageFor("", format, args...) }
 
 // errMaxCount is the message for -n given to a command other than log.
 const errMaxCount = "-n is only valid with log"
@@ -72,19 +76,53 @@ func revProblem(cmd, rev string) string {
 	return ""
 }
 
-// rejectFlags returns a usage error naming the first of -o, --auto-apply,
-// -n and the settings flags that opt has; cmd is the command that does not
-// take them.
-func rejectFlags(opt cliargs.Option, cmd string) error {
-	switch s := opt.Settings(); {
-	case opt.MaxCount() > 0:
-		return usagef(errMaxCount)
+// flags says which of the options -o, --auto-apply, -n and the settings
+// flags a command takes; the others are usage errors (rejectFlags).
+type flags struct {
+	cmd   string // the command, as named in the messages
+	usage string // the usage printed with the error ("" is the general one)
+	// outputWhy, when set, says why -o is not valid (": it only reads
+	// the repository").
+	outputWhy string
+	autoApply bool // takes --auto-apply
+	maxCount  bool // takes -n
+	settings  bool // takes the settings flags
+	// settingsHint points a rejected settings flag at "settings set".
+	settingsHint bool
+}
+
+// rejectFlags returns a usage error naming the first option of opt that
+// f's command does not take, in the order -o, --auto-apply, -n, the
+// settings flags; nil when there is none.
+func rejectFlags(opt cliargs.Option, f flags) error {
+	s := opt.Settings()
+	switch {
 	case opt.HasOutput():
-		return usagef("-o is not valid with %s", cmd)
-	case opt.AutoApply():
-		return usagef("--auto-apply is not valid with %s", cmd)
-	case len(s) > 0:
-		return usagef("--%s is not valid with %s", s[0].Key, cmd)
+		return usageFor(f.usage, "-o is not valid with %s%s", f.cmd, f.outputWhy)
+	case opt.AutoApply() && !f.autoApply:
+		return usageFor(f.usage, "--auto-apply is not valid with %s", f.cmd)
+	case opt.MaxCount() > 0 && !f.maxCount:
+		return usageFor(f.usage, errMaxCount)
+	case len(s) > 0 && !f.settings && f.settingsHint:
+		// Point at the command that does what the flag would.
+		return usageFor(f.usage, "--%s is not valid with %s; to save it, use: mergediff settings set %s %s",
+			s[0].Key, f.cmd, s[0].Key, s[0].Value)
+	case len(s) > 0 && !f.settings:
+		return usageFor(f.usage, "--%s is not valid with %s", s[0].Key, f.cmd)
 	}
 	return nil
 }
+
+// splitPaths splits a Git command's positionals (args, after the command
+// word) at "--": what comes before it, and the PATHs after it.
+func splitPaths(opt cliargs.Option, args []string) (before, paths []string) {
+	// DashDash is an index into the positionals, which started with the
+	// command word.
+	if dd := opt.DashDash(); dd >= 0 {
+		return args[:dd-1], args[dd-1:]
+	}
+	return args, nil
+}
+
+// readOnly is why -o is not valid with a command that only reads Git.
+const readOnly = ": it only reads the repository"

@@ -56,10 +56,6 @@ Exit codes:
      than 2.11
 `
 
-func logUsagef(format string, args ...any) *UsageError {
-	return &UsageError{Msg: fmt.Sprintf(format, args...), Usage: logUsage}
-}
-
 // newLog checks "mergediff log [RANGE] [-n N] [-- PATH...]"; args are the
 // positionals after "log". Without "--" the only argument is the range.
 // --help shows the log usage and --version the version.
@@ -69,23 +65,18 @@ func newLog(opt cliargs.Option, args []string) (Command, error) {
 		return Help{text: logUsage}, nil
 	case opt.Version():
 		return Version{}, nil
-	case opt.HasOutput():
-		return nil, logUsagef("-o is not valid with log: it only reads the repository")
-	case opt.AutoApply():
-		return nil, logUsagef("--auto-apply is not valid with log")
 	}
-	// DashDash is an index into the positionals, which started with "log".
-	ranges, paths := args, []string(nil)
-	if dd := opt.DashDash(); dd >= 0 {
-		ranges, paths = args[:dd-1], args[dd-1:]
+	if err := rejectFlags(opt, flags{cmd: "log", usage: logUsage, outputWhy: readOnly, maxCount: true, settings: true}); err != nil {
+		return nil, err
 	}
+	ranges, paths := splitPaths(opt, args)
 	if len(ranges) > 1 {
-		return nil, logUsagef("log takes one range, got %d (A..B or A...B; put PATHs after --)", len(ranges))
+		return nil, usageFor(logUsage, "log takes one range, got %d (A..B or A...B; put PATHs after --)", len(ranges))
 	}
 	l := Log{paths: paths, limit: opt.MaxCount(), settings: opt.Settings()}
 	if len(ranges) == 1 {
 		if msg := revProblem("log", ranges[0]); msg != "" {
-			return nil, logUsagef("%s", msg)
+			return nil, usageFor(logUsage, "%s", msg)
 		}
 		l.spec = ranges[0]
 	}
