@@ -187,8 +187,7 @@ func repoRel(p string) (string, bool) {
 
 // CopyChoices lists the copy choices for the file behind side ("left" or
 // "right"): its current file (Load switches it), or the entry path of a
-// directory comparison while the window still shows that entry. Show
-// changes (both panes are the same file) has no common folder.
+// directory comparison while the window still shows that entry.
 func (s *DiffSession) CopyChoices(side string) ([]CopyChoice, error) {
 	i, err := sideIndex(side)
 	if err != nil {
@@ -196,12 +195,6 @@ func (s *DiffSession) CopyChoices(side string) ([]CopyChoice, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.git != nil {
-		return s.git.choices(i), nil
-	}
-	if s.sides[0] == nil || s.sides[1] == nil {
-		return copyChoices(copyPane{path: s.view.Paths[i], hideCommon: true}), nil
-	}
 	p := copyPane{path: s.sides[i].path, other: s.sides[1-i].path}
 	if !s.untied {
 		p.entry = s.entry

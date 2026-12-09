@@ -167,8 +167,10 @@ func TestShowOpenFile(t *testing.T) {
 	if tx.Language != "markdown" {
 		t.Errorf("language = %q", tx.Language)
 	}
-	if err := d.SaveSide(SideRight, "x", false); !errors.Is(err, ErrNotSaveable) {
-		t.Errorf("SaveSide = %v, want ErrNotSaveable", err)
+	if _, ok := Session(d).(interface {
+		SaveSide(string, string, bool) error
+	}); ok {
+		t.Error("a commit's file has SaveSide")
 	}
 
 	// A rename: the left pane is the old file.

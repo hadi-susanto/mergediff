@@ -359,7 +359,7 @@ func (s *LogSession) Changes(hash string, parent int) ([]FileChange, error) {
 }
 
 // OpenFile loads a file of the listed commit hash, as ShowSession.OpenFile.
-func (s *LogSession) OpenFile(hash string, parent int, path string) (*DiffSession, error) {
+func (s *LogSession) OpenFile(hash string, parent int, path string) (*ReadOnlyDiffSession, error) {
 	sh, err := s.show(hash)
 	if err != nil {
 		return nil, err

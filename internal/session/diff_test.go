@@ -196,7 +196,4 @@ func TestSaveSideRefused(t *testing.T) {
 	if err := pair.SaveSide("middle", "x", false); err == nil || errors.Is(err, ErrNotSaveable) {
 		t.Errorf("unknown side: err = %v", err)
 	}
-	if err := (&DiffSession{view: View{Text: &Texts{}}}).SaveSide(SideRight, "x", false); !errors.Is(err, ErrNotSaveable) {
-		t.Errorf("a diff without files (Show changes): err = %v", err)
-	}
 }

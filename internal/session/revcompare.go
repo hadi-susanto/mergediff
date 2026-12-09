@@ -247,7 +247,7 @@ func (s *RevCompareSession) Changes() []FileChange {
 
 // OpenFile loads the listed file at path on both sides as a read-only diff,
 // as ShowSession.OpenFile.
-func (s *RevCompareSession) OpenFile(path string) (*DiffSession, error) {
+func (s *RevCompareSession) OpenFile(path string) (*ReadOnlyDiffSession, error) {
 	s.mu.Lock()
 	c, raw, files := s.c, s.raw, s.files
 	s.mu.Unlock()

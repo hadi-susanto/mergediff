@@ -66,12 +66,6 @@ func (s *DiffSession) OpenSide(side, path string) (PaneFile, error) {
 	if err != nil {
 		return PaneFile{}, err
 	}
-	s.mu.Lock()
-	readonly := s.sides[i] == nil
-	s.mu.Unlock()
-	if readonly {
-		return PaneFile{}, notSaveable{"these are Git's versions, not files"}
-	}
 	pf, f, st, err := readPane(path)
 	if err != nil {
 		return PaneFile{}, err
@@ -106,8 +100,8 @@ func (s *DiffSession) Untied() bool {
 	return s.untied
 }
 
-// SidePath returns the file behind side, "" if none (a missing side, Show
-// changes, or an unknown side): where the file dialog starts.
+// SidePath returns the file behind side, "" if none (a missing side or an
+// unknown side): where the file dialog starts.
 func (s *DiffSession) SidePath(side string) string {
 	i, err := sideIndex(side)
 	if err != nil {
@@ -115,9 +109,6 @@ func (s *DiffSession) SidePath(side string) string {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.sides[i] == nil {
-		return ""
-	}
 	return s.sides[i].path
 }
 

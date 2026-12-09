@@ -327,7 +327,7 @@ func (d diskStamp) unchanged(path string) (bool, error) {
 // diff of base (empty when there is none) against the side that kept the
 // file. Other conflicts fail with ErrCannotOpen; binary content with
 // textio's errors.
-func (s *ResolveSession) Changes(path string) (*DiffSession, error) {
+func (s *ResolveSession) Changes(path string) (*ReadOnlyDiffSession, error) {
 	rs := s.res
 	c, op, err := rs.conflict(path)
 	if err != nil {
@@ -356,8 +356,11 @@ func (s *ResolveSession) Changes(path string) (*DiffSession, error) {
 	eol := textio.DetectEOL(kept, base)
 	text := diffTexts(base.Text, kept.Text, detect(path, kept.Text, base.Text), eol)
 	text.LeftLabel, text.RightLabel = "Base", name
-	return &DiffSession{
-		view: View{Mode: Diff, Paths: []string{abs, abs}, Title: path + " · changes", Text: text},
+	// Both panes are the same file: no common folder.
+	choices := copyChoices(copyPane{path: abs, hideCommon: true})
+	return &ReadOnlyDiffSession{
+		view:    View{Mode: Diff, Paths: []string{abs, abs}, Title: path + " · changes", Text: text},
+		choices: func(int) []CopyChoice { return choices },
 	}, nil
 }
 

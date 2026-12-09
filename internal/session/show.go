@@ -256,7 +256,7 @@ func oldPath(c githistory.Change) string {
 // OpenFile loads the file at path (as listed by Changes(parent)) before and
 // after the commit as a read-only diff. A file that is blocked fails with
 // ErrCannotOpen; binary and invalid UTF-8 content with textio's errors.
-func (s *ShowSession) OpenFile(parent int, path string) (*DiffSession, error) {
+func (s *ShowSession) OpenFile(parent int, path string) (*ReadOnlyDiffSession, error) {
 	pc, err := s.change(parent)
 	if err != nil {
 		return nil, err
@@ -273,7 +273,7 @@ func (s *ShowSession) OpenFile(parent int, path string) (*DiffSession, error) {
 // read-only diff. g carries the sides' revisions and names; its path fields
 // are filled in here. what names the change in errors ("not changed by
 // <what>"). A blocked file fails with ErrCannotOpen.
-func openGitFile(repo *githistory.Repo, from, to string, raw []githistory.Change, files []FileChange, path string, g *gitFile, what string) (*DiffSession, error) {
+func openGitFile(repo *githistory.Repo, from, to string, raw []githistory.Change, files []FileChange, path string, g *gitFile, what string) (*ReadOnlyDiffSession, error) {
 	var c githistory.Change
 	var f FileChange
 	found := false
@@ -318,14 +318,14 @@ func openGitFile(repo *githistory.Repo, from, to string, raw []githistory.Change
 	g.deleted, g.added = c.Status == "D", c.Status == "A" || from == ""
 	text := diffTexts(l.Text, r.Text, detect(c.Path, r.Text, l.Text), textio.DetectEOL(r, l))
 	text.LeftLabel, text.RightLabel = g.label(0), g.label(1)
-	return &DiffSession{
+	return &ReadOnlyDiffSession{
 		view: View{
 			Mode:  Diff,
 			Paths: []string{g.tooltip(0), g.tooltip(1)},
 			Title: c.Path + " · " + g.title(),
 			Text:  text,
 		},
-		git: g,
+		choices: g.choices,
 	}, nil
 }
 

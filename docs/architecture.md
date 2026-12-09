@@ -258,7 +258,8 @@ type Session interface {
 	View() View                      // what the frontend gets (LoadSession)
 	ExitCode(code int, quit bool) int // the main window's exit code when it closes
 }
-// DiffSession (files, a directory diff's entry, Show changes), ScratchSession,
+// DiffSession (files, a directory diff's entry: Save, Load), ReadOnlyDiffSession (Show changes,
+// a file at Git revisions: copy-path menus only), ScratchSession,
 // MergeSession (Save), DirDiffSession (DirEntries, DirStats, DirProgress, Entry, RowCopyChoices),
 // ResolveSession (Conflicts, Accept, Remaining, MergeCounts, Edited, Merge, Changes, RowCopyChoices),
 // ShowSession (Commit, Changes, OpenFile, RowCopyChoices),
@@ -380,7 +381,7 @@ disabled); a conflicted file gives `name`, `repo` (the listed path) and
 **Saving and loading in a diff** (`internal/session/diff.go`, `open.go`): a
 `DiffSession` keeps per side `{path, eol, stamp, refused}`. `SaveSide` fails
 with `ErrNotSaveable` (scratch text, a side missing in a directory
-comparison, Show changes; the message is the reason) or `ErrChangedOnDisk`;
+comparison; the message is the reason) or `ErrChangedOnDisk`;
 `marshalError` (`run.go`) sends them to the frontend as `error.cause.code`
 `notSaveable` / `changedOnDisk`. `OpenSide` switches a side to another file
 (and unties a directory-diff child from its entry); scratch's `OpenSide`
@@ -402,7 +403,7 @@ rows. Every `Conflicts` call re-runs `ls-files --unmerged`: rows listed
 before stay (no longer unmerged = `Resolved`), new ones are added.
 `Merge(path)` builds a `MergeSession` from the stages (yours / theirs
 through `Sides`, so rebases are swapped) whose `Save` calls
-`Repo.SaveMerged` (write + `git add`); `Changes(path)` a `DiffSession` of
+`Repo.SaveMerged` (write + `git add`); `Changes(path)` a `ReadOnlyDiffSession` of
 base against the side that kept a modify/delete file. When a merge window
 opens or closes, `Windows` emits `mergediff:conflicts-changed:<parent>` and
 the list refreshes (locks, resolved rows). The main window's exit code is
@@ -418,8 +419,8 @@ modes, lines, and `Blocked` (`binary`, `symlink`, `submodule`, `larger than
 `OpenFile(parent, path)` reads the file at both revisions through
 `githistory.Content` (`cat-file --filters`: the same line-ending conversion
 a checkout applies), decodes it (binary and invalid UTF-8 fail with
-textio's errors, found when the file opens) and returns a read-only
-`DiffSession` labelled `<file name> · <short revision>` (`absent` for a
+textio's errors, found when the file opens) and returns a
+`ReadOnlyDiffSession` labelled `<file name> · <short revision>` (`absent` for a
 missing side), titled `<path> · <short>`. A merge commit is compared with
 its first parent unless the window asks for another; there is no combined
 diff.

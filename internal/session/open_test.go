@@ -118,9 +118,6 @@ func TestOpenSideErrorsLeaveTheSide(t *testing.T) {
 	if s.Untied() || s.SidePath(SideLeft) != left {
 		t.Errorf("failed loads changed the side: untied %v, path %q", s.Untied(), s.SidePath(SideLeft))
 	}
-	if _, err := (&DiffSession{view: View{Text: &Texts{}}}).OpenSide(SideLeft, left); !errors.Is(err, ErrNotSaveable) {
-		t.Errorf("Show changes: err = %v", err)
-	}
 }
 
 func TestScratchOpenSide(t *testing.T) {
