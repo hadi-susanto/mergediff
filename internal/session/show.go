@@ -219,7 +219,7 @@ func describeChanges(repo *githistory.Repo, from, to string, raw []githistory.Ch
 			objs = append(objs, to+":"+c.Path)
 		}
 	}
-	sizes, err := repo.Sizes(objs)
+	sizes, err := repo.BatchCheck(objs)
 	if err != nil {
 		return nil, err
 	}

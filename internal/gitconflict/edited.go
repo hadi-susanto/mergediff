@@ -94,7 +94,7 @@ func (r *Repo) workContent(path string) ([]byte, bool, error) {
 // conversions applied, a symlink's raw target.
 func (r *Repo) stageContent(c *Conflict, stage int) ([]byte, error) {
 	if c.Stages[stage].Mode == modeSymlink {
-		blobs, err := r.readBlobs([]string{c.Stages[stage].Object})
+		blobs, err := r.Batch([]string{c.Stages[stage].Object})
 		if err != nil {
 			return nil, err
 		}
@@ -130,7 +130,7 @@ func (r *Repo) remerge(stages map[int][]byte) ([]byte, error) {
 		}
 	}
 	args = append(args, files[0], files[1], files[2])
-	out, err := r.git(args...)
+	out, err := r.Git(args...)
 	var exit *exec.ExitError
 	// merge-file exits with the number of conflicts (capped at 127);
 	// higher codes are errors.
@@ -148,7 +148,7 @@ func (r *Repo) remerge(stages map[int][]byte) ([]byte, error) {
 func (r *Repo) conflictStyle() string {
 	r.styleOnce.Do(func() {
 		r.style = "merge"
-		if out, err := r.git("config", "--get", "merge.conflictStyle"); err == nil {
+		if out, err := r.Git("config", "--get", "merge.conflictStyle"); err == nil {
 			r.style = strings.ToLower(gitexec.FirstLine(out))
 		}
 	})

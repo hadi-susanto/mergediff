@@ -222,7 +222,7 @@ func (r *Repo) pickOp(kind OpKind, head, current string) Operation {
 
 // currentBranch is HEAD's branch name, else its short hash, else "HEAD".
 func (r *Repo) currentBranch() string {
-	if out, err := r.git("symbolic-ref", "--short", "-q", "HEAD"); err == nil {
+	if out, err := r.Git("symbolic-ref", "--short", "-q", "HEAD"); err == nil {
 		if b := gitexec.FirstLine(out); b != "" {
 			return b
 		}
@@ -239,7 +239,7 @@ func (r *Repo) label(rev string) string {
 	if rev == "" {
 		return "HEAD"
 	}
-	out, err := r.git("name-rev", "--name-only", "--no-undefined", rev)
+	out, err := r.Git("name-rev", "--name-only", "--no-undefined", rev)
 	if err == nil {
 		name := gitexec.FirstLine(out)
 		name = strings.TrimSuffix(name, "^0")
@@ -257,7 +257,7 @@ func (r *Repo) label(rev string) string {
 
 // short returns rev's abbreviated hash, or "".
 func (r *Repo) short(rev string) string {
-	out, err := r.git("rev-parse", "--short", "--verify", "-q", rev+"^{commit}")
+	out, err := r.Git("rev-parse", "--short", "--verify", "-q", rev+"^{commit}")
 	if err != nil {
 		return ""
 	}
@@ -266,7 +266,7 @@ func (r *Repo) short(rev string) string {
 
 // commitSummary returns a commit's short hash and subject.
 func (r *Repo) commitSummary(rev string) (short, subject string) {
-	out, err := r.git("log", "-1", "--format=%h%x00%s", rev, "--")
+	out, err := r.Git("log", "-1", "--format=%h%x00%s", rev, "--")
 	if err == nil {
 		if h, s, ok := strings.Cut(gitexec.FirstLine(out), "\x00"); ok && h != "" {
 			return h, s

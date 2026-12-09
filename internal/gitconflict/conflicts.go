@@ -1,10 +1,7 @@
 package gitconflict
 
 import (
-	"bufio"
-	"bytes"
 	"fmt"
-	"io"
 	"sort"
 	"strconv"
 	"strings"
@@ -109,7 +106,7 @@ func (r *Repo) List(pathspecs []string, sides Sides) ([]Conflict, error) {
 	}
 	var recs []string
 	for _, b := range batches {
-		out, err := r.git(append([]string{"ls-files", "--unmerged", "-z", "--"}, b...)...)
+		out, err := r.Git(append([]string{"ls-files", "--unmerged", "-z", "--"}, b...)...)
 		if err != nil {
 			return nil, err
 		}
@@ -168,7 +165,7 @@ func (r *Repo) classify(conflicts []Conflict) error {
 			}
 		}
 	}
-	blobs, err := r.readBlobs(want)
+	blobs, err := r.Batch(want)
 	if err != nil {
 		return err
 	}
@@ -235,51 +232,6 @@ func state(c *Conflict) State {
 	}
 }
 
-// readBlobs returns the raw content of objects, read with one
-// "git cat-file --batch".
-func (r *Repo) readBlobs(objects []string) (map[string][]byte, error) {
-	blobs := make(map[string][]byte, len(objects))
-	if len(objects) == 0 {
-		return blobs, nil
-	}
-	var in strings.Builder
-	for _, o := range objects {
-		in.WriteString(o)
-		in.WriteByte('\n')
-	}
-	out, err := r.gitIn(strings.NewReader(in.String()), "cat-file", "--batch")
-	if err != nil {
-		return nil, err
-	}
-	br := bufio.NewReader(bytes.NewReader(out))
-	for range objects {
-		header, err := br.ReadString('\n')
-		if err != nil {
-			return nil, fmt.Errorf("git cat-file --batch: short output: %w", err)
-		}
-		f := strings.Fields(header)
-		if len(f) == 2 && f[1] == "missing" {
-			continue // e.g. a partial clone; the content read will report it
-		}
-		if len(f) != 3 {
-			return nil, fmt.Errorf("git cat-file --batch: unexpected header %q", header)
-		}
-		size, err := strconv.Atoi(f[2])
-		if err != nil {
-			return nil, fmt.Errorf("git cat-file --batch: unexpected header %q", header)
-		}
-		data := make([]byte, size)
-		if _, err := io.ReadFull(br, data); err != nil {
-			return nil, fmt.Errorf("git cat-file --batch: short output: %w", err)
-		}
-		if _, err := br.Discard(1); err != nil { // the "\n" after the content
-			return nil, fmt.Errorf("git cat-file --batch: short output: %w", err)
-		}
-		blobs[f[0]] = data
-	}
-	return blobs, nil
-}
-
 // Content returns the content of Git's stage of c as a checkout would
 // write it: "cat-file --filters" applies the same smudge and line-ending
 // conversion, without touching the working tree. A stage that does not
@@ -288,7 +240,7 @@ func (r *Repo) Content(c *Conflict, stage int) ([]byte, error) {
 	if !c.Has(stage) {
 		return nil, nil
 	}
-	out, err := r.git("cat-file", "--filters", ":"+strconv.Itoa(stage)+":"+c.Path)
+	out, err := r.Filtered(":" + strconv.Itoa(stage) + ":" + c.Path)
 	if err != nil {
 		return nil, fmt.Errorf("read stage %d of %s: %w", stage, c.Path, err)
 	}
