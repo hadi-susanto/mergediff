@@ -8,7 +8,14 @@ import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/inter
 import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { mayCloseList } from "./closeflow.ts";
 import { confirmDialog } from "./dialogs.ts";
-import { applyListFilter, foldGroup, type Chip, type GroupItem, type ListFilter, type ListView } from "./filelist-core.ts";
+import {
+  applyListFilter,
+  foldGroup,
+  type Chip,
+  type GroupItem,
+  type ListFilter,
+  type ListView,
+} from "./filelist-core.ts";
 import { FileList, type Column } from "./filelist.ts";
 import { makeFilterBar, type FilterBar } from "./filterbar.ts";
 import { listNav, selectPath } from "./listnav.ts";

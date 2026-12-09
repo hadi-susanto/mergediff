@@ -98,14 +98,18 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   // Side panes: their line highlights depend on chunk states (resolved
   // chunks fade), so they sit in a compartment repainted when states change.
   const sideDeco = { local: new Compartment(), remote: new Compartment() };
-  const localPane = createReadOnlyPane(`Local (yours) · ${input.localLabel || baseName(localPath)}`, localPath, input.local, [
-    sideDeco.local.of([]),
-    charMarks,
-  ]);
-  const remotePane = createReadOnlyPane(`Remote (theirs) · ${input.remoteLabel || baseName(remotePath)}`, remotePath, input.remote, [
-    sideDeco.remote.of([]),
-    charMarks,
-  ]);
+  const localPane = createReadOnlyPane(
+    `Local (yours) · ${input.localLabel || baseName(localPath)}`,
+    localPath,
+    input.local,
+    [sideDeco.local.of([]), charMarks],
+  );
+  const remotePane = createReadOnlyPane(
+    `Remote (theirs) · ${input.remoteLabel || baseName(remotePath)}`,
+    remotePath,
+    input.remote,
+    [sideDeco.remote.of([]), charMarks],
+  );
   const paintSides = (tracked: readonly Tracked[]) => {
     for (const [side, pane] of [
       ["local", localPane],
@@ -183,7 +187,12 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
       const text = doc.toString();
       const saved = await saveWithOverwrite(
         (force) => backend.save(text, force),
-        () => confirmDialog(`${baseName(mergedPath)} changed on disk since this window opened. Overwrite it?`, "Overwrite", "Keep editing"),
+        () =>
+          confirmDialog(
+            `${baseName(mergedPath)} changed on disk since this window opened. Overwrite it?`,
+            "Overwrite",
+            "Keep editing",
+          ),
       );
       if (!saved) return { saved: false, left };
     } catch (err) {
@@ -229,7 +238,11 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     save: () => closeFlow.saveAndClose(),
     cancel: () => closeFlow.cancel(),
   };
-  const toolbar = createMergeToolbar(document.getElementById("toolbar-left")!, document.getElementById("toolbar-right")!, actions);
+  const toolbar = createMergeToolbar(
+    document.getElementById("toolbar-left")!,
+    document.getElementById("toolbar-right")!,
+    actions,
+  );
   edge = installFileEdge(backend.edge, {
     settle: settleUnsaved,
     anchor: (dir) => toolbar.changeButtons[dir === 1 ? 1 : 0],

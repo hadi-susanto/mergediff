@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { FileChange, ParentView } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
+import type {
+  FileChange,
+  ParentView,
+} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import {
   blockedReason,
   bodyPreview,
@@ -23,11 +26,7 @@ import { applyListFilter, type ListFilter } from "./filelist-core.ts";
 const showItems = (rows: readonly ShowRow[], f: ListFilter) => applyListFilter(rows, SHOW_CHIPS, f, showGroupKey);
 import { groupTags } from "./statuscols.ts";
 
-function change(
-  path: string,
-  status: string,
-  more: Partial<FileChange> = {},
-): FileChange {
+function change(path: string, status: string, more: Partial<FileChange> = {}): FileChange {
   return {
     path,
     oldPath: "",
@@ -56,53 +55,29 @@ describe("blockedReason", () => {
     assert.equal(blockedReason(showRows([change("a", "modified")])[0]), null);
   });
   it("is the backend's reason", () => {
-    assert.equal(
-      blockedReason(showRows([change("a", "added", { blocked: "binary" })])[0]),
-      "binary",
-    );
+    assert.equal(blockedReason(showRows([change("a", "added", { blocked: "binary" })])[0]), "binary");
   });
 });
 
 describe("linesCell", () => {
   it("counts lines", () => {
-    assert.deepEqual(
-      linesCell(change("a", "modified", { added: 48, deleted: 12 })),
-      { added: 48, deleted: 12 },
-    );
-    assert.deepEqual(
-      linesCell(change("a", "modified", { added: 3, deleted: 0 })),
-      { added: 3, deleted: undefined },
-    );
-    assert.deepEqual(
-      linesCell(change("a", "modified", { added: 0, deleted: 2 })),
-      { added: undefined, deleted: 2 },
-    );
+    assert.deepEqual(linesCell(change("a", "modified", { added: 48, deleted: 12 })), { added: 48, deleted: 12 });
+    assert.deepEqual(linesCell(change("a", "modified", { added: 3, deleted: 0 })), { added: 3, deleted: undefined });
+    assert.deepEqual(linesCell(change("a", "modified", { added: 0, deleted: 2 })), { added: undefined, deleted: 2 });
     assert.deepEqual(linesCell(change("a", "added", { added: 63 })), {
       added: 63,
     });
-    assert.deepEqual(
-      linesCell(change("a", "deleted", { added: 0, deleted: 212 })),
-      { deleted: 212 },
-    );
+    assert.deepEqual(linesCell(change("a", "deleted", { added: 0, deleted: 212 })), { deleted: 212 });
   });
   it("labels files that have no lines", () => {
-    assert.deepEqual(
-      linesCell(
-        change("a", "modified", { added: -1, deleted: -1, blocked: "binary" }),
-      ),
-      { label: "binary" },
-    );
+    assert.deepEqual(linesCell(change("a", "modified", { added: -1, deleted: -1, blocked: "binary" })), {
+      label: "binary",
+    });
     assert.deepEqual(linesCell(change("a", "added", { blocked: "symlink" })), {
       label: "symlink",
     });
-    assert.deepEqual(
-      linesCell(change("a", "added", { blocked: "submodule" })),
-      { label: "submodule" },
-    );
-    assert.deepEqual(
-      linesCell(change("a", "modified", { added: -1, deleted: -1 })),
-      { label: "binary" },
-    );
+    assert.deepEqual(linesCell(change("a", "added", { blocked: "submodule" })), { label: "submodule" });
+    assert.deepEqual(linesCell(change("a", "modified", { added: -1, deleted: -1 })), { label: "binary" });
   });
   it("tells a mode change from a type change", () => {
     const chmod = change("a", "modified", {
@@ -137,10 +112,7 @@ describe("linesCell", () => {
 describe("rowTooltip", () => {
   it("is the path, and for a rename both paths and the similarity", () => {
     assert.equal(rowTooltip(change("a/b", "modified")), "a/b");
-    assert.equal(
-      rowTooltip(change("n", "renamed", { oldPath: "o", score: 87 })),
-      "n\n← o (87% similar)",
-    );
+    assert.equal(rowTooltip(change("n", "renamed", { oldPath: "o", score: 87 })), "n\n← o (87% similar)");
   });
 });
 
@@ -207,10 +179,7 @@ describe("statsText", () => {
     assert.equal(statsText(rows), "3 files · +1,205 −10");
   });
   it("says one file, and no lines for none", () => {
-    assert.equal(
-      statsText(showRows([change("a", "added", { added: 1 })])),
-      "1 file · +1 −0",
-    );
+    assert.equal(statsText(showRows([change("a", "added", { added: 1 })])), "1 file · +1 −0");
     assert.equal(statsText([]), "0 files");
   });
 });
@@ -234,21 +203,12 @@ describe("header texts", () => {
         { name: "main", kind: "branch" },
       ],
     };
-    assert.equal(
-      parentLabel(0, p as unknown as ParentView),
-      "Parent 1 · 9f3e2a1 main",
-    );
-    assert.equal(
-      parentLabel(1, { ...p, refs: null } as unknown as ParentView),
-      "Parent 2 · 9f3e2a1",
-    );
+    assert.equal(parentLabel(0, p as unknown as ParentView), "Parent 1 · 9f3e2a1 main");
+    assert.equal(parentLabel(1, { ...p, refs: null } as unknown as ParentView), "Parent 2 · 9f3e2a1");
   });
   it("takes the body after the subject", () => {
     assert.equal(messageBody("Subject"), "");
-    assert.equal(
-      messageBody("Subject\n\nBody one\nBody two\n"),
-      "Body one\nBody two",
-    );
+    assert.equal(messageBody("Subject\n\nBody one\nBody two\n"), "Body one\nBody two");
     assert.equal(messageBody("Subject\nbody right away"), "body right away");
   });
   it("collapses a long body to two lines", () => {

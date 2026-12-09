@@ -156,11 +156,12 @@ export function actionsFor(selected: readonly ConflictRow[], locked: ReadonlySet
   if (selected.length > 1) merge = { enabled: false, label: "Merge…", title: "Select one file to merge" };
   else if (one) {
     const reason = mergeBlocked(one);
-    merge = reason !== null
-      ? { enabled: false, label: "Merge…", title: `Cannot merge: ${reason}` }
-      : locked.has(one.path)
-        ? { enabled: true, label: "Merge…", title: "Show its open merge window (Enter)" }
-        : { enabled: true, label: "Merge…", title: "Open the 3-way merge (Enter)" };
+    merge =
+      reason !== null
+        ? { enabled: false, label: "Merge…", title: `Cannot merge: ${reason}` }
+        : locked.has(one.path)
+          ? { enabled: true, label: "Merge…", title: "Show its open merge window (Enter)" }
+          : { enabled: true, label: "Merge…", title: "Open the 3-way merge (Enter)" };
   }
   return {
     merge,
@@ -177,7 +178,9 @@ export function actionsFor(selected: readonly ConflictRow[], locked: ReadonlySet
 export function canShowChanges(selected: readonly ConflictRow[]): boolean {
   if (selected.length !== 1) return false;
   const r = selected[0];
-  return !r.resolved && r.state === "modifyDelete" && r.kind === "text" && (r.yours !== "deleted" || r.theirs !== "deleted");
+  return (
+    !r.resolved && r.state === "modifyDelete" && r.kind === "text" && (r.yours !== "deleted" || r.theirs !== "deleted")
+  );
 }
 
 /** The all-resolved banner, or null while conflicts remain or the list is empty. */
@@ -206,13 +209,16 @@ export function describe(selected: readonly ConflictRow[], counts?: MergeCounts,
   if (r.resolved) return "Resolved. The result is staged in Git's index.";
   switch (r.state) {
     case "conflict": {
-      const what = r.yours === "added" && r.theirs === "added" ? "Both sides added this file." : "Both sides changed this file.";
+      const what =
+        r.yours === "added" && r.theirs === "added" ? "Both sides added this file." : "Both sides changed this file.";
       if (!counts) return what;
       return `${what} ${plural(counts.conflicts, "conflict")}, ${plural(counts.nonConflicting, "non-conflicting change")}.`;
     }
     case "modifyDelete":
-      if (r.yours === "deleted" && r.theirs === "deleted") return "Both sides deleted or renamed this file. Accept either side to delete it.";
-      if (r.yours === "deleted") return `Yours deleted this file; theirs ${r.theirs === "added" ? "added" : "modified"} it.`;
+      if (r.yours === "deleted" && r.theirs === "deleted")
+        return "Both sides deleted or renamed this file. Accept either side to delete it.";
+      if (r.yours === "deleted")
+        return `Yours deleted this file; theirs ${r.theirs === "added" ? "added" : "modified"} it.`;
       return `Yours ${r.yours === "added" ? "added" : "modified"} this file; theirs deleted it.`;
     case "binary":
       return r.kind === "notUTF8"
@@ -246,7 +252,8 @@ export class Latest {
 }
 
 /** The side panel's warning for a file edited since Git stopped. */
-export const EDITED_NOTE = "Edited since Git stopped: accepting a side or saving a merge replaces your changes in the file.";
+export const EDITED_NOTE =
+  "Edited since Git stopped: accepting a side or saving a merge replaces your changes in the file.";
 
 /**
  * The confirmation before accepting, or null when none is needed: one
@@ -288,7 +295,12 @@ export class PathCache<T> {
    * Asks fetch for path unless its value is known or on its way; done
    * gets a reply that is still current, failed its failure.
    */
-  ask(path: string, fetch: (path: string) => Promise<T>, done: (value: T) => void, failed: (err: unknown) => void): void {
+  ask(
+    path: string,
+    fetch: (path: string) => Promise<T>,
+    done: (value: T) => void,
+    failed: (err: unknown) => void,
+  ): void {
     if (this.values.has(path) || this.pending.has(path)) return;
     const gen = this.generation;
     this.pending.add(path);

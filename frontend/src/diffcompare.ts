@@ -50,7 +50,11 @@ export class Comparison {
 
   constructor(o: ComparisonOptions) {
     this.o = o;
-    this.recompare = new Recompare(() => this.compareNow(), browserClock, () => o.status(MANUAL_HINT));
+    this.recompare = new Recompare(
+      () => this.compareNow(),
+      browserClock,
+      () => o.status(MANUAL_HINT),
+    );
   }
 
   /**
@@ -62,7 +66,12 @@ export class Comparison {
     const sync = new ScrollSync(views, () =>
       this.compared && this.chunks.length > 0
         ? diffSegments(this.chunks)
-        : [[{ start: 0, end: lineIndexCount(views[0].state.doc) }, { start: 0, end: lineIndexCount(views[1].state.doc) }]],
+        : [
+            [
+              { start: 0, end: lineIndexCount(views[0].state.doc) },
+              { start: 0, end: lineIndexCount(views[1].state.doc) },
+            ],
+          ],
     );
     this.sync = sync;
     window.addEventListener("resize", () => sync.alignTo(1));
@@ -143,7 +152,9 @@ async function paintCharMarks(
   const results =
     modified.length === 0
       ? []
-      : await charDiffs(modified.map((c) => ({ left: sliceLines(leftLines, c.local), right: sliceLines(rightLines, c.remote) })));
+      : await charDiffs(
+          modified.map((c) => ({ left: sliceLines(leftLines, c.local), right: sliceLines(rightLines, c.remote) })),
+        );
   const inputs = (doc: Text, kind: CharSpan["kind"]): CharMarkInput[] =>
     modified.map((c, i) => ({
       offset: lineOffset(doc, (kind === "delete" ? c.local : c.remote).start),

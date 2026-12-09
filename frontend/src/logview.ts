@@ -6,7 +6,13 @@
 // not apply to the log's file windows: their list changes with the commit.
 
 import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
-import type { CommitPage, CommitRow, CommitView, FileChange, LogInfo } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
+import type {
+  CommitPage,
+  CommitRow,
+  CommitView,
+  FileChange,
+  LogInfo,
+} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { makeChangeList } from "./changelist.ts";
 import { newListFilter } from "./filelist-core.ts";
 import { CommitList } from "./commitlist.ts";
@@ -150,8 +156,7 @@ export function renderLogView(o: LogViewOptions): void {
     (e) => {
       if (e.key !== "ArrowLeft" || e.altKey || e.ctrlKey || e.metaKey) return;
       const it = files.list.current();
-      if (it?.kind === "group" ? !it.collapsed : it?.group !== undefined)
-        return;
+      if (it?.kind === "group" ? !it.collapsed : it?.group !== undefined) return;
       e.preventDefault();
       e.stopPropagation();
       commits.focus();
@@ -279,9 +284,7 @@ export function renderLogView(o: LogViewOptions): void {
   }
 
   function openCommit(c: CommitRow): void {
-    b.openCommit(c.hash).catch((err) =>
-      showError(`Could not open commit ${c.short}: ${errorMessage(err)}`),
-    );
+    b.openCommit(c.hash).catch((err) => showError(`Could not open commit ${c.short}: ${errorMessage(err)}`));
   }
 
   /** Reads the list from the top (start, F5). */
@@ -311,8 +314,7 @@ export function renderLogView(o: LogViewOptions): void {
   const filesCancel = files.cancel(() => void close());
 
   installShortcuts({
-    copyDefault: () =>
-      inLeft() ? void commitCopy.copyDefault() : files.copyDefault(),
+    copyDefault: () => (inLeft() ? void commitCopy.copyDefault() : files.copyDefault()),
     copyMenu: () => (inLeft() ? void commitCopy.open() : files.copyMenu()),
     ...stepKeys(files.step),
     find: () => {
@@ -327,9 +329,7 @@ export function renderLogView(o: LogViewOptions): void {
     refresh: () => {
       b.refresh()
         .then(reload)
-        .catch((err) =>
-          showError(`Could not reload the history: ${errorMessage(err)}`),
-        );
+        .catch((err) => showError(`Could not reload the history: ${errorMessage(err)}`));
     },
     cancel: () => {
       if (inLeft() && filter.value) {
@@ -352,10 +352,6 @@ export function renderLogView(o: LogViewOptions): void {
       return reload();
     })
     .then(() => commits.focus())
-    .catch((err) =>
-      showError(`Could not open the history: ${errorMessage(err)}`, () =>
-        b.quit(EXIT_ERROR),
-      ),
-    );
+    .catch((err) => showError(`Could not open the history: ${errorMessage(err)}`, () => b.quit(EXIT_ERROR)));
   setHint();
 }

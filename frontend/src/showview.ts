@@ -3,7 +3,10 @@
 // changed, in the list the directory diff uses. Opening a file shows it
 // before and after the commit in a read-only diff window (Backend.OpenCommitFile).
 
-import type { CommitView, FileChange } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
+import type {
+  CommitView,
+  FileChange,
+} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { changeListWindow, type ChangeListBackend } from "./changelist.ts";
 import { renderCommitHeader } from "./commitpanel.ts";
 import { showError } from "./dialogs.ts";

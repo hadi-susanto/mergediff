@@ -77,7 +77,12 @@ const setTheme = installTheme(
 const setStatus = (text: string) => (document.getElementById("status-left")!.textContent = text);
 
 /** A diff or scratch window; languageLoaded follows a loaded file's language. */
-function renderDiffWindow(session: View, text: Texts, landLast: boolean, languageLoaded: (id: string) => void): Rendered {
+function renderDiffWindow(
+  session: View,
+  text: Texts,
+  landLast: boolean,
+  languageLoaded: (id: string) => void,
+): Rendered {
   const scratch = session.mode === Mode.Scratch;
   const [leftPath = "", rightPath = ""] = session.paths ?? [];
   const left = scratch ? { title: "Left", tooltip: "", text: "" } : paneSpec(leftPath, text.left, text.leftLabel);
@@ -87,7 +92,9 @@ function renderDiffWindow(session: View, text: Texts, landLast: boolean, languag
     left: { ...left, eol: text.leftEol || text.eol },
     right: { ...right, eol: text.rightEol || text.eol },
     chunks: chunksOf(text),
-    compare: text.editable ? (l, r) => Backend.Compare(l, r).then((c) => (c ?? []) as unknown as MergeChunk[]) : undefined,
+    compare: text.editable
+      ? (l, r) => Backend.Compare(l, r).then((c) => (c ?? []) as unknown as MergeChunk[])
+      : undefined,
     charDiffs,
     saveSide: (side, content, force) => Backend.SaveSide(side, content, force),
     openFile: (side) => Backend.OpenFile(side),

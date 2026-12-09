@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { EditorState, Text } from "@codemirror/state";
 import { Decoration } from "@codemirror/view";
-import { charMarks, diffLineMarks, diffMarks, diffSummary, mergeSummary, setCharMarks, setDiffMarks } from "./highlight.ts";
+import {
+  charMarks,
+  diffLineMarks,
+  diffMarks,
+  diffSummary,
+  mergeSummary,
+  setCharMarks,
+  setDiffMarks,
+} from "./highlight.ts";
 import type { MergeChunk } from "./model.ts";
 
 const r = (start: number, end: number) => ({ start, end });
@@ -30,7 +38,11 @@ describe("diffSummary", () => {
 
 describe("scratch highlights", () => {
   const doc = "a\nb\nc\n";
-  const chunks = [chunk("unchanged", [0, 1], [0, 1]), chunk("remote", [1, 2], [1, 2]), chunk("unchanged", [2, 3], [2, 3])];
+  const chunks = [
+    chunk("unchanged", [0, 1], [0, 1]),
+    chunk("remote", [1, 2], [1, 2]),
+    chunk("unchanged", [2, 3], [2, 3]),
+  ];
 
   it("line marks are set by an effect and mapped through an edit", () => {
     let state = EditorState.create({ doc, extensions: [diffMarks] });

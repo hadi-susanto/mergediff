@@ -119,7 +119,10 @@ function columns(): Column<ConflictRow>[] {
 
 function renderGroup(g: GroupItem, cell: HTMLElement): void {
   const s = groupSummary(g.counts, g.size);
-  cell.replaceChildren(...groupHeader(g), el("span", s.done ? "fl-group-summary fl-group-done" : "fl-group-summary", s.text));
+  cell.replaceChildren(
+    ...groupHeader(g),
+    el("span", s.done ? "fl-group-summary fl-group-done" : "fl-group-summary", s.text),
+  );
 }
 
 /** The operation bar: the sentence (names in bold) and the pill. */
@@ -197,7 +200,18 @@ export function renderResolveView(o: ResolveViewOptions): void {
   const changesBtn = el("button", "link-btn", "Show changes");
   changesBtn.title = "Compare base with the side that kept the file";
   const closeBtn = el("button", "btn resolve-btn", "Close");
-  side.append(mergeBtn, yoursBtn, theirsBtn, selLabel, selPath, desc, warn, changesBtn, el("div", "resolve-spacer"), closeBtn);
+  side.append(
+    mergeBtn,
+    yoursBtn,
+    theirsBtn,
+    selLabel,
+    selPath,
+    desc,
+    warn,
+    changesBtn,
+    el("div", "resolve-spacer"),
+    closeBtn,
+  );
 
   // All-resolved banner: the command that finishes the operation.
   const bannerEl = el("div", "resolve-banner");
@@ -334,7 +348,9 @@ export function renderResolveView(o: ResolveViewOptions): void {
   changesBtn.addEventListener("click", () => {
     const sel = selected();
     if (!canShowChanges(sel)) return;
-    o.backend.showChanges(sel[0].path).catch((err) => showError(`Could not show the changes of ${sel[0].path}: ${errorMessage(err)}`));
+    o.backend
+      .showChanges(sel[0].path)
+      .catch((err) => showError(`Could not show the changes of ${sel[0].path}: ${errorMessage(err)}`));
   });
   copyBtn.addEventListener("click", () => {
     o.backend
@@ -380,12 +396,16 @@ export function renderResolveView(o: ResolveViewOptions): void {
       panel.list.focus();
     })
     .catch((err) => {
-      if (latest.current(first)) showError(`Could not read the conflicts: ${errorMessage(err)}`, () => o.backend.quit(EXIT_ERROR));
+      if (latest.current(first))
+        showError(`Could not read the conflicts: ${errorMessage(err)}`, () => o.backend.quit(EXIT_ERROR));
     });
 
   // The repository path in the status bar, shortened in the middle when long.
   const fitRepo = () => {
-    const room = Math.max(20, Math.floor(document.getElementById("status-right")!.parentElement!.clientWidth / 2 / 7) - 20);
+    const room = Math.max(
+      20,
+      Math.floor(document.getElementById("status-right")!.parentElement!.clientWidth / 2 / 7) - 20,
+    );
     status.setRight(middleEllipsis(o.repo, room), o.repo);
   };
   fitRepo();

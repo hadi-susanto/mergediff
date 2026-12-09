@@ -73,7 +73,10 @@ export function statusColumn<T>(status: (row: T) => string): Column<T> {
 }
 
 /** Status tags on a directory header in order, e.g. "1 modified", "2 added". */
-export function groupTags(counts: ReadonlyMap<string, number>, order: readonly string[]): { status: string; text: string }[] {
+export function groupTags(
+  counts: ReadonlyMap<string, number>,
+  order: readonly string[],
+): { status: string; text: string }[] {
   const out: { status: string; text: string }[] = [];
   for (const status of order) {
     const n = counts.get(status) ?? 0;
@@ -85,5 +88,8 @@ export function groupTags(counts: ReadonlyMap<string, number>, order: readonly s
 /** Renders a directory header with its status tags in order. */
 export function statusGroup(order: readonly string[]): (g: GroupItem, cell: HTMLElement) => void {
   return (g, cell) =>
-    cell.replaceChildren(...groupHeader(g), ...groupTags(g.counts, order).map((t) => el("span", `tag st-${t.status}`, t.text)));
+    cell.replaceChildren(
+      ...groupHeader(g),
+      ...groupTags(g.counts, order).map((t) => el("span", `tag st-${t.status}`, t.text)),
+    );
 }

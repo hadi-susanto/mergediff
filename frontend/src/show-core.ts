@@ -1,7 +1,10 @@
 // DOM-free logic of the Show window (showview.ts, mergediff show): the rows,
 // their status labels and Lines column, the filter chips, the header's texts.
 
-import type { FileChange, ParentView } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
+import type {
+  FileChange,
+  ParentView,
+} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import type { Chip } from "./filelist-core.ts";
 import type { LinesCell } from "./statuscols.ts";
 import { num } from "./util.ts";
@@ -27,19 +30,11 @@ function typeOf(mode: string): string {
 }
 
 export function linesCell(c: FileChange): LinesCell {
-  if (
-    c.blocked === "binary" ||
-    c.blocked === "symlink" ||
-    c.blocked === "submodule"
-  )
-    return { label: c.blocked };
+  if (c.blocked === "binary" || c.blocked === "symlink" || c.blocked === "submodule") return { label: c.blocked };
   if (c.added < 0) return { label: "binary" };
   if (c.modeOnly) {
     return {
-      label:
-        typeOf(c.oldMode) !== typeOf(c.mode)
-          ? "type change"
-          : `mode ${c.oldMode} → ${c.mode}`,
+      label: typeOf(c.oldMode) !== typeOf(c.mode) ? "type change" : `mode ${c.oldMode} → ${c.mode}`,
     };
   }
   if (c.status === "added") return { added: c.added };
@@ -89,9 +84,7 @@ export function statsText(rows: readonly ShowRow[]): string {
     if (r.change.deleted > 0) deleted += r.change.deleted;
   }
   const files = `${num(rows.length)} ${rows.length === 1 ? "file" : "files"}`;
-  return rows.length === 0
-    ? files
-    : `${files} · +${num(added)} −${num(deleted)}`;
+  return rows.length === 0 ? files : `${files} · +${num(added)} −${num(deleted)}`;
 }
 
 /** The text of the empty list. */
@@ -108,9 +101,7 @@ export function dateText(iso: string): string {
 
 /** A parent's segment of the "Changes against" control: "Parent 1 · 9f3e2a1 main". */
 export function parentLabel(index: number, p: ParentView): string {
-  const ref = (p.refs ?? []).find(
-    (r) => r.kind === "head" || r.kind === "branch" || r.kind === "remote",
-  );
+  const ref = (p.refs ?? []).find((r) => r.kind === "head" || r.kind === "branch" || r.kind === "remote");
   return `Parent ${index + 1} · ${p.short}${ref ? " " + ref.name : ""}`;
 }
 
@@ -126,10 +117,7 @@ export function messageBody(message: string): string {
 }
 
 /** The body as shown collapsed: its first lines, and whether more follow. */
-export function bodyPreview(
-  body: string,
-  maxLines = 2,
-): { text: string; more: boolean } {
+export function bodyPreview(body: string, maxLines = 2): { text: string; more: boolean } {
   const lines = body.split("\n");
   if (lines.length <= maxLines) return { text: body, more: false };
   return { text: lines.slice(0, maxLines).join("\n"), more: true };

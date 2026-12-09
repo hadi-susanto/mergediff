@@ -121,7 +121,10 @@ describe("golden cases (same data as the Go engine)", () => {
       // Conflicts keep the base text and stay unresolved.
       for (const t of tracked(ed)) {
         if (t.chunk.kind === "conflict") {
-          const b = c.base.split(/(?<=\n)/).slice(t.chunk.base.start, t.chunk.base.end).join("");
+          const b = c.base
+            .split(/(?<=\n)/)
+            .slice(t.chunk.base.start, t.chunk.base.end)
+            .join("");
           assert.equal(textOf(ed, t), c.base === "" ? "" : b);
           assert.equal(t.local, "pending");
           assert.equal(t.remote, "pending");
@@ -180,10 +183,12 @@ describe("apply after the user edited the result", () => {
     type(ed, conflict.from + 1, "/*edited*/");
     const edited = doc(ed);
     const before = tracked(ed);
-    assert.equal(textOf(ed, before[1]), "\t/*edited*/return \"Hello, \" + name\n");
+    assert.equal(textOf(ed, before[1]), '\t/*edited*/return "Hello, " + name\n');
 
     run(ed, applyNonConflicting(ed.state));
-    const want = "// header\n" + MB.replace("builds", "returns").replace(`"world"`, `"Go"`).replace("\treturn", "\t/*edited*/return");
+    const want =
+      "// header\n" +
+      MB.replace("builds", "returns").replace(`"world"`, `"Go"`).replace("\treturn", "\t/*edited*/return");
     assert.equal(doc(ed), want);
     assert.equal(conflictsLeft(tracked(ed)), 1);
 
@@ -234,7 +239,10 @@ describe("conflicts", () => {
   const localLine = '\treturn "Hi, " + name\n';
   const remoteLine = '\treturn "Hey " + name + "!"\n';
 
-  for (const order of [["local", "remote"], ["remote", "local"]] as const) {
+  for (const order of [
+    ["local", "remote"],
+    ["remote", "local"],
+  ] as const) {
     it(`applying ${order[0]} then ${order[1]} inserts both, local first`, () => {
       const ed = editor(MCHUNKS, MB, ML, MR);
       run(ed, applySide(ed.state, 1, order[0]));

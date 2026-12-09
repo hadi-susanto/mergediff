@@ -1,7 +1,15 @@
 import { EditorState, RangeSetBuilder, StateEffect, StateField, type Range, type Text } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
 import { chunkField, isResolved, type Tracked } from "./chunks.ts";
-import { sliceLines, splitLines, type CharPair, type CharSpan, type LineRange, type MergeChunk, type Side } from "./model.ts";
+import {
+  sliceLines,
+  splitLines,
+  type CharPair,
+  type CharSpan,
+  type LineRange,
+  type MergeChunk,
+  type Side,
+} from "./model.ts";
 import { plural } from "./util.ts";
 
 /** Line change category, used as a CSS class suffix. */
@@ -178,7 +186,9 @@ export function charMarkSet(inputs: readonly CharMarkInput[]): DecorationSet {
   for (const input of inputs) {
     for (const s of input.spans) {
       if (s.kind !== input.kind || s.end <= s.start) continue;
-      ranges.push(Decoration.mark({ class: `md-char ${input.cls}` }).range(input.offset + s.start, input.offset + s.end));
+      ranges.push(
+        Decoration.mark({ class: `md-char ${input.cls}` }).range(input.offset + s.start, input.offset + s.end),
+      );
     }
   }
   return Decoration.set(ranges, true);
@@ -211,11 +221,15 @@ export async function sideCharMarks(
   text: string,
   charDiffs: (pairs: CharPair[]) => Promise<CharSpan[][]>,
 ): Promise<DecorationSet | null> {
-  const marked = tracked.filter((t) => changedOn(t.chunk, side) && sideClass(t.chunk, side) !== "added" && sideClass(t.chunk, side) !== "deleted");
+  const marked = tracked.filter(
+    (t) => changedOn(t.chunk, side) && sideClass(t.chunk, side) !== "added" && sideClass(t.chunk, side) !== "deleted",
+  );
   if (marked.length === 0) return null;
   const baseLines = splitLines(base);
   const sideLines = splitLines(text);
-  const results = await charDiffs(marked.map((t) => ({ left: sliceLines(baseLines, t.chunk.base), right: sliceLines(sideLines, t.chunk[side]) })));
+  const results = await charDiffs(
+    marked.map((t) => ({ left: sliceLines(baseLines, t.chunk.base), right: sliceLines(sideLines, t.chunk[side]) })),
+  );
   return charMarkSet(
     marked.map((t, i) => ({
       offset: lineOffset(doc, t.chunk[side].start),

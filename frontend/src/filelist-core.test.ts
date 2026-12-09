@@ -33,7 +33,8 @@ describe("splitPath", () => {
 });
 
 /** Rows sorted by path, as the backend sends them. */
-const sortByPath = <T extends { path: string }>(rows: readonly T[]): T[] => [...rows].sort((a, b) => comparePaths(a.path, b.path));
+const sortByPath = <T extends { path: string }>(rows: readonly T[]): T[] =>
+  [...rows].sort((a, b) => comparePaths(a.path, b.path));
 
 describe("comparePaths", () => {
   it("orders by code point", () => {
@@ -199,7 +200,14 @@ describe("filterRows", () => {
 describe("countBy and chipCounts", () => {
   const rows = [{ s: "added" }, { s: "modified" }, { s: "added" }, { s: "unchanged" }];
   it("counts by key", () => {
-    assert.deepEqual([...countBy(rows, (r) => r.s)], [["added", 2], ["modified", 1], ["unchanged", 1]]);
+    assert.deepEqual(
+      [...countBy(rows, (r) => r.s)],
+      [
+        ["added", 2],
+        ["modified", 1],
+        ["unchanged", 1],
+      ],
+    );
   });
   it("counts what each chip keeps; chips may overlap", () => {
     const chips: Chip<{ s: string }>[] = [
@@ -207,7 +215,14 @@ describe("countBy and chipCounts", () => {
       { id: "added", label: "Added", keep: (r) => r.s === "added" },
       { id: "deleted", label: "Deleted", keep: (r) => r.s === "deleted" },
     ];
-    assert.deepEqual([...chipCounts(rows, chips)], [["all", 3], ["added", 2], ["deleted", 0]]);
+    assert.deepEqual(
+      [...chipCounts(rows, chips)],
+      [
+        ["all", 3],
+        ["added", 2],
+        ["deleted", 0],
+      ],
+    );
   });
 });
 
@@ -242,16 +257,35 @@ describe("groupItems", () => {
   it("counts each group's rows by key", () => {
     const items = groupItems(sorted, (r) => r.s, new Set());
     const a = items.find((i) => i.kind === "group" && i.dir === "src/a/") as GroupItem;
-    assert.deepEqual([...a.counts], [["modified", 1], ["added", 1]]);
+    assert.deepEqual(
+      [...a.counts],
+      [
+        ["modified", 1],
+        ["added", 1],
+      ],
+    );
     assert.equal(a.size, 2);
     const root = items[0] as GroupItem;
     assert.equal(root.dir, "");
-    assert.deepEqual([...root.counts], [["added", 1], ["modified", 1]]);
+    assert.deepEqual(
+      [...root.counts],
+      [
+        ["added", 1],
+        ["modified", 1],
+      ],
+    );
   });
 
   it("collapsed groups show only their header and keep their counts", () => {
     const items = groupItems(sorted, (r) => r.s, new Set(["src/a/", ""]));
-    assert.deepEqual(shape(items), ["[(root) +]", "[.github/]", ".github/ci.yml", "[src/a/ +]", "[src/b/]", "src/b/B.java"]);
+    assert.deepEqual(shape(items), [
+      "[(root) +]",
+      "[.github/]",
+      ".github/ci.yml",
+      "[src/a/ +]",
+      "[src/b/]",
+      "src/b/B.java",
+    ]);
     assert.equal((items[3] as GroupItem).size, 2);
   });
 
@@ -263,7 +297,10 @@ describe("groupItems", () => {
   });
 
   it("no rows, no groups", () => {
-    assert.deepEqual(groupItems([], () => "", new Set()), []);
+    assert.deepEqual(
+      groupItems([], () => "", new Set()),
+      [],
+    );
   });
 
   it("flatItems keeps every row without groups", () => {

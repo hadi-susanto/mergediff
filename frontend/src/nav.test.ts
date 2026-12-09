@@ -41,7 +41,9 @@ describe("targets", () => {
   });
   it("conflicts are the unresolved conflict chunks", () => {
     assert.deepEqual(targets(tracked, "conflict"), [1, 2]);
-    const resolved = tracked.map((t, i) => (i === 1 ? { ...t, local: "applied" as const, remote: "ignored" as const } : t));
+    const resolved = tracked.map((t, i) =>
+      i === 1 ? { ...t, local: "applied" as const, remote: "ignored" as const } : t,
+    );
     assert.deepEqual(targets(resolved, "conflict"), [2]);
   });
 });

@@ -3,7 +3,11 @@
 // rows' relative dates, the commit copy menu and the paging (CommitPager).
 
 import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
-import type { CommitPage, CommitRow, LogInfo } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
+import type {
+  CommitPage,
+  CommitRow,
+  LogInfo,
+} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { refLabel } from "./show-core.ts";
 import { errorMessage, plural } from "./util.ts";
 
@@ -63,33 +67,17 @@ export function commitMatches(c: CommitRow, text: string): boolean {
 }
 
 /** The commits shown for a filter text. */
-export function filterCommits(
-  commits: readonly CommitRow[],
-  text: string,
-): CommitRow[] {
-  return text.trim()
-    ? commits.filter((c) => commitMatches(c, text))
-    : commits.slice();
+export function filterCommits(commits: readonly CommitRow[], text: string): CommitRow[] {
+  return text.trim() ? commits.filter((c) => commitMatches(c, text)) : commits.slice();
 }
 
 /** The status-bar note while a filter hides commits not loaded yet; "" when there is none. */
-export function filterNote(
-  filtering: boolean,
-  loaded: number,
-  done: boolean,
-): string {
-  return filtering && !done
-    ? `Filtering ${plural(loaded, "loaded commit")}`
-    : "";
+export function filterNote(filtering: boolean, loaded: number, done: boolean): string {
+  return filtering && !done ? `Filtering ${plural(loaded, "loaded commit")}` : "";
 }
 
 /** Whether the list should ask for the next page: the view reaches near its end. */
-export function wantsMore(
-  lastShown: number,
-  loaded: number,
-  done: boolean,
-  busy: boolean,
-): boolean {
+export function wantsMore(lastShown: number, loaded: number, done: boolean, busy: boolean): boolean {
   return !done && !busy && lastShown >= loaded - NEAR_END;
 }
 
@@ -113,10 +101,7 @@ export function commitCopyChoices(c: CommitRow): CopyChoice[] {
  * Where the selection goes after the list is loaded again (F5): the same
  * commit when it is still listed, else the first.
  */
-export function keepSelection(
-  commits: readonly CommitRow[],
-  hash: string | null,
-): number {
+export function keepSelection(commits: readonly CommitRow[], hash: string | null): number {
   if (commits.length === 0) return -1;
   const i = hash ? commits.findIndex((c) => c.hash === hash) : -1;
   return i >= 0 ? i : 0;
@@ -237,7 +222,8 @@ export class CommitPager {
 
   /** The list showed row lastShown: read the next page when near the end (not while filtering). */
   maybeMore(lastShown: number, filtering: boolean): void {
-    if (!filtering && wantsMore(lastShown, this.loaded.length, this.done, this.busy || this.pageError !== "")) void this.loadMore();
+    if (!filtering && wantsMore(lastShown, this.loaded.length, this.done, this.busy || this.pageError !== ""))
+      void this.loadMore();
   }
 
   /** Tries the failed page again. */

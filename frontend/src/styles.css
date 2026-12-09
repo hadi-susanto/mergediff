@@ -116,7 +116,13 @@ body {
   height: 100%;
   background: var(--chrome-bg);
   color: var(--chrome-fg);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    Ubuntu,
+    sans-serif;
   font-size: 13px;
 }
 
@@ -1043,7 +1049,6 @@ body {
   font-weight: 500;
 }
 
-
 /* Filter bar (directory view) */
 .filter-bar {
   display: flex;
@@ -1539,7 +1544,13 @@ body {
   width: 5px;
   margin: 0 -2px;
   cursor: col-resize;
-  background: linear-gradient(to right, transparent 2px, var(--chrome-border) 2px, var(--chrome-border) 3px, transparent 3px);
+  background: linear-gradient(
+    to right,
+    transparent 2px,
+    var(--chrome-border) 2px,
+    var(--chrome-border) 3px,
+    transparent 3px
+  );
   z-index: 1;
   touch-action: none;
 }

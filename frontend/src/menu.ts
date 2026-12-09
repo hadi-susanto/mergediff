@@ -100,7 +100,8 @@ export function radioKeys(group: HTMLElement, buttons: readonly HTMLButtonElemen
   for (const b of buttons) b.setAttribute("role", "radio");
   group.addEventListener("keydown", (e) => {
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    const step =
+      e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
     if (at < 0 || !step) return;
     e.preventDefault();
     const next = (at + step + buttons.length) % buttons.length;

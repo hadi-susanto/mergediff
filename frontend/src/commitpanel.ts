@@ -9,13 +9,7 @@ import { showError } from "./dialogs.ts";
 import { el } from "./dom.ts";
 import { showNotice } from "./notice.ts";
 import { errorMessage } from "./util.ts";
-import {
-  dateText,
-  bodyPreview,
-  messageBody,
-  parentLabel,
-  refLabel,
-} from "./show-core.ts";
+import { dateText, bodyPreview, messageBody, parentLabel, refLabel } from "./show-core.ts";
 
 const COPIED_MS = 1500;
 
@@ -27,18 +21,14 @@ export interface CommitHeaderOptions {
 }
 
 /** The header: subject, refs, meta line, message and, for a merge, the parent picker. */
-export function renderCommitHeader(
-  c: CommitView,
-  o: CommitHeaderOptions,
-): HTMLElement {
+export function renderCommitHeader(c: CommitView, o: CommitHeaderOptions): HTMLElement {
   const head = el("div", "show-head");
 
   // A heading, so the subject and the refs are one accessible name.
   const title = el("h1", "show-title");
   title.append(el("span", "show-subject", c.subject));
   if (c.merge) title.append(el("span", "tag show-merge", "Merge"));
-  for (const r of c.refs ?? [])
-    title.append(el("span", `ref ref-${r.kind}`, refLabel(r)));
+  for (const r of c.refs ?? []) title.append(el("span", `ref ref-${r.kind}`, refLabel(r)));
   head.append(title);
 
   const meta = el("div", "show-meta");
@@ -71,17 +61,14 @@ export function renderCommitHeader(
       toggle.addEventListener("click", () => {
         const open = toggle.getAttribute("aria-expanded") !== "true";
         toggle.setAttribute("aria-expanded", String(open));
-        toggle.textContent = open
-          ? "Hide full message ▾"
-          : "Show full message ▸";
+        toggle.textContent = open ? "Hide full message ▾" : "Show full message ▸";
         text.textContent = open ? body : preview.text;
       });
       head.append(toggle);
     }
   }
 
-  if (c.merge && (c.parents?.length ?? 0) > 1)
-    head.append(parentPicker(c, o.parentChosen));
+  if (c.merge && (c.parents?.length ?? 0) > 1) head.append(parentPicker(c, o.parentChosen));
   return head;
 }
 

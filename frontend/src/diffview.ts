@@ -106,13 +106,17 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   const canEdit = editable(o.kind) && o.compare !== undefined;
   const specs = [o.left, o.right];
 
-  const toolbar = createDiffToolbar(document.getElementById("toolbar-left")!, document.getElementById("toolbar-right")!, {
-    refresh: canEdit ? () => void comparison.now() : undefined,
-    change: (dir) => go(dir),
-    close: () => void close(),
-    // Esc would throw pasted text away, so it only closes a file diff.
-    closeTitle: scratch ? "Close" : "Close (Esc)",
-  });
+  const toolbar = createDiffToolbar(
+    document.getElementById("toolbar-left")!,
+    document.getElementById("toolbar-right")!,
+    {
+      refresh: canEdit ? () => void comparison.now() : undefined,
+      change: (dir) => go(dir),
+      close: () => void close(),
+      // Esc would throw pasted text away, so it only closes a file diff.
+      closeTitle: scratch ? "Close" : "Close (Esc)",
+    },
+  );
   const nav = new ChangeNav((n) => toolbar.update(n));
   const comparison = new Comparison({
     compare: o.compare,
@@ -160,7 +164,12 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   if (!scratch && o.copyChoices && o.copy) {
     const { copyChoices, copy } = o;
     panes.forEach((pane, i) => {
-      const c = copyControl({ choices: () => copyChoices(SIDES[i]), copy, restoreFocus: () => pane.view.focus(), keys: copyKeys() });
+      const c = copyControl({
+        choices: () => copyChoices(SIDES[i]),
+        copy,
+        restoreFocus: () => pane.view.focus(),
+        keys: copyKeys(),
+      });
       pane.afterTitle.appendChild(c.root);
       copyControls[i] = c;
     });
@@ -297,7 +306,12 @@ function paneFiles(o: DiffViewOptions) {
       const text = doc.toString();
       const saved = await saveWithOverwrite(
         (force) => saveSide(side, text, force),
-        () => confirmDialog(`${pane.title.textContent} changed on disk since it was opened. Overwrite it?`, "Overwrite", "Cancel"),
+        () =>
+          confirmDialog(
+            `${pane.title.textContent} changed on disk since it was opened. Overwrite it?`,
+            "Overwrite",
+            "Cancel",
+          ),
       );
       if (!saved) return false;
     } catch (err) {
@@ -339,7 +353,12 @@ function paneFiles(o: DiffViewOptions) {
       p.forEach((pane, i) => {
         modified[i] = new Modified(pane.view.state.doc);
         if (canSave) {
-          saveButtons[i] = paneButton(pane, "Save", `Save ${pane.title.textContent} (Ctrl+S in this pane)`, () => void save(i, "click"));
+          saveButtons[i] = paneButton(
+            pane,
+            "Save",
+            `Save ${pane.title.textContent} (Ctrl+S in this pane)`,
+            () => void save(i, "click"),
+          );
           refreshHeader(i);
         }
       });

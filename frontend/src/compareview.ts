@@ -4,7 +4,12 @@
 // differ, in the Show window's list. Opening a file shows it at A (or the
 // merge base) against B in a read-only diff window (Backend.OpenRevFile).
 
-import type { FileChange, RevCompareInfo, RevCounts, RevSide } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
+import type {
+  FileChange,
+  RevCompareInfo,
+  RevCounts,
+  RevSide,
+} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { changeListWindow, type ChangeListBackend } from "./changelist.ts";
 import { countLinks, middleText, noteText, pathsText, sideChip } from "./compare-core.ts";
 import { showError } from "./dialogs.ts";
@@ -95,9 +100,7 @@ export function renderCompareView(o: CompareViewOptions): void {
         a.append(count, ` ${l.text} ▸`);
         a.title = `Open the log of ${l.which === "ahead" ? info.aheadRange : info.behindRange}`;
         a.addEventListener("click", () => {
-          b.openLog(l.which).catch((err) =>
-            showError(`Could not open the log: ${errorMessage(err)}`),
-          );
+          b.openLog(l.which).catch((err) => showError(`Could not open the log: ${errorMessage(err)}`));
         });
         counts.append(a);
       } else {
@@ -107,8 +110,7 @@ export function renderCompareView(o: CompareViewOptions): void {
       }
     }
     const extra = [pathsText(info), noteText(info)].filter((t) => t);
-    if (extra.length)
-      counts.append(el("div", "cmp-note", "· " + extra.join(" · ")));
+    if (extra.length) counts.append(el("div", "cmp-note", "· " + extra.join(" · ")));
   };
 
   const renderHeader = (info: RevCompareInfo): void => {
@@ -125,11 +127,7 @@ export function renderCompareView(o: CompareViewOptions): void {
       }
     }
     middle.append(el("div", "cmp-arrow", "→"));
-    sides.replaceChildren(
-      sideBlock("LEFT · A", info.a),
-      middle,
-      sideBlock("RIGHT · B", info.b),
-    );
+    sides.replaceChildren(sideBlock("LEFT · A", info.a), middle, sideBlock("RIGHT · B", info.b));
     renderCounts(info);
   };
 
@@ -140,8 +138,7 @@ export function renderCompareView(o: CompareViewOptions): void {
     try {
       [info, changes] = await Promise.all([b.info(), b.changes()]);
     } catch (err) {
-      if (mine === generation)
-        showError(`Could not compare: ${errorMessage(err)}`);
+      if (mine === generation) showError(`Could not compare: ${errorMessage(err)}`);
       return;
     }
     if (mine !== generation) return;
@@ -154,8 +151,7 @@ export function renderCompareView(o: CompareViewOptions): void {
           if (mine === generation) renderCounts({ ...info, counts: c });
         })
         .catch((err) => {
-          if (mine === generation)
-            showError(`Could not count the commits: ${errorMessage(err)}`);
+          if (mine === generation) showError(`Could not count the commits: ${errorMessage(err)}`);
         });
     }
   };

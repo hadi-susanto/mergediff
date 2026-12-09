@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { RefKind } from "../bindings/github.com/hadi-susanto/mergediff/internal/githistory/models";
-import type { CommitPage, CommitRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
+import type {
+  CommitPage,
+  CommitRow,
+} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import {
   commitCopyChoices,
   commitMatches,
@@ -83,18 +86,12 @@ describe("relativeDate", () => {
 describe("metaText", () => {
   const now = new Date("2026-12-02T12:00:00Z");
   it("joins hash, author and date, and counts a merge's parents", () => {
-    assert.equal(
-      metaText(commit("a"), now),
-      "8b2f6a3 · Rina Setiawan · yesterday",
-    );
+    assert.equal(metaText(commit("a"), now), "8b2f6a3 · Rina Setiawan · yesterday");
     assert.equal(
       metaText(commit("m", { merge: true, parents: 2 }), now),
       "8b2f6a3 · Rina Setiawan · yesterday · 2 parents",
     );
-    assert.equal(
-      metaText(commit("a", { author: "" }), now),
-      "8b2f6a3 · (no author) · yesterday",
-    );
+    assert.equal(metaText(commit("a", { author: "" }), now), "8b2f6a3 · (no author) · yesterday");
   });
 });
 
@@ -196,7 +193,9 @@ describe("CommitPager", () => {
             release(fail) {
               if (fail) return reject(new Error(fail));
               const end = Math.min(rangeSize, offset + n);
-              const commits = Array.from({ length: end - offset }, (_, i) => commit(`c${offset + i}`, { hash: `h${offset + i}` }));
+              const commits = Array.from({ length: end - offset }, (_, i) =>
+                commit(`c${offset + i}`, { hash: `h${offset + i}` }),
+              );
               resolve({ commits, done: end >= rangeSize, total: -1 });
             },
           });

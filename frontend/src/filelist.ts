@@ -5,14 +5,7 @@
 // what the rows mean; the list windows configure it (through
 // listwindow.ts's makeListPanel). The logic lives in filelist-core.ts.
 
-import {
-  scrollToShow,
-  Selection,
-  splitPath,
-  visibleWindow,
-  type GroupItem,
-  type ListItem,
-} from "./filelist-core.ts";
+import { scrollToShow, Selection, splitPath, visibleWindow, type GroupItem, type ListItem } from "./filelist-core.ts";
 
 /** Height of every row in px; must match .fl-body .fl-row in styles.css. */
 export const ROW_HEIGHT = 32;

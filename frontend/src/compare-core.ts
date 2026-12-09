@@ -1,7 +1,10 @@
 // DOM-free logic of the compare window (compareview.ts): the texts of its
 // header, its count links and its revision chips.
 
-import type { RevCompareInfo, RevSide } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
+import type {
+  RevCompareInfo,
+  RevSide,
+} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { middleEllipsis } from "./filelist-core.ts";
 
 /** The longest revision name shown whole (as the backend's nameMax). */
@@ -60,9 +63,7 @@ export function middleText(info: RevCompareInfo): {
   if (!info.base) return null;
   return {
     base: info.base.short,
-    multiple: info.multipleBases
-      ? `multiple merge bases · using ${info.base.short}`
-      : "",
+    multiple: info.multipleBases ? `multiple merge bases · using ${info.base.short}` : "",
   };
 }
 
@@ -77,9 +78,7 @@ export function noteText(info: RevCompareInfo): string {
  */
 export function sideChip(s: RevSide): { text: string; kind: string } | null {
   if (s.label === s.short) return null;
-  const ref = (s.refs ?? []).find(
-    (r) => r.name === s.name || r.name.endsWith("/" + s.name),
-  );
+  const ref = (s.refs ?? []).find((r) => r.name === s.name || r.name.endsWith("/" + s.name));
   const kind = s.name === "HEAD" ? "head" : (ref?.kind ?? "branch");
   return { text: name(s.name), kind };
 }

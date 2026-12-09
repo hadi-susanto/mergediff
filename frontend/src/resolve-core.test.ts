@@ -49,7 +49,14 @@ function filter(more: Partial<ListFilter> = {}): ListFilter {
 suite("resolveItems", () => {
   it("counts the chips after the text filter", () => {
     const v = resolveItems(ROWS, filter({ text: "SRC" }));
-    assert.deepEqual([...v.chipCounts], [["all", 2], ["unresolved", 2], ["resolved", 0]]);
+    assert.deepEqual(
+      [...v.chipCounts],
+      [
+        ["all", 2],
+        ["unresolved", 2],
+        ["resolved", 0],
+      ],
+    );
     assert.equal(v.items.length, 2);
   });
   it("the Unresolved and Resolved chips keep their rows", () => {
@@ -97,8 +104,14 @@ suite("texts", () => {
       describe([row("a", { yours: "added", theirs: "added" })], { conflicts: 1, nonConflicting: 1 }),
       "Both sides added this file. 1 conflict, 1 non-conflicting change.",
     );
-    assert.equal(describe([row("a", { theirs: "deleted", state: "modifyDelete" })]), "Yours modified this file; theirs deleted it.");
-    assert.equal(describe([row("a", { yours: "deleted", state: "modifyDelete" })]), "Yours deleted this file; theirs modified it.");
+    assert.equal(
+      describe([row("a", { theirs: "deleted", state: "modifyDelete" })]),
+      "Yours modified this file; theirs deleted it.",
+    );
+    assert.equal(
+      describe([row("a", { yours: "deleted", state: "modifyDelete" })]),
+      "Yours deleted this file; theirs modified it.",
+    );
     assert.match(describe([row("a", { kind: "notUTF8", state: "binary" })]), /not valid UTF-8/);
     assert.match(describe([row("a", { state: "submodule", kind: "submodule" })]), /Submodule/);
     assert.equal(describe([row("a"), row("b", { resolved: true })]), "2 files selected, 1 unresolved.");
@@ -114,8 +127,14 @@ suite("texts", () => {
     assert.match(confirmText(3, "yours", 2) ?? "", /2 of them were edited/);
   });
   it("asks when edits could not be checked (null), even for one file", () => {
-    assert.match(confirmText(1, "yours", null) ?? "", /^Could not check whether this file was edited since Git stopped\.\n\nAccept Yours anyway\?/);
-    assert.match(confirmText(3, "theirs", null) ?? "", /^Accept Theirs for 3 files\?\n\nCould not check whether they were edited/);
+    assert.match(
+      confirmText(1, "yours", null) ?? "",
+      /^Could not check whether this file was edited since Git stopped\.\n\nAccept Yours anyway\?/,
+    );
+    assert.match(
+      confirmText(3, "theirs", null) ?? "",
+      /^Accept Theirs for 3 files\?\n\nCould not check whether they were edited/,
+    );
   });
 });
 
@@ -152,7 +171,10 @@ suite("actionsFor", () => {
     const a = actionsFor(sel, none);
     assert.equal(a.yours.label, "Accept Yours");
     assert.equal(a.merge.enabled, false);
-    assert.deepEqual(a.targets.map((r) => r.path), ["a", "c"]);
+    assert.deepEqual(
+      a.targets.map((r) => r.path),
+      ["a", "c"],
+    );
   });
   it("binary and symlink: accept only", () => {
     for (const state of ["binary", "symlink"]) {
@@ -229,10 +251,25 @@ suite("PathCache", () => {
     let asked = 0;
     const got: number[] = [];
     const fetch = async () => (asked++, 7);
-    c.ask("a", fetch, (v) => got.push(v), () => {});
-    c.ask("a", fetch, (v) => got.push(v), () => {}); // held ↓ back over a
+    c.ask(
+      "a",
+      fetch,
+      (v) => got.push(v),
+      () => {},
+    );
+    c.ask(
+      "a",
+      fetch,
+      (v) => got.push(v),
+      () => {},
+    ); // held ↓ back over a
     await tick();
-    c.ask("a", fetch, (v) => got.push(v), () => {});
+    c.ask(
+      "a",
+      fetch,
+      (v) => got.push(v),
+      () => {},
+    );
     assert.equal(asked, 1);
     assert.deepEqual(got, [7]);
     assert.equal(c.get("a"), 7);
@@ -241,7 +278,12 @@ suite("PathCache", () => {
     const c = new PathCache<number>();
     let release!: (v: number) => void;
     const got: number[] = [];
-    c.ask("a", () => new Promise((r) => (release = r)), (v) => got.push(v), () => {});
+    c.ask(
+      "a",
+      () => new Promise((r) => (release = r)),
+      (v) => got.push(v),
+      () => {},
+    );
     c.reset();
     release(1);
     await tick();
@@ -256,9 +298,19 @@ suite("PathCache", () => {
       asked++;
       throw new Error("x");
     };
-    c.ask("a", fetch, () => {}, () => failures++);
+    c.ask(
+      "a",
+      fetch,
+      () => {},
+      () => failures++,
+    );
     await tick();
-    c.ask("a", fetch, () => {}, () => failures++);
+    c.ask(
+      "a",
+      fetch,
+      () => {},
+      () => failures++,
+    );
     await tick();
     assert.equal(asked, 2);
     assert.equal(failures, 2);

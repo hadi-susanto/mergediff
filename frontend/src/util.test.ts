@@ -42,9 +42,7 @@ describe("openWindowsText", () => {
 describe("newestWins", () => {
   it("drops a slow load overtaken by a later pick", async () => {
     const gates = new Map<string, () => void>();
-    const load = newestWins(
-      (id: string) => new Promise<string>((resolve) => gates.set(id, () => resolve(id))),
-    );
+    const load = newestWins((id: string) => new Promise<string>((resolve) => gates.set(id, () => resolve(id))));
     const python = load("python"); // slow dynamic import
     const plain = load("plain");
     gates.get("plain")!();

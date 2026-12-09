@@ -91,7 +91,9 @@ const undoableChunkState = invertedEffects.of((tr) => {
   for (const e of tr.effects) {
     if (e.is(setChunk)) {
       const old = before[e.value.index];
-      inverse.push(setChunk.of({ index: e.value.index, from: old.from, to: old.to, local: old.local, remote: old.remote }));
+      inverse.push(
+        setChunk.of({ index: e.value.index, from: old.from, to: old.to, local: old.local, remote: old.remote }),
+      );
     }
   }
   return inverse;

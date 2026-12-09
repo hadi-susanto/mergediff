@@ -63,9 +63,7 @@ describe("replace all in the merge Result", () => {
   });
 
   it("is refused in a read-only pane", () => {
-    const view = fakeView(
-      EditorState.create({ doc: base, extensions: [search(), EditorState.readOnly.of(true)] }),
-    );
+    const view = fakeView(EditorState.create({ doc: base, extensions: [search(), EditorState.readOnly.of(true)] }));
     view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: "foo", replace: "z" })) });
     assert.equal(replaceAll(view as unknown as EditorView), false);
     assert.equal(view.state.doc.toString(), base);

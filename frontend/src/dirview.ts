@@ -111,10 +111,16 @@ export function progressText(p: Snapshot): string {
 
 const COLUMNS: Column<DirRow>[] = [
   badgeColumn((row) => row.entry.status),
-  { key: "file", title: "File", width: "minmax(0, 1fr)", render: (row, cell, nameOnly) => renderPath(cell, row.path, nameOnly) },
+  {
+    key: "file",
+    title: "File",
+    width: "minmax(0, 1fr)",
+    render: (row, cell, nameOnly) => renderPath(cell, row.path, nameOnly),
+  },
   linesColumn(
     (row) => linesCell(row.entry, row.stat, row.statError !== undefined),
-    (row, c) => (row.statError !== undefined && !row.stat ? `Line counts failed: ${row.statError}` : "label" in c ? c.label : ""),
+    (row, c) =>
+      row.statError !== undefined && !row.stat ? `Line counts failed: ${row.statError}` : "label" in c ? c.label : "",
   ),
   statusColumn((row) => row.entry.status),
 ];
@@ -165,7 +171,8 @@ export function renderDirView(o: DirViewOptions): void {
     emptyText: (total, filtered) =>
       total === 0 ? "Both directories are empty" : filtered ? "No files match the filter" : "No differences",
     blocked: (row) => blockedReason(row.entry, row.stat),
-    open: (row) => o.backend.open(row.path).catch((err) => showError(`Could not open ${row.path}: ${errorMessage(err)}`)),
+    open: (row) =>
+      o.backend.open(row.path).catch((err) => showError(`Could not open ${row.path}: ${errorMessage(err)}`)),
     setHint,
     rowCopyChoices: o.backend.rowCopyChoices,
     copy: o.backend.copy,
@@ -284,7 +291,12 @@ async function load(
 }
 
 /** Fills in the line counts as the backend computes them; changed() after each batch (they decide what can be opened). */
-async function loadStats(o: DirViewOptions, list: FileList<DirRow>, rows: DirRow[], changed: () => void): Promise<void> {
+async function loadStats(
+  o: DirViewOptions,
+  list: FileList<DirRow>,
+  rows: DirRow[],
+  changed: () => void,
+): Promise<void> {
   const byPath = new Map(rows.map((r) => [r.path, r]));
   for (;;) {
     let batch: StatsBatch;
@@ -318,7 +330,13 @@ function renderPathBar(host: HTMLElement, left: string, right: string): void {
   const r = el("span", "path-bar-path mono", right);
   l.title = left;
   r.title = right;
-  bar.append(el("span", "path-bar-label", "Left"), l, el("span", "path-bar-arrow", "↔"), el("span", "path-bar-label", "Right"), r);
+  bar.append(
+    el("span", "path-bar-label", "Left"),
+    l,
+    el("span", "path-bar-arrow", "↔"),
+    el("span", "path-bar-label", "Right"),
+    r,
+  );
   host.appendChild(bar);
   host.parentElement?.classList.add("toolbar-paths");
 

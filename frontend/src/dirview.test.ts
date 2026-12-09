@@ -18,7 +18,10 @@ import { applyListFilter, type ListView } from "./filelist-core.ts";
 
 /** What the directory view shows for f, with its count of unchanged files. */
 function dirItems(rows: readonly DirRow[], f: DirFilter): ListView<DirRow> & { unchanged: number } {
-  return { ...applyListFilter(dirBase(rows, f.showUnchanged), DIR_CHIPS, f, (r) => r.entry.status), unchanged: unchangedCount(rows) };
+  return {
+    ...applyListFilter(dirBase(rows, f.showUnchanged), DIR_CHIPS, f, (r) => r.entry.status),
+    unchanged: unchangedCount(rows),
+  };
 }
 import { groupTags } from "./statuscols.ts";
 
@@ -32,7 +35,10 @@ describe("blockedReason", () => {
   });
   it("errors and symlinks to directories give their note", () => {
     assert.equal(blockedReason(entry("error", { note: "permission denied" })), "permission denied");
-    assert.equal(blockedReason(entry("modified", { note: "symlink to directory, not followed" })), "symlink to directory, not followed");
+    assert.equal(
+      blockedReason(entry("modified", { note: "symlink to directory, not followed" })),
+      "symlink to directory, not followed",
+    );
   });
   it("files over 5 MB cannot be opened", () => {
     assert.equal(blockedReason(entry("added", { rightSize: 5 * 1024 * 1024 + 1 })), "larger than 5 MB");
@@ -57,7 +63,10 @@ describe("countsText", () => {
 
 describe("progressText", () => {
   it("shows both counts with thousands separators", () => {
-    assert.equal(progressText({ found: 18240, compared: 3100, done: false }), "Comparing… 18,240 files found, 3,100 compared");
+    assert.equal(
+      progressText({ found: 18240, compared: 3100, done: false }),
+      "Comparing… 18,240 files found, 3,100 compared",
+    );
   });
 });
 
@@ -67,8 +76,14 @@ function stat(more: Partial<Stat>): Stat {
 
 describe("blockedReason with line counts", () => {
   it("binary and not UTF-8 files found while counting cannot be opened", () => {
-    assert.equal(blockedReason(entry("modified"), stat({ label: "binary, differs", reason: "binary file" })), "binary file");
-    assert.equal(blockedReason(entry("modified"), stat({ label: "not UTF-8", reason: "not valid UTF-8" })), "not valid UTF-8");
+    assert.equal(
+      blockedReason(entry("modified"), stat({ label: "binary, differs", reason: "binary file" })),
+      "binary file",
+    );
+    assert.equal(
+      blockedReason(entry("modified"), stat({ label: "not UTF-8", reason: "not valid UTF-8" })),
+      "not valid UTF-8",
+    );
     assert.equal(blockedReason(entry("modified"), stat({ added: 3 })), null);
   });
 });
@@ -124,15 +139,37 @@ describe("dirItems", () => {
     const v = dirItems(rows, filter());
     assert.deepEqual(paths(v), ["a/x.txt", "b/new.ts", "gone.md", "z/bad"]);
     assert.equal(v.unchanged, 1);
-    assert.deepEqual(paths(dirItems(rows, filter({ showUnchanged: true }))), ["a/x.txt", "a/y.txt", "b/new.ts", "gone.md", "z/bad"]);
+    assert.deepEqual(paths(dirItems(rows, filter({ showUnchanged: true }))), [
+      "a/x.txt",
+      "a/y.txt",
+      "b/new.ts",
+      "gone.md",
+      "z/bad",
+    ]);
   });
 
   it("chips keep one status; counts follow the text filter", () => {
     assert.deepEqual(paths(dirItems(rows, filter({ chip: "added" }))), ["b/new.ts"]);
     const v = dirItems(rows, filter({ text: "A/" }));
     assert.deepEqual(paths(v), ["a/x.txt"]);
-    assert.deepEqual([...v.chipCounts], [["all", 1], ["modified", 1], ["added", 0], ["deleted", 0]]);
-    assert.deepEqual([...dirItems(rows, filter()).chipCounts], [["all", 4], ["modified", 1], ["added", 1], ["deleted", 1]]);
+    assert.deepEqual(
+      [...v.chipCounts],
+      [
+        ["all", 1],
+        ["modified", 1],
+        ["added", 0],
+        ["deleted", 0],
+      ],
+    );
+    assert.deepEqual(
+      [...dirItems(rows, filter()).chipCounts],
+      [
+        ["all", 4],
+        ["modified", 1],
+        ["added", 1],
+        ["deleted", 1],
+      ],
+    );
   });
 
   it("groups by directory with the root first", () => {
@@ -146,7 +183,9 @@ describe("dirItems", () => {
       "[z/]",
       "z/bad",
     ]);
-    assert.deepEqual(paths(dirItems(rows, filter({ grouped: true, collapsed: new Set(["a/"]), chip: "modified" }))), ["[a/]"]);
+    assert.deepEqual(paths(dirItems(rows, filter({ grouped: true, collapsed: new Set(["a/"]), chip: "modified" }))), [
+      "[a/]",
+    ]);
   });
 
   it("an unknown chip falls back to all", () => {
@@ -156,7 +195,12 @@ describe("dirItems", () => {
 
 describe("groupTags", () => {
   it("lists the non-zero counts in a fixed order", () => {
-    const counts = new Map([["added", 2], ["modified", 1], ["error", 1], ["deleted", 0]]);
+    const counts = new Map([
+      ["added", 2],
+      ["modified", 1],
+      ["error", 1],
+      ["deleted", 0],
+    ]);
     assert.deepEqual(groupTags(counts, ["modified", "added", "deleted", "error", "unchanged"]), [
       { status: "modified", text: "1 modified" },
       { status: "added", text: "2 added" },
@@ -186,6 +230,9 @@ describe("applyUpdates", () => {
   });
   it("reports nothing for unknown paths", () => {
     const rows = [{ path: "a.txt", entry: entry("modified", { path: "a.txt" }) }];
-    assert.equal(applyUpdates(rows, [{ entry: entry("modified", { path: "zz" }), stat: stat(0, 0) }] as EntryUpdate[]), false);
+    assert.equal(
+      applyUpdates(rows, [{ entry: entry("modified", { path: "zz" }), stat: stat(0, 0) }] as EntryUpdate[]),
+      false,
+    );
   });
 });
