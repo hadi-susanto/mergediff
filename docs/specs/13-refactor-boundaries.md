@@ -198,6 +198,17 @@ Internal only:
 3. Ask the maintainer, then set the GitHub description (step 30) with `gh repo edit --description`.
 4. **Stop.** Do not merge the PR yourself.
 
+## As built
+
+Differences from the text above, by phase.
+
+**Phase 1:**
+
+- **Step 1:** `rejectFlags` takes a `flags` value (what a command accepts); all commands now check in one order: `-o`, `--auto-apply`, `-n`, the settings flags. Before, `help`, `version` and `settings` checked `-n` or the settings flags earlier, so only a command line with two rejected flags names a different one first; every message is unchanged.
+- **Step 4:** `gitexec.Open` already existed. `gitconflict.Open` and `githistory.Open` stay as one-line wrappers because each returns its own `Repo` type. `Filtered` takes one object name (`<rev>:<path>`, `:<stage>:<path>`), not a revision and a path. `githistory.Sizes` became `gitexec.Repo.BatchCheck`.
+- **Step 2:** `session/show.go` still names the path when a file is too large (`read LEFT: src/a.go is larger than 5 MB`): `githistory.Content`'s error would name the object, with its full hash. It checks `textio.ErrTooLarge`; there is no second error type to translate.
+- **Step 6:** the "one mapping from `githistory.Commit`" part is dropped. `CommitView`, `CommitRow` and `RevSide` share seven fields; sharing them would mean an embedded struct in bound types (a change to the generated bindings) to save a few lines. `waitStopped` moved into `pending.Stop`.
+
 ## Decisions (confirmed 2026-12-09)
 
 - **D1 (step 10):** the Git sessions move into `session/history` and `session/conflicts`; the bindings' import paths for their types change with the frontend's type imports, in the same commit.
