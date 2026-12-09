@@ -1,4 +1,5 @@
 import { Clipboard, Events, Window } from "@wailsio/runtime";
+import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
 import * as Backend from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/windows";
 import { Mode, type Texts, type View } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { showError } from "./dialogs.ts";
@@ -152,6 +153,173 @@ const edgeBackend: FileEdgeBackend = {
   switchTo: (path) => Backend.SwitchFile(path),
 };
 
+/**
+ * Calls handler on a per-window event; a failure is only logged: it fails
+ * only with Window.Name, which guardClose reports.
+ */
+function listen(event: string, what: string, handler: (data: unknown) => void): void {
+  onWindowEvent(event, handler).catch((err) => console.error(`listening for ${what} failed`, err));
+}
+
+/** What every list window's backend has (each spreads it and adds its own calls). */
+const listBackendBase = {
+  rowCopyChoices: (path: string) => Backend.RowCopyChoices(path).then((c) => c ?? []),
+  copy: (text: string) => Clipboard.SetText(text),
+  setNavOrder: (rows: NavRow[]) => Backend.SetNavOrder(rows),
+  onChildSwitched,
+  openChildren: () => Backend.OpenChildren().then((p) => p ?? []),
+  guardClose,
+  quit,
+};
+
+/** The status bar's left part. */
+const setStatus = (text: string) => (document.getElementById("status-left")!.textContent = text);
+
+/** A diff or scratch window; languageLoaded follows a loaded file's language. */
+function renderDiffWindow(session: View, text: Texts, landLast: boolean, languageLoaded: (id: string) => void): Rendered {
+  const scratch = session.mode === Mode.Scratch;
+  const [leftPath = "", rightPath = ""] = session.paths ?? [];
+  const left = scratch ? { title: "Left", tooltip: "", text: "" } : paneSpec(leftPath, text.left, text.leftLabel);
+  const right = scratch ? { title: "Right", tooltip: "", text: "" } : paneSpec(rightPath, text.right, text.rightLabel);
+  return renderDiffView({
+    kind: scratch ? "scratch" : text.editable ? "files" : "readonly",
+    left: { ...left, eol: text.leftEol || text.eol },
+    right: { ...right, eol: text.rightEol || text.eol },
+    chunks: chunksOf(text),
+    compare: text.editable ? (l, r) => Backend.Compare(l, r).then((c) => (c ?? []) as unknown as MergeChunk[]) : undefined,
+    charDiffs,
+    saveSide: (side, content, force) => Backend.SaveSide(side, content, force),
+    openFile: (side) => Backend.OpenFile(side),
+    copyChoices: (side) => Backend.CopyChoices(side).then((c) => c ?? []),
+    copy: (text) => Clipboard.SetText(text),
+    languageLoaded,
+    setTitle: (title) => {
+      // The native title bar follows the window, not document.title.
+      document.title = `mergediff — ${title}`;
+      // Only logged: a stale title bar is cosmetic.
+      Window.SetTitle(document.title).catch((err) => console.error("setting the title failed", err));
+    },
+    close: () => quit(EXIT_OK),
+    guardClose,
+    setDirty: reportDirty,
+    status: setStatus,
+    setEol: (eol) => (eolText.textContent = eol),
+    edge: scratch ? undefined : edgeBackend,
+    landLast,
+  });
+}
+
+/** A merge window; null (after saying so) without its merge view. */
+function renderMergeWindow(session: View, text: Texts, landLast: boolean): Rendered | null {
+  const merge = session.merge;
+  if (!merge) {
+    showError("Nothing to merge", () => quit(EXIT_ERROR));
+    return null;
+  }
+  return renderMerge(
+    {
+      paths: session.paths ?? [],
+      base: merge.base,
+      local: text.left,
+      remote: text.right,
+      chunks: chunksOf(text),
+      initialResult: merge.initialResult,
+      autoApplied: merge.autoApplied,
+      localLabel: text.leftLabel,
+      remoteLabel: text.rightLabel,
+      editedOnDisk: merge.editedOnDisk,
+      landLast,
+    },
+    {
+      save: (result, force) => Backend.Save(result, force),
+      quit,
+      charDiffs,
+      guardClose,
+      setDirty: reportDirty,
+      copyChoices: () => Backend.CopyChoices("result").then((c) => c ?? []),
+      copy: (text) => Clipboard.SetText(text),
+      edge: edgeBackend,
+    },
+  );
+}
+
+/** The list windows, by mode; the others show text panes. */
+const listWindows: Partial<Record<Mode, (session: View, version: string) => void>> = {
+  [Mode.DirDiff]: (session, version) => {
+    const [left = "", right = ""] = session.paths ?? [];
+    renderDirView({
+      left,
+      right,
+      version,
+      backend: {
+        ...listBackendBase,
+        entries: () => Backend.DirEntries().then((e) => e ?? []),
+        progress: () => Backend.DirProgress(),
+        stats: () => Backend.DirStats(),
+        open: (path) => Backend.OpenEntry(path),
+        recheck: () => Backend.DirRecheck().then((u) => u ?? []),
+        unsavedEntries: () => Backend.UnsavedEntries().then((p) => p ?? []),
+        onEntrySaved: (handler) => listen(ENTRY_SAVED, "saved files", handler),
+      },
+    });
+  },
+  [Mode.Resolve]: (session, version) =>
+    renderResolveView({
+      repo: session.paths?.[0] ?? "",
+      version,
+      backend: {
+        ...listBackendBase,
+        conflicts: () => Backend.Conflicts(),
+        accept: (paths, side) => Backend.AcceptSide(paths, side),
+        counts: (path) => Backend.MergeCounts(path),
+        edited: (paths) => Backend.Edited(paths).then((p) => p ?? []),
+        openMerge: (path) => Backend.OpenMerge(path),
+        showChanges: (path) => Backend.ShowChanges(path),
+        unsavedMerges: () => Backend.UnsavedMerges().then((p) => p ?? []),
+        onChanged: (handler) => listen(CONFLICTS_CHANGED, "changes", handler),
+      },
+    }),
+  [Mode.Show]: (_, version) =>
+    renderShowView({
+      version,
+      backend: {
+        ...listBackendBase,
+        commit: () => Backend.ShowCommit(),
+        changes: (parent) => Backend.CommitChanges(parent).then((c) => c ?? []),
+        open: (parent, path) => Backend.OpenCommitFile(parent, path),
+      },
+    }),
+  [Mode.Log]: (_, version) =>
+    renderLogView({
+      version,
+      backend: {
+        ...listBackendBase,
+        info: () => Backend.LogInfo(),
+        commits: (offset, n) => Backend.Commits(offset, n),
+        count: () => Backend.LogCount(),
+        commit: (hash) => Backend.LogCommit(hash),
+        changes: (hash, parent) => Backend.LogChanges(hash, parent).then((c) => c ?? []),
+        openFile: (hash, parent, path) => Backend.OpenLogFile(hash, parent, path),
+        openCommit: (hash) => Backend.OpenLogShow(hash),
+        rowCopyChoices: (hash, path) => Backend.LogRowCopyChoices(hash, path).then((c) => c ?? []),
+        refresh: () => Backend.RefreshLog(),
+      },
+    }),
+  [Mode.RevCompare]: (_, version) =>
+    renderCompareView({
+      version,
+      backend: {
+        ...listBackendBase,
+        info: () => Backend.RevCompareInfo(),
+        counts: () => Backend.RevCounts(),
+        changes: () => Backend.RevChanges().then((c) => c ?? []),
+        open: (path) => Backend.OpenRevFile(path),
+        openLog: (which) => Backend.OpenRevLog(which),
+        reload: () => Backend.ReloadRevCompare(),
+      },
+    }),
+};
+
 async function main(): Promise<void> {
   const landLast = takeLandLast();
   Backend.Settings()
@@ -167,119 +335,9 @@ async function main(): Promise<void> {
     return;
   }
   document.title = `mergediff — ${session.title}`;
-  if (session.mode === Mode.DirDiff) {
-    const [left = "", right = ""] = session.paths ?? [];
-    renderDirView({
-      left,
-      right,
-      version,
-      backend: {
-        entries: () => Backend.DirEntries().then((e) => e ?? []),
-        progress: () => Backend.DirProgress(),
-        stats: () => Backend.DirStats(),
-        open: (path) => Backend.OpenEntry(path),
-        rowCopyChoices: (path) => Backend.RowCopyChoices(path).then((c) => c ?? []),
-        copy: (text) => Clipboard.SetText(text),
-        setNavOrder: (rows) => Backend.SetNavOrder(rows),
-        onChildSwitched,
-        quit,
-        recheck: () => Backend.DirRecheck().then((u) => u ?? []),
-        unsavedEntries: () => Backend.UnsavedEntries().then((p) => p ?? []),
-        openChildren: () => Backend.OpenChildren().then((p) => p ?? []),
-        guardClose,
-        onEntrySaved: (handler) => {
-          // Only logged: it fails only with Window.Name, which guardClose reports.
-          onWindowEvent(ENTRY_SAVED, handler).catch((err) => console.error("listening for saved files failed", err));
-        },
-      },
-    });
-    return;
-  }
-  if (session.mode === Mode.Resolve) {
-    renderResolveView({
-      repo: session.paths?.[0] ?? "",
-      version,
-      backend: {
-        conflicts: () => Backend.Conflicts(),
-        accept: (paths, side) => Backend.AcceptSide(paths, side),
-        counts: (path) => Backend.MergeCounts(path),
-        edited: (paths) => Backend.Edited(paths).then((p) => p ?? []),
-        openMerge: (path) => Backend.OpenMerge(path),
-        showChanges: (path) => Backend.ShowChanges(path),
-        rowCopyChoices: (path) => Backend.RowCopyChoices(path).then((c) => c ?? []),
-        setNavOrder: (rows) => Backend.SetNavOrder(rows),
-        onChildSwitched,
-        unsavedMerges: () => Backend.UnsavedMerges().then((p) => p ?? []),
-        openChildren: () => Backend.OpenChildren().then((p) => p ?? []),
-        copy: (text) => Clipboard.SetText(text),
-        onChanged: (handler) => {
-          // Only logged: it fails only with Window.Name, which guardClose reports.
-          onWindowEvent(CONFLICTS_CHANGED, handler).catch((err) => console.error("listening for changes failed", err));
-        },
-        guardClose,
-        quit,
-      },
-    });
-    return;
-  }
-  if (session.mode === Mode.Show) {
-    renderShowView({
-      version,
-      backend: {
-        commit: () => Backend.ShowCommit(),
-        changes: (parent) => Backend.CommitChanges(parent).then((c) => c ?? []),
-        open: (parent, path) => Backend.OpenCommitFile(parent, path),
-        rowCopyChoices: (path) => Backend.RowCopyChoices(path).then((c) => c ?? []),
-        copy: (text) => Clipboard.SetText(text),
-        setNavOrder: (rows) => Backend.SetNavOrder(rows),
-        onChildSwitched,
-        openChildren: () => Backend.OpenChildren().then((p) => p ?? []),
-        guardClose,
-        quit,
-      },
-    });
-    return;
-  }
-  if (session.mode === Mode.Log) {
-    renderLogView({
-      version,
-      backend: {
-        info: () => Backend.LogInfo(),
-        commits: (offset, n) => Backend.Commits(offset, n),
-        count: () => Backend.LogCount(),
-        commit: (hash) => Backend.LogCommit(hash),
-        changes: (hash, parent) => Backend.LogChanges(hash, parent).then((c) => c ?? []),
-        openFile: (hash, parent, path) => Backend.OpenLogFile(hash, parent, path),
-        openCommit: (hash) => Backend.OpenLogShow(hash),
-        rowCopyChoices: (hash, path) => Backend.LogRowCopyChoices(hash, path).then((c) => c ?? []),
-        refresh: () => Backend.RefreshLog(),
-        copy: (text) => Clipboard.SetText(text),
-        openChildren: () => Backend.OpenChildren().then((p) => p ?? []),
-        guardClose,
-        quit,
-      },
-    });
-    return;
-  }
-  if (session.mode === Mode.RevCompare) {
-    renderCompareView({
-      version,
-      backend: {
-        info: () => Backend.RevCompareInfo(),
-        counts: () => Backend.RevCounts(),
-        changes: () => Backend.RevChanges().then((c) => c ?? []),
-        open: (path) => Backend.OpenRevFile(path),
-        openLog: (which) => Backend.OpenRevLog(which),
-        reload: () => Backend.ReloadRevCompare(),
-        rowCopyChoices: (path) => Backend.RowCopyChoices(path).then((c) => c ?? []),
-        copy: (text) => Clipboard.SetText(text),
-        setNavOrder: (rows) => Backend.SetNavOrder(rows),
-        onChildSwitched,
-        openChildren: () => Backend.OpenChildren().then((p) => p ?? []),
-        guardClose,
-        quit,
-      },
-    });
+  const list = listWindows[session.mode];
+  if (list) {
+    list(session, version);
     return;
   }
   // Diff, scratch and merge windows show text panes.
@@ -288,73 +346,13 @@ async function main(): Promise<void> {
     showError(`Nothing to show for a ${session.mode} window`, () => quit(EXIT_ERROR));
     return;
   }
-  let rendered: Rendered;
   let languageLoaded: (id: string) => void = () => {};
-  if (session.mode === Mode.Diff || session.mode === Mode.Scratch) {
-    const scratch = session.mode === Mode.Scratch;
-    const kind = scratch ? "scratch" : text.editable ? "files" : "readonly";
-    const [leftPath = "", rightPath = ""] = session.paths ?? [];
-    const left = scratch ? { title: "Left", tooltip: "", text: "" } : paneSpec(leftPath, text.left, text.leftLabel);
-    const right = scratch ? { title: "Right", tooltip: "", text: "" } : paneSpec(rightPath, text.right, text.rightLabel);
-    rendered = renderDiffView({
-      kind,
-      left: { ...left, eol: text.leftEol || text.eol },
-      right: { ...right, eol: text.rightEol || text.eol },
-      chunks: chunksOf(text),
-      compare: text.editable ? (l, r) => Backend.Compare(l, r).then((c) => (c ?? []) as unknown as MergeChunk[]) : undefined,
-      charDiffs,
-      saveSide: (side, content, force) => Backend.SaveSide(side, content, force),
-      openFile: (side) => Backend.OpenFile(side),
-      copyChoices: (side) => Backend.CopyChoices(side).then((c) => c ?? []),
-      copy: (text) => Clipboard.SetText(text),
-      languageLoaded: (id) => languageLoaded(id),
-      setTitle: (title) => {
-        // The native title bar follows the window, not document.title.
-        document.title = `mergediff — ${title}`;
-        // Only logged: a stale title bar is cosmetic.
-        Window.SetTitle(document.title).catch((err) => console.error("setting the title failed", err));
-      },
-      close: () => quit(EXIT_OK),
-      guardClose,
-      setDirty: reportDirty,
-      status: (text) => (document.getElementById("status-left")!.textContent = text),
-      setEol: (eol) => (eolText.textContent = eol),
-      edge: scratch ? undefined : edgeBackend,
-      landLast,
-    });
-  } else {
-    const merge = session.merge;
-    if (!merge) {
-      showError("Nothing to merge", () => quit(EXIT_ERROR));
-      return;
-    }
-    rendered = renderMerge(
-      {
-        paths: session.paths ?? [],
-        base: merge.base,
-        local: text.left,
-        remote: text.right,
-        chunks: chunksOf(text),
-        initialResult: merge.initialResult,
-        autoApplied: merge.autoApplied,
-        localLabel: text.leftLabel,
-        remoteLabel: text.rightLabel,
-        editedOnDisk: merge.editedOnDisk,
-        landLast,
-      },
-      {
-        save: (result, force) => Backend.Save(result, force),
-        quit,
-        charDiffs,
-        guardClose,
-        setDirty: reportDirty,
-        copyChoices: () => Backend.CopyChoices("result").then((c) => c ?? []),
-        copy: (text) => Clipboard.SetText(text),
-        edge: edgeBackend,
-      },
-    );
-  }
-  document.getElementById("status-left")!.textContent = rendered.status;
+  const rendered =
+    session.mode === Mode.Merge
+      ? renderMergeWindow(session, text, landLast)
+      : renderDiffWindow(session, text, landLast, (id) => languageLoaded(id));
+  if (!rendered) return;
+  setStatus(rendered.status);
   languageLoaded = installLanguage(rendered, text, version);
 }
 
