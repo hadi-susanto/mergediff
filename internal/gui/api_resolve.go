@@ -2,6 +2,7 @@ package gui
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/hadi-susanto/mergediff/internal/session/conflicts"
 )
@@ -70,4 +71,38 @@ func (w *Windows) Edited(ctx context.Context, paths []string) ([]string, error) 
 		return nil, err
 	}
 	return res.Edited(paths)
+}
+
+// acceptSide resolves paths from window parent's resolve session, unless
+// one of them is open (or opening) in a merge window.
+// While it runs, those files' merge windows cannot open (errAccepting).
+func (w *Windows) acceptSide(parent string, win *window, paths []string, side string) (conflicts.ConflictList, error) {
+	w.mu.Lock()
+	for _, p := range paths {
+		k := childKey{parent, mergeKey(p)}
+		if w.childLocked(parent, k.key) != nil || w.opening[k] > 0 {
+			w.mu.Unlock()
+			return conflicts.ConflictList{}, fmt.Errorf("%s: %w", p, errMergeOpen)
+		}
+		if w.accepting[k] {
+			w.mu.Unlock()
+			return conflicts.ConflictList{}, fmt.Errorf("%s: %w", p, errAccepting)
+		}
+	}
+	for _, p := range paths {
+		w.accepting[childKey{parent, mergeKey(p)}] = true
+	}
+	w.mu.Unlock()
+	defer func() {
+		w.mu.Lock()
+		for _, p := range paths {
+			delete(w.accepting, childKey{parent, mergeKey(p)})
+		}
+		w.mu.Unlock()
+	}()
+	res, err := as[*conflicts.ResolveSession](win, "AcceptSide")
+	if err != nil {
+		return conflicts.ConflictList{}, err
+	}
+	return res.Accept(paths, side)
 }
