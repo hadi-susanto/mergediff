@@ -24,11 +24,12 @@ func (h Help) Run(env Env) (int, error) {
 
 // helpTopics are the topics "mergediff help TOPIC" knows.
 var helpTopics = map[string]string{
-	"settings": settingsUsage,
-	"resolve":  resolveUsage,
-	"show":     showUsage,
-	"log":      logUsage,
-	"compare":  compareUsage,
+	"settings":   settingsUsage,
+	"resolve":    resolveUsage,
+	"show":       showUsage,
+	"log":        logUsage,
+	"compare":    compareUsage,
+	"completion": completionUsage,
 }
 
 // helpFlags: help prints its topic whatever --help says, and takes no

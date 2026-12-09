@@ -20,18 +20,19 @@ var Usage = `Usage:
   mergediff compare A [B] [-- PATH...]                    compare two Git revisions: the files that differ
   mergediff settings [list | get KEY | set KEY VALUE | unset KEY | path]
                                                           view or change saved settings
+  mergediff completion bash|zsh                           print a shell completion script
   mergediff help [COMMAND]                                this help, or one command's help
   mergediff version | --version                           print the version
   mergediff --help
 
-help, version, settings, resolve, show, log and compare are reserved words: as the
-first path they name a command. For a file with one of these names, put -- before the
-paths (preferred) or write ./NAME; options go before --:
+help, version, settings, resolve, show, log, compare and completion are reserved
+words: as the first path they name a command. For a file with one of these names,
+put -- before the paths (preferred) or write ./NAME; options go before --:
   mergediff -- help other.txt
   mergediff -o MERGED -- help local remote
 
 mergediff help COMMAND (or COMMAND --help) describes one command in full:
-resolve, show, log, compare or settings.
+resolve, show, log, compare, settings or completion.
 
 Options:
   -o, --output MERGED   file the merge result is written to (required for a merge)

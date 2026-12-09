@@ -1,0 +1,221 @@
+# bash completion for mergediff, printed by "mergediff completion bash".
+# Load it with:  source <(mergediff completion bash)
+# Generate it again after upgrading mergediff (new commands, options or
+# settings). Works with bash 3.2 and later, with or without the
+# bash-completion package.
+
+# _mergediff_in WORD LIST: whether WORD is one of the words of LIST.
+_mergediff_in() {
+  case " $2 " in *" $1 "*) return 0 ;; esac
+  return 1
+}
+
+# _mergediff_words LIST: adds the words of LIST that start with $cur.
+_mergediff_words() {
+  local w
+  for w in $1; do
+    case "$w" in "$cur"*) COMPREPLY[${#COMPREPLY[@]}]=$w ;; esac
+  done
+}
+
+# _mergediff_refs: the revisions of the repository containing the current
+# directory, one per line; nothing outside a working tree or without git.
+_mergediff_refs() {
+  local dir h
+  dir=$(git rev-parse --git-dir 2>/dev/null) || return 0
+  for h in HEAD FETCH_HEAD ORIG_HEAD MERGE_HEAD; do
+    [ -f "$dir/$h" ] && echo "$h"
+  done
+  git for-each-ref --format='%(refname:short)' refs/heads refs/remotes refs/tags 2>/dev/null
+}
+
+# _mergediff_revs [range]: adds the revisions that complete $cur; with
+# "range", the part after ".." or "..." of A..B / A...B.
+_mergediff_revs() {
+  local prefix="" word=$cur ref
+  case "$cur" in
+    ^* | *:* | *@\{*) return 0 ;;
+  esac
+  if [ "$1" = range ]; then
+    case "$cur" in
+      *...*) prefix="${cur%%...*}..." word=${cur#*...} ;;
+      *..*) prefix="${cur%%..*}.." word=${cur#*..} ;;
+    esac
+  fi
+  while IFS= read -r ref; do
+    [ -n "$ref" ] || continue
+    case "$ref" in "$word"*) COMPREPLY[${#COMPREPLY[@]}]=$prefix$ref ;; esac
+  done <<EOF
+$(_mergediff_refs)
+EOF
+}
+
+# _mergediff_conflicts: adds the conflicted paths under the current
+# directory that start with $cur, relative to it.
+_mergediff_conflicts() {
+  local p
+  if type compopt >/dev/null 2>&1; then
+    compopt -o filenames 2>/dev/null
+  fi
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    case "$p" in "$cur"*) ;; *) continue ;; esac
+    if ! type compopt >/dev/null 2>&1; then
+      p=$(printf '%q' "$p")
+    fi
+    COMPREPLY[${#COMPREPLY[@]}]=$p
+  done <<EOF
+$(git -c core.quotepath=off diff --name-only --diff-filter=U --relative 2>/dev/null | sort -u)
+EOF
+}
+
+# _mergediff_files_too: adds the file names that start with $cur, next to
+# the words already in COMPREPLY.
+_mergediff_files_too() {
+  local f
+  if type compopt >/dev/null 2>&1; then
+    compopt -o filenames 2>/dev/null
+  fi
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    if ! type compopt >/dev/null 2>&1 && [ -d "$f" ]; then
+      f="$f/"
+    fi
+    COMPREPLY[${#COMPREPLY[@]}]=$f
+  done <<EOF
+$(compgen -f -- "$cur")
+EOF
+}
+
+_mergediff() {
+  local cur=${COMP_WORDS[COMP_CWORD]} prev="" flag=""
+  local value_flags="{{words .ValueFlags}}"
+  local i=1 w sub="" npos=0 pos1="" pos2=""
+  COMPREPLY=()
+
+  # The words before the cursor: the subcommand (the first positional, if
+  # it is a reserved word), the positionals after it, and "--". bash splits
+  # --KEY=VALUE into "--KEY" "=" "VALUE".
+  while [ "$i" -lt "$COMP_CWORD" ]; do
+    w=${COMP_WORDS[i]}
+    case "$w" in
+      --)
+        return 0 # after "--" only file names (readline's own completion)
+        ;;
+      =)
+        i=$((i + 2))
+        continue
+        ;;
+      -*)
+        if _mergediff_in "$w" "$value_flags"; then
+          if [ "${COMP_WORDS[i + 1]}" = "=" ]; then
+            i=$((i + 3))
+          else
+            i=$((i + 2))
+          fi
+          continue
+        fi
+        ;;
+      *)
+        if [ -z "$sub" ] && [ "$npos" -eq 0 ] && _mergediff_in "$w" "{{words .Subcommands}}"; then
+          sub=$w
+        else
+          npos=$((npos + 1))
+          [ "$npos" -eq 1 ] && pos1=$w
+          [ "$npos" -eq 2 ] && pos2=$w
+        fi
+        ;;
+    esac
+    i=$((i + 1))
+  done
+
+  # The value of a flag: --KEY VALUE, --KEY=VALUE, --KEY= (cursor after "=").
+  [ "$COMP_CWORD" -ge 1 ] && prev=${COMP_WORDS[COMP_CWORD - 1]}
+  if [ "$cur" = "=" ] && _mergediff_in "$prev" "$value_flags"; then
+    flag=$prev cur=""
+  elif [ "$prev" = "=" ] && [ "$COMP_CWORD" -ge 2 ] && _mergediff_in "${COMP_WORDS[COMP_CWORD - 2]}" "$value_flags"; then
+    flag=${COMP_WORDS[COMP_CWORD - 2]}
+  elif _mergediff_in "$prev" "$value_flags"; then
+    flag=$prev
+  fi
+  if [ -n "$flag" ]; then
+    case "$flag" in
+{{- range .SettingFlags}}
+      --{{.Key}}) _mergediff_words "{{words .Values}}" ;;
+{{- end}}
+    esac
+    return 0 # a file (readline's own completion) or a number
+  fi
+
+  case "$cur" in
+    -*)
+      case "$sub" in
+        "") _mergediff_words "{{words .TopFlags}}" ;;
+{{- range .Commands}}
+        {{.Name}}) _mergediff_words "{{words .Flags}}" ;;
+{{- end}}
+      esac
+      return 0
+      ;;
+  esac
+
+  case "$sub" in
+    "")
+      # The first word: a command, or a file. A path is only a file.
+      if [ "$npos" -eq 0 ]; then
+        case "$cur" in
+          */* | \~*) return 0 ;;
+        esac
+        _mergediff_words "{{words .Subcommands}}"
+        [ "${#COMPREPLY[@]}" -gt 0 ] && _mergediff_files_too
+      fi
+      ;;
+    help)
+      [ "$npos" -eq 0 ] && _mergediff_words "{{words .HelpTopics}}"
+      ;;
+    completion)
+      [ "$npos" -eq 0 ] && _mergediff_words "{{words .Shells}}"
+      ;;
+    settings)
+      case "$npos" in
+        0) _mergediff_words "{{words .SettingsCommands}}" ;;
+        1)
+          case "$pos1" in
+            get | set | unset) _mergediff_words "{{range .Settings}}{{.Key}} {{end}}" ;;
+          esac
+          ;;
+        2)
+          if [ "$pos1" = set ]; then
+            case "$pos2" in
+{{- range .Settings}}
+              {{.Key}}) _mergediff_words "{{words .Values}}" ;;
+{{- end}}
+            esac
+          fi
+          ;;
+      esac
+      ;;
+    show)
+      [ "$npos" -eq 0 ] && _mergediff_revs
+      ;;
+    log)
+      [ "$npos" -eq 0 ] && _mergediff_revs range
+      ;;
+    compare)
+      if [ "$npos" -eq 0 ]; then
+        _mergediff_revs range
+      elif [ "$npos" -eq 1 ]; then
+        case "$pos1" in
+          *..*) ;;
+          *) _mergediff_revs ;;
+        esac
+      fi
+      ;;
+    resolve)
+      _mergediff_conflicts
+      ;;
+  esac
+  return 0
+}
+
+complete -o bashdefault -o default -F _mergediff mergediff

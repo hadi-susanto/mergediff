@@ -3,6 +3,7 @@ package command
 import (
 	"bytes"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -80,10 +81,11 @@ func writeFile(t *testing.T, dir, name, content string) string {
 
 // commandFlags is every command's flags value, by command word ("" is the
 // command line without a subcommand).
-var commandFlags = map[string]flags{
-	"": windowFlags, "help": helpFlags, "version": versionFlags, "settings": settingsFlags,
-	"resolve": resolveFlags, "show": showFlags, "log": logFlags, "compare": compareFlags,
-}
+var commandFlags = func() map[string]flags {
+	m := maps.Clone(subcommandFlags)
+	m[""] = windowFlags
+	return m
+}()
 
 // TestFlagsAcceptsEveryFlag checks every command's flags value answers for
 // every flag of cliargs (accepts panics on one it does not handle) and that
@@ -125,14 +127,15 @@ func flagArgs(fl cliargs.FlagInfo) []string {
 func TestFlagsMatchSelect(t *testing.T) {
 	// args a command is valid with, before the flag under test.
 	valid := map[string][]string{
-		"":         {"b", "l", "r", "-o", "m"}, // a merge takes every window flag
-		"help":     {"help"},
-		"version":  {"version"},
-		"settings": {"settings", "path"},
-		"resolve":  {"resolve"},
-		"show":     {"show"},
-		"log":      {"log"},
-		"compare":  {"compare", "main"},
+		"":           {"b", "l", "r", "-o", "m"}, // a merge takes every window flag
+		"help":       {"help"},
+		"version":    {"version"},
+		"settings":   {"settings", "path"},
+		"resolve":    {"resolve"},
+		"show":       {"show"},
+		"log":        {"log"},
+		"compare":    {"compare", "main"},
+		"completion": {"completion", "bash"},
 	}
 	for word, f := range commandFlags {
 		for _, fl := range cliargs.Flags() {

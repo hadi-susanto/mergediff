@@ -182,8 +182,11 @@ func TestSelectReservedWords(t *testing.T) {
 			t.Errorf("a %s = %#v, %v; want a diff", word, cmd, err)
 		}
 		alone := []string{word}
-		if word == "compare" { // needs a revision
+		switch word { // needs an argument
+		case "compare":
 			alone = append(alone, "main")
+		case "completion":
+			alone = append(alone, "bash")
 		}
 		if cmd, err := Select(parse(t, alone...)); err != nil {
 			t.Errorf("%s alone: %v", word, err)

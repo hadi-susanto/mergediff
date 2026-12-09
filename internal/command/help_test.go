@@ -14,7 +14,7 @@ func TestUsageListsSettingsFlags(t *testing.T) {
 }
 
 func TestUsageExplainsReservedWords(t *testing.T) {
-	for _, want := range []string{"help, version, settings, resolve, show, log and compare are reserved words", "mergediff -- help other.txt", "mergediff -o MERGED -- help local remote"} {
+	for _, want := range []string{"help, version, settings, resolve, show, log, compare and completion are reserved\nwords", "mergediff -- help other.txt", "mergediff -o MERGED -- help local remote"} {
 		if !strings.Contains(Usage, want) {
 			t.Errorf("usage is missing %q", want)
 		}
@@ -66,7 +66,7 @@ func TestHelpErrors(t *testing.T) {
 		args []string
 		msg  string
 	}{
-		{[]string{"help", "nope"}, `unknown help topic "nope" (known: compare, log, resolve, settings, show)`},
+		{[]string{"help", "nope"}, `unknown help topic "nope" (known: compare, completion, log, resolve, settings, show)`},
 		{[]string{"help", "settings", "resolve"}, "help takes at most one topic, got 2"},
 		{[]string{"help", "-o", "m"}, "-o is not valid with help"},
 		{[]string{"help", "--auto-apply"}, "--auto-apply is not valid with help"},
