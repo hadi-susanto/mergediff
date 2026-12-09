@@ -238,6 +238,11 @@ Differences from the text above, by phase.
 - **Step 27:** Prettier is pinned at **3.10.1**, not 3.10.2: `frontend/.npmrc`'s `min-release-age = 7` refuses 3.10.2 (released 2026-12-03) until 2026-12-10. Confirmed with the user 2026-12-09; a later bump goes in its own commit. Tooling (`build: Prettier for the frontend`) and the reformat (`style(frontend): …`, formatting only) are separate commits. `make check` runs `format-check`; `docs/release.md` lists `format` and `format-check`.
 - **Step 28:** `registry.go`'s "saved saved" and the old `openChildren` comment went with step 8's rewrite; the `nav.go` / `api.go` line numbers moved with steps 8 and 12, and the comments meant are `NavRow`, `rowCopyChooser` and `RowCopyChoices`.
 
+**Phase 6:**
+
+- **Step 29:** most of `docs/architecture.md` (file map, Bound API files, the capability and child-kind tables) was updated with each step; this step added the list panel to "List windows" and the Phase 4 helpers to the file map. CLAUDE.md's old "Out of scope" sentence on VCS features and the read-only history views is folded into the scope rule; what stays lists only what the rule does not cover.
+- **Step 30:** GIT.md's introduction also says what `resolve` writes.
+
 ## Decisions (confirmed 2026-12-09)
 
 - **D1 (step 10):** the Git sessions move into `session/history` and `session/conflicts`; the bindings' import paths for their types change with the frontend's type imports, in the same commit.
