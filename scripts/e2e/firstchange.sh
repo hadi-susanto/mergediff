@@ -30,7 +30,7 @@ line() { sed -n "${2}p" "$1"; }
 lines "$WORK/base.txt"
 lines "$WORK/local.txt" "100:local 100" "200:local 200"
 lines "$WORK/remote.txt" "200:remote 200" "300:remote 300"
-TITLE="mergediff — out.txt"
+TITLE="out.txt · Merge — mergediff"
 
 section "merge: opens on the first unresolved conflict"
 start_app "$WORK/base.txt" "$WORK/local.txt" "$WORK/remote.txt" -o "$WORK/out.txt"
@@ -56,7 +56,7 @@ check "the other change is applied" test "$(line "$WORK/out.txt" 300)" = "remote
 section "diff: opens on the first change, right pane focused"
 lines "$WORK/left.txt"
 lines "$WORK/right.txt" "200:changed 200" "300:changed 300"
-TITLE="mergediff — left.txt ↔ right.txt"
+TITLE="left.txt ↔ right.txt · Diff — mergediff"
 start_app "$WORK/left.txt" "$WORK/right.txt"
 ui wait sleep 1
 focus "$TITLE"

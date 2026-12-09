@@ -9,7 +9,7 @@ source "$(dirname "$0")/lib.sh"
 
 printf 'one\ntwo\nthree\nfour\nfive\nsix\nseven\n' >"$WORK/a.txt"
 printf 'one\nTWO\nthree\nfive\nsix\nnew\nseven\n' >"$WORK/b.txt" # modified, deleted, added
-TITLE="mergediff — a.txt ↔ b.txt"
+TITLE="a.txt ↔ b.txt · Diff — mergediff"
 
 section "diff of files: one band per change"
 start_app "$WORK/a.txt" "$WORK/b.txt"
@@ -35,8 +35,8 @@ check "closing with nothing unsaved exits 0" test $RC -eq 0
 section "scratch: bands appear with the first comparison"
 start_app
 ui wait sleep 1
-focus "mergediff — scratch"
-read -r X Y W H <<<"$(geometry "mergediff — scratch")"
+focus "Scratch — mergediff"
+read -r X Y W H <<<"$(geometry "Scratch — mergediff")"
 check "no connectors before there is a comparison" ui find "0 connectors"
 ui clickat $((X + W / 4)) $((Y + H / 2)) type "alpha" key Return type "beta" key Return
 ui clickat $((X + W * 3 / 4)) $((Y + H / 2)) type "alpha" key Return type "BETA" key Return

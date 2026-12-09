@@ -15,7 +15,7 @@ pick() { ui click "$1" click "$2"; }
 section "diff window: detection and picker"
 start_app "$WORK/deploy-old" "$WORK/deploy-new"
 ui wait sleep 1
-focus "mergediff — deploy-old ↔ deploy-new"
+focus "deploy-old ↔ deploy-new · Diff — mergediff"
 check "a shebang makes it Shell" has "Shell"
 pick Shell Go
 check "picking Go updates the status bar" has "Go"
@@ -34,7 +34,7 @@ check "Esc closes the diff (exit 0)" test $RC -eq 0
 section "scratch window: picker"
 start_app
 ui wait sleep 1
-focus "mergediff — scratch"
+focus "Scratch — mergediff"
 check "scratch starts as plain text" has "Plain text"
 pick "Plain text" Python
 check "picking Python" has "Python"
@@ -48,7 +48,7 @@ printf 'a\nlocal\n' >"$WORK/local.txt"
 printf 'a\nremote\n' >"$WORK/remote.txt"
 start_app "$WORK/base.txt" "$WORK/local.txt" "$WORK/remote.txt" -o "$WORK/out.txt"
 ui wait sleep 1
-focus "mergediff — out.txt"
+focus "out.txt · Merge — mergediff"
 check ".txt is plain text" has "Plain text"
 pick "Plain text" YAML
 check "the merge window has the picker" has "YAML"

@@ -6,7 +6,7 @@ source "$(dirname "$0")/lib.sh"
 CONF=$XDG_CONFIG_HOME/mergediff/config.toml
 printf 'one\ntwo\n' >"$WORK/a.txt"
 printf 'one\nTWO\n' >"$WORK/b.txt"
-TITLE="mergediff — a.txt ↔ b.txt"
+TITLE="a.txt ↔ b.txt · Diff — mergediff"
 
 section "settings command"
 check "path is under XDG_CONFIG_HOME" test "$("$BIN" settings path)" = "$CONF"

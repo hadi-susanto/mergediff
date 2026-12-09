@@ -15,7 +15,7 @@ remote = base[:290] + ["CONFLICT remote\n"] + base[291:]
 for name, lines in (("base", base), ("local", local), ("remote", remote)):
     open(f"{d}/{name}.txt", "w").write("".join(lines))
 EOF
-TITLE="mergediff — out.txt"
+TITLE="out.txt · Merge — mergediff"
 
 section "merge window: search"
 start_app "$WORK/base.txt" "$WORK/local.txt" "$WORK/remote.txt" -o "$WORK/out.txt"
@@ -61,7 +61,7 @@ check "only that line changed" test "$(grep -c REPLACED "$WORK/out.txt")" -eq 1
 section "diff window: search"
 start_app "$WORK/base.txt" "$WORK/remote.txt"
 ui wait sleep 1
-focus "mergediff — base.txt ↔ remote.txt"
+focus "base.txt ↔ remote.txt · Diff — mergediff"
 ui key ctrl+f
 check "Ctrl+F works in a diff window" has "next"
 ui key Escape

@@ -15,8 +15,8 @@ start_app "$L/base.go" "$L/local.go" "$L/remote.go" -o "$L/out.go"
 ui wait
 t1=$(now)
 check "interactive within 10 s ($(secs "$t0" "$t1") s)" within "$t0" "$t1" 10
-focus "mergediff — out.go"
-read -r X Y W H <<<"$(wmctrl -lG | grep 'mergediff — out.go' | awk '{print $3, $4, $5, $6}')"
+focus "out.go · Merge — mergediff"
+read -r X Y W H <<<"$(wmctrl -lG | grep 'out.go · Merge — mergediff' | awk '{print $3, $4, $5, $6}')"
 
 # 200 wheel notches 30 ms apart (~6 s of input) through the Result pane,
 # then the UI must answer promptly: no backlog of unprocessed scrolling.
@@ -52,7 +52,7 @@ t1=$(now)
 # Includes starting the window (~1 s); the comparison itself is held to
 # 1 s by TestCompareLargeTreeIsFast.
 check "list shown within 3 s of starting ($(secs "$t0" "$t1") s)" within "$t0" "$t1" 3
-focus "mergediff — Compare directories"
+focus "left ↔ right · Folders — mergediff"
 ui key End key Escape
 finish_app
 check "closing the list exits 0" test $RC -eq 0

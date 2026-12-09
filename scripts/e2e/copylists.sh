@@ -16,7 +16,7 @@ all_changes() { ui dump | grep -qF "'All changes $1'"; }
 
 WORK=$(realpath "$WORK") # paths are copied with symlinks resolved
 SAMPLES=$(realpath "$ROOT/testdata/dev/dirdiff")
-LIST="mergediff — Compare directories"
+LIST="left ↔ right · Folders — mergediff"
 # Row i of the directory list (0-based) is at y = 108 + 32 i + 16 in the window.
 row_y() { echo $((108 + 32 * $1 + 16)); }
 # Rows, sorted by path: 0 docs/latin1.txt, 1 docs/notes.txt,
@@ -93,7 +93,7 @@ finish_app
 check "closing the list: git difftool exits 0" test $RC -eq 0
 
 section "Conflicts window"
-RLIST="mergediff — Resolve conflicts"
+RLIST="· Conflicts — mergediff"
 # Row i of the Conflicts list is at y = 125 + 32 i + 16 (resolve.sh's rows).
 rrow_y() { echo $((125 + 32 * $1 + 16)); }
 STRIPE=src/main/java/com/example/shop/payment/gateway/internal/StripePaymentGatewayAdapter.java

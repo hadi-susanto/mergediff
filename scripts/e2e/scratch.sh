@@ -4,7 +4,7 @@
 # refused (a dialog on a click, the status bar only for Ctrl+S).
 set -u
 source "$(dirname "$0")/lib.sh"
-TITLE="mergediff — scratch"
+TITLE="Scratch — mergediff"
 
 section "scratch diff"
 start_app

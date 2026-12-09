@@ -76,7 +76,7 @@ cli resolve -n 3
 check "-n with another command: usage error" bash -c "test $RC -eq 2 && grep -qF -- '-n is only valid with log' '$WORK/err'"
 
 section "the window: commits and the selected commit"
-LIST="mergediff — History · shop"
+LIST="shop · History — mergediff"
 start_app log
 ui wait find "Merge branch 'topic-300'"
 check "the window is titled History and the repository" titled "$LIST"
@@ -91,7 +91,7 @@ check "↓ selects the next commit and shows it" ui find "Topic 300: step 2" fin
 section "a file window"
 focus "$LIST"
 ui key Right key Home key Return
-FILE="mergediff — src/main/java/shop/topic/Topic300.java · $STEP2"
+FILE="src/main/java/shop/topic/Topic300.java @ $STEP2 · Diff — mergediff"
 check "→ then Enter opens the file in its own window" window_appears "$FILE"
 check "two windows" test "$(app_windows)" -eq 2
 
@@ -100,17 +100,17 @@ focus "$LIST"
 ui key Left key Down key Down key Down sleep 0.5
 check "the commit with two files" ui find "Log the gateway's request id (#298)" find "All changes 2"
 ui key ctrl+Return
-SHOW="mergediff — Show $C298 · shop"
+SHOW="$C298 · shop · Commit — mergediff"
 check "Ctrl+Enter opens the commit in a Show window" window_appears "$SHOW"
 focus "$SHOW"
 ui wait find "All changes 2"
 ui key Home key Return
-check "the Show window opens its file" window_appears "mergediff — README.md · $C298"
-focus "mergediff — README.md · $C298"
+check "the Show window opens its file" window_appears "README.md @ $C298 · Diff — mergediff"
+focus "README.md @ $C298 · Diff — mergediff"
 ui sleep 1 key F7
 check "F7 at the last change names the Show window's next file" ui find "again to go to the next file" find "RequestId.java"
 ui key F7
-check "a second F7 switches to it" titled "mergediff — src/main/java/shop/payment/RequestId.java · $C298"
+check "a second F7 switches to it" titled "src/main/java/shop/payment/RequestId.java @ $C298 · Diff — mergediff"
 check "four windows" test "$(app_windows)" -eq 4
 
 section "closing the log closes its windows"
@@ -181,7 +181,7 @@ ui wait find "Commit 5000"
 T1=$(date +%s.%N)
 check "opens within 10 s" awk "BEGIN { exit !($T1 - $T0 < 10) }"
 check "the pill counts 5000" ui find "5000 commits"
-focus "mergediff — History · big"
+focus "big · History — mergediff"
 T0=$(date +%s.%N)
 ui key End sleep 0.5 find "Commit 1"
 T1=$(date +%s.%N)
@@ -190,11 +190,11 @@ check "and the panel shows it" ui find "n.txt"
 # Spec 12 B26: clearing the filter brings the kept selection into view.
 # "Commit 4900" is loaded but far down; once selected, its subject shows in
 # the header and, only when its row is in view, in the list too.
-focus "mergediff — History · big"
+focus "big · History — mergediff"
 ui key Home sleep 0.3 key ctrl+f type "Commit 4900" sleep 0.3 key Down sleep 0.5 key Escape sleep 0.5
 check "the selection stays in view after clearing the filter" \
   bash -c "[ \$(python3 '$E2E_DIR/ui.py' texts 2>/dev/null | grep -cxF 'Commit 4900') -ge 2 ]"
-focus "mergediff — History · big"
+focus "big · History — mergediff"
 ui key Escape
 finish_app
 check "closing: exit 0" test $RC -eq 0

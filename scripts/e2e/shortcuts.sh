@@ -19,7 +19,7 @@ EOF
 section "merge window: shortcuts and dialogs"
 start_app "$WORK/base.txt" "$WORK/local.txt" "$WORK/remote.txt" -o "$WORK/out.txt"
 ui wait sleep 1
-focus "mergediff — out.txt"
+focus "out.txt · Merge — mergediff"
 ui key F7 key F7 key F7 key F7 key shift+F7
 check "F7 / Shift+F7 keep the window open" kill -0 "$APP_PID"
 check "apply-all enabled before Ctrl+Shift+A" test "$(state '✦ Apply non-conflicting changes')" = enabled
@@ -44,9 +44,9 @@ start_app testdata/dev/base.go testdata/dev/local.go testdata/dev/remote.go -o "
 # The window opens on the first conflict: go to the top to type there.
 # Raised first: typing into a window not yet active is refused.
 ui wait sleep 1
-focus "mergediff — typed.go"
+focus "typed.go · Merge — mergediff"
 ui key ctrl+Home type "XY" click "✦ Apply non-conflicting changes"
-focus "mergediff — typed.go"
+focus "typed.go · Merge — mergediff"
 ui key ctrl+z click Save click "Save anyway"
 finish_app
 check "exit 1 (conflict left)" test $RC -eq 1
@@ -58,7 +58,7 @@ start_app testdata/dev/base.go testdata/dev/local.go testdata/dev/remote.go -o "
 # after applying local to the conflict, the remote strip's conflict ignore is ×#1.
 ui wait sleep 1 click "↓ Conflict" click "Apply this change to the result#1" click "Ignore this change#1"
 check "conflict navigation disabled once resolved" test "$(state '↓ Conflict')" = disabled
-focus "mergediff — saved.go"
+focus "saved.go · Merge — mergediff"
 ui key ctrl+shift+a key ctrl+s
 finish_app
 check "exit 0" test $RC -eq 0
@@ -68,8 +68,8 @@ check "saved result" test "$(cat "$WORK/saved.go")" = "$EXPECT"
 section "merge window: a read-only pane takes focus (select and copy with the keyboard)"
 start_app testdata/dev/base.go testdata/dev/local.go testdata/dev/remote.go -o "$WORK/copied.go"
 ui wait sleep 1
-focus "mergediff — copied.go"
-read -r X Y W H <<<"$(geometry "mergediff — copied.go")"
+focus "copied.go · Merge — mergediff"
+read -r X Y W H <<<"$(geometry "copied.go · Merge — mergediff")"
 # Ctrl+A / Ctrl+C in Local, then replace Result with it: without focus,
 # Ctrl+A would select the whole page and the paste would not be Local.
 ui clickat $((X + W / 6)) $((Y + H / 2)) key ctrl+a key ctrl+c
@@ -83,17 +83,17 @@ check "Result is Local's text, copied from the read-only pane" cmp -s "$WORK/cop
 section "window close button"
 start_app testdata/dev/base.go testdata/dev/local.go testdata/dev/remote.go -o "$WORK/close.go"
 ui wait sleep 1
-wmctrl -c "mergediff — close.go"
+wmctrl -c "close.go · Merge — mergediff"
 finish_app
 check "merge without edits closes at once (exit 1)" test $RC -eq 1
 start_app testdata/dev/base.go testdata/dev/local.go testdata/dev/remote.go -o "$WORK/close.go"
 ui wait sleep 1 type "edit"
-wmctrl -c "mergediff — close.go"
+wmctrl -c "close.go · Merge — mergediff"
 sleep 0.5
 check "merge with edits asks before closing" has "Discard"
 ui click "Keep editing"
 check "keep editing leaves the window open" kill -0 "$APP_PID"
-wmctrl -c "mergediff — close.go"
+wmctrl -c "close.go · Merge — mergediff"
 sleep 0.5
 check "closing again asks again" has "Discard"
 ui click Discard
@@ -102,14 +102,14 @@ check "discard exits 1" test $RC -eq 1
 check "nothing written" test ! -e "$WORK/close.go"
 start_app "$WORK/local.txt" "$WORK/remote.txt"
 ui wait sleep 1
-wmctrl -c "mergediff — local.txt"
+wmctrl -c "local.txt ↔ remote.txt · Diff — mergediff"
 finish_app
 check "diff window closes with exit 0" test $RC -eq 0
 
 section "diff window"
 start_app "$WORK/local.txt" "$WORK/remote.txt"
 ui wait sleep 1
-focus "mergediff — local.txt"
+focus "local.txt ↔ remote.txt · Diff — mergediff"
 ui key F7 key F7 key shift+F7
 check "F7 / Shift+F7 keep the window open" kill -0 "$APP_PID"
 ui key Escape

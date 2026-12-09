@@ -5,7 +5,7 @@
 # tree, so a regression that stops clicks reaching the list is caught.
 set -u
 source "$(dirname "$0")/lib.sh"
-LIST="mergediff — Resolve conflicts"
+LIST="· Conflicts — mergediff"
 
 # Row i of the flat list (0-based) is at y = 125 + 32 i + 16 in the window:
 # operation bar, filter bar and column header above it.
@@ -22,7 +22,7 @@ REGISTRY=src/main/java/com/example/shop/payment/gateway/internal/PaymentGatewayR
 SQL=src/main/resources/db/migration/V42__add_checkout_session_table.sql
 STRIPE=src/main/java/com/example/shop/payment/gateway/internal/StripePaymentGatewayAdapter.java
 CALC_TEST=src/test/java/com/example/shop/checkout/legacy/LegacyCartCalculatorTest.java
-MERGE="mergediff — $STRIPE"
+MERGE="$STRIPE · Merge — mergediff"
 
 REPO=$WORK/shop-api
 "$ROOT/scripts/dev/conflict-repo.sh" "$REPO" >/dev/null
