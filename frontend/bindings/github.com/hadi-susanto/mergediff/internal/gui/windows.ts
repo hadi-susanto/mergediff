@@ -341,8 +341,8 @@ export function RevCounts(): $CancellablePromise<history$0.RevCounts> {
 
 /**
  * RowCopyChoices lists the ways to copy the path of the calling list
- * window's file at path (a directory comparison's entry or a conflicted
- * file), disabled ones with a reason.
+ * window's file at path (a directory comparison's entry, a conflicted
+ * file, a commit's or a comparison's file), disabled ones with a reason.
  */
 export function RowCopyChoices(path: string): $CancellablePromise<session$0.CopyChoice[] | null> {
     return $Call.ByID(970687340, path);

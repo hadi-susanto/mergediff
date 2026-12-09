@@ -182,15 +182,16 @@ func (w *Windows) CopyChoices(ctx context.Context, pane string) ([]session.CopyC
 }
 
 // rowCopyChooser is a list window whose selected row has a copy-path menu:
-// a directory comparison, the Conflicts window or a Show window.
+// a directory comparison, the Conflicts, Show or Compare window. (The Log
+// window's rows need a commit too: LogRowCopyChoices.)
 type rowCopyChooser interface {
 	session.Session
 	RowCopyChoices(path string) ([]session.CopyChoice, error)
 }
 
 // RowCopyChoices lists the ways to copy the path of the calling list
-// window's file at path (a directory comparison's entry or a conflicted
-// file), disabled ones with a reason.
+// window's file at path (a directory comparison's entry, a conflicted
+// file, a commit's or a comparison's file), disabled ones with a reason.
 func (w *Windows) RowCopyChoices(ctx context.Context, path string) ([]session.CopyChoice, error) {
 	s, err := callerAs[rowCopyChooser](w, ctx, "RowCopyChoices")
 	if err != nil {

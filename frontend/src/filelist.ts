@@ -2,8 +2,8 @@
 // optional directory group headers, selection, keyboard navigation and
 // "open" handling. Only the rows in view are in the DOM (virtual scrolling),
 // so lists of tens of thousands of files stay fast. It knows nothing about
-// what the rows mean; the directory view (dirview.ts) and, later, the
-// conflicts view configure it. The logic lives in filelist-core.ts.
+// what the rows mean; the list windows configure it (through
+// listwindow.ts's makeListPanel). The logic lives in filelist-core.ts.
 
 import {
   scrollToShow,

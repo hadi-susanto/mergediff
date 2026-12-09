@@ -1,7 +1,7 @@
 // The filter bar above a file list: a text filter, one chip per category
 // (one active, each with its count), optional checkboxes and "Group by
-// directory". Shared by the directory view and the conflicts view; the
-// filtering itself lives in filelist-core.ts.
+// directory". Shared by the list windows (makeListPanel); the filtering
+// itself lives in filelist-core.ts.
 
 import { radioKeys, setChecked } from "./menu.ts";
 import { num } from "./util.ts";

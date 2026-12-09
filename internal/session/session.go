@@ -1,9 +1,11 @@
 // Package session loads what a window shows and serves its calls: the
 // texts, chunks, initial result, language and line-ending style of a diff
-// or merge, a directory comparison, or Git's conflicts. Each kind of
-// window has its own type (DiffSession, ScratchSession, MergeSession,
-// DirDiffSession, ResolveSession, ShowSession) behind the Session interface; the
-// frontend gets their View.
+// or merge, or a directory comparison. Each kind of window has its own
+// type (DiffSession, ReadOnlyDiffSession, ScratchSession, MergeSession,
+// DirDiffSession) behind the Session interface; the frontend gets their
+// View. The Git windows build on it in session/history (show, log,
+// compare) and session/conflicts (resolve); this package imports no Git
+// package.
 package session
 
 import (

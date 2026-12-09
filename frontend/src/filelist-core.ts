@@ -1,6 +1,6 @@
 // DOM-free logic of the file list (filelist.ts): path splitting, ordering,
-// truncation and the selection model. Shared by the directory diff and, later,
-// the conflicts window; runs under node --test.
+// truncation, the selection model, filtering and grouping. Shared by every
+// list window; runs under node --test.
 
 /** A relative path split into its directory part and file name. */
 export interface PathParts {

@@ -1,10 +1,11 @@
 // Package githistory reads a Git repository's history for the read-only
-// history windows (mergediff show): resolving a revision to a commit, a
-// commit's header and message, the files two trees differ in, and a file's
-// content at a revision.
+// history windows (mergediff show, log and compare): resolving a revision
+// to a commit, a commit's header and message, a range of commits and its
+// size, two revisions and their merge base, the files two trees differ
+// in, and a file's content at a revision.
 //
-// It runs only read commands (rev-parse, log, diff-tree, cat-file,
-// hash-object on stdin) through internal/gitexec, so it never changes the
+// It runs only read commands (rev-parse, log, rev-list, merge-base,
+// symbolic-ref, diff-tree, cat-file, hash-object on stdin) through internal/gitexec, so it never changes the
 // repository, the index or the working tree.
 package githistory
 

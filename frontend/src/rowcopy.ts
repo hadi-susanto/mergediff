@@ -1,5 +1,5 @@
-// The copy-path control of a file list window (the directory diff, the
-// Conflicts window): one control (copymenu.ts) shown after the file name
+// The copy-path control of a file list window (directory diff, Conflicts,
+// a commit's or a comparison's files): one control (copymenu.ts) shown after the file name
 // of the only selected row, its menu floating above the list, and the copy
 // shortcuts, which also work from the filter box.
 

@@ -9,9 +9,9 @@ import (
 	"github.com/hadi-susanto/mergediff/internal/session"
 )
 
-// NavRow is one file row of a list window (directory diff, Conflicts
-// window, Show) in the order the list shows it, for moving between its files
-// from a file window (F7 pressed twice at the last change).
+// NavRow is one file row of a list window (directory diff, Conflicts,
+// Show, Compare) in the order the list shows it, for moving between its
+// files from a file window (F7 pressed twice at the last change).
 type NavRow struct {
 	Path string `json:"path"`
 	// Openable: the list would open the row in a window of its own (not

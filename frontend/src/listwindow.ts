@@ -1,7 +1,8 @@
-// Behaviour the two list windows (dirview.ts, resolveview.ts) share: the
-// filter box's keys, Esc (clear the filter, then close), and closing the
-// list, which closes its child windows, after asking when one has unsaved
-// edits or is open at all.
+// Behaviour the list windows (directory diff, Conflicts, Show, Log,
+// Compare) share: the list panel (filter bar and file list), the filter
+// box's keys, Esc (clear the filter, then close), closing the list, which
+// closes its child windows after asking when one has unsaved edits or is
+// open at all, the status bar and F7's held-key guard.
 
 import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
 import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
