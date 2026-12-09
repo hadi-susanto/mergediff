@@ -1,6 +1,6 @@
 # Feature 12 — Shell completion: `mergediff completion bash|zsh|fish`
 
-> **Status: DRAFT (revision 3, 2026-12-09).** All decisions (D1–D10) confirmed 2026-12-08 / 2026-12-09. bash and zsh are required; fish (Phase 3) is optional.
+> **Status: DRAFT (revision 4, 2026-12-10).** All decisions (D1–D10) confirmed 2026-12-08 / 2026-12-09 (D10 revised 2026-12-10). bash and zsh are required; fish (Phase 3) is optional.
 
 Instructions for Claude Code. Read this file together with `CLAUDE.md`, `docs/architecture.md` and (for the CI changes) `docs/release.md`; everything in them (working rules, error handling, tests, versioning) still applies. Where this file and they disagree, this file wins, and you update them to match as part of the work (Phase 4).
 
@@ -127,21 +127,10 @@ Existing tests of every command's `--help` / `--version` must pass unchanged, ex
 ### bash
 
 - Works without the `bash-completion` package and with bash **3.2** (macOS's `/bin/bash`, D4): no associative arrays, `mapfile`, `${var,,}`, `_get_comp_words_by_ref` or unguarded `compopt`. `COMP_WORDBREAKS` splits `--KEY=VALUE` at `=`; the script rejoins those words itself. Git Bash on Windows uses the same script.
-- **Trailing space (D10).** Registered with `complete -o bashdefault -o default -o nospace -F _mergediff mergediff`, so readline adds no space unless the script asks for one; a partial range (`main..`, `main...`) never gets one. One helper decides per completion:
-
-  ```bash
-  # $1 = "space" (whole words) or "nospace" (a partial range)
-  _mergediff_space() {
-    if type compopt >/dev/null 2>&1; then        # bash 4+
-      [ "$1" = space ] && compopt +o nospace      # readline adds the space
-    elif [ "$1" = space ]; then                   # bash 3.2
-      local i; for i in "${!COMPREPLY[@]}"; do COMPREPLY[i]="${COMPREPLY[i]} "; done
-    fi
-  }
-  ```
-
-  - **Files only** (`-o`, after `--`, `./…`): the function returns no candidates, so `-o default` falls back to readline's own file completion (quoting, `/` after a directory, `~`) on every bash; on bash 4+ `compopt +o nospace` restores the space. On 3.2 a completed file name gets no trailing space (a directory still gets `/`), the only visible difference.
-  - **First word** (reserved words and files): bash 4+ uses `compopt -o filenames` with `compgen -f` so readline quotes; 3.2 appends `/` to directories and a space to the rest itself (names with special characters complete unescaped there).
+- **Trailing space and files (D10).** Registered with `complete -o bashdefault -o default -F _mergediff mergediff` (no `nospace`): readline adds the space after a unique candidate and only the common prefix when there are several, so `main..fe<Tab>` → `main..feature ` and `fe<Tab>` with `feature/a`, `feature/b` → `feature/`. Bash does not split words at `.`, so a range candidate is always the whole word.
+  - **Files only** (`-o`, after `--`, `./…`): the function returns no candidates, so `-o default` falls back to readline's own file completion (quoting, `/` after a directory, `~`) on every bash.
+  - **First word** (reserved words and files): when no reserved word matches, it returns nothing (readline's file completion again); when one does, it adds `compgen -f` matches to the words, with `compopt -o filenames` on bash 4+ (guarded) so readline quotes and marks directories. Such a list always holds a word, so it never inserts a lone file name; on 3.2 the listing just shows file names unquoted.
+  - **`resolve` paths:** `compopt -o filenames` on bash 4+; on 3.2 the paths are escaped with `printf %q`.
 
 ### zsh
 
@@ -171,7 +160,7 @@ Order: 1 (bash), 2 (zsh), 4 (docs); 3 (fish) only on request.
 1. **Flag data (D7, D9):** `cliargs.Flags()` (one table; `TestFlags`: the table matches what `Parse` accepts); the `flags` variables, `help` / `version` / `output` fields, the shared `--help` / `--version` helper, `accepts`; `TestFlagsAcceptsEveryFlag`, `windowFlags` checked against `Select`; `help --version` is a usage error (test updated). Every other existing test passes unchanged.
 2. `completion` command: constructor, usage, help topic, reserved word, `completionFlags`; the template data struct; Go tests for selection, usage errors (no shell, two, unknown), `help completion`, `completion --help`, `completion --version` rejected.
 3. bash template and its generation; Go test: every reserved word, help topic, settings command, flag and setting key and value appears in the output.
-4. Behaviour tests for bash (Go test that runs `$MERGEDIFF_TEST_BASH` on the generated script, skipped when missing): drive the function with `COMP_WORDS` / `COMP_CWORD` / `COMP_LINE` / `COMP_POINT` in a `testrepo` repository (`History` for refs, `Conflicted` for `resolve`) and check the table above: first word (words and files together), `--theme <Tab>`, `--theme=<Tab>`, `settings <Tab>` (includes `help`), `settings set theme <Tab>`, `compare ma`, `compare main...fe`, `log main..` (no trailing space), `-n <Tab>` (nothing), after `--`, `-n` only after `log`, `--version` not after `settings`, `resolve <Tab>` (the conflicted paths), outside a repository (no output, no stderr). The test checks the trailing-space rule on both code paths: candidates with `" "` appended when `compopt` is missing, `compopt` called otherwise. `bash -n` on the script.
+4. Behaviour tests for bash (Go test that runs `$MERGEDIFF_TEST_BASH` on the generated script, skipped when missing): drive the function with `COMP_WORDS` / `COMP_CWORD` / `COMP_LINE` / `COMP_POINT` in a `testrepo` repository (`History` for refs, `Conflicted` for `resolve`) and check the table above: first word (words and files together), `--theme <Tab>`, `--theme=<Tab>`, `settings <Tab>` (includes `help`), `settings set theme <Tab>`, `compare ma`, `compare main...fe`, `log main..` (the refs after the dots), `-n <Tab>` (nothing), after `--`, `-n` only after `log`, `--version` not after `settings`, `resolve <Tab>` (the conflicted paths), outside a repository (no output, no stderr). The test runs with `compopt` both stubbed (bash 4+ path, calls recorded) and disabled (`enable -n compopt`, the 3.2 path). `bash -n` on the script.
 5. CI (D6): the `completion-macos` job (bash 3.2); `docs/release.md` updated.
 
 **Acceptance:** `make check` green; the pull request's `check` and `completion-macos` jobs green (bash 5.x and 3.2); `source <(go run . completion bash)` completes the examples in "Goal" in a real shell.
@@ -196,7 +185,7 @@ A nice addition, not required for the feature: done after Phases 1, 2 and 4 if t
 ### Phase 4 — Docs
 
 - **`README.md` (required):** the usage block gains `mergediff completion bash|zsh|fish`; the reserved-words paragraph lists `completion`; a new **"Shell completion"** section after "Git integration" (and in the table of contents, if any) that tells the user how to enable it, per shell:
-  - **bash** — current session: `source <(mergediff completion bash)`. Permanently, either a line in `~/.bashrc`: `source <(mergediff completion bash)`, or a file loaded on demand by the `bash-completion` package: `mergediff completion bash > ~/.local/share/bash-completion/completions/mergediff`. macOS: works with `/bin/bash` 3.2 (file names complete without a trailing space there); needs `bash-completion@2` from Homebrew for the on-demand form; Windows: Git Bash, the `~/.bashrc` form.
+  - **bash** — current session: `source <(mergediff completion bash)`. Permanently, either a line in `~/.bashrc`: `source <(mergediff completion bash)`, or a file loaded on demand by the `bash-completion` package: `mergediff completion bash > ~/.local/share/bash-completion/completions/mergediff`. macOS: works with `/bin/bash` 3.2; needs `bash-completion@2` from Homebrew for the on-demand form; Windows: Git Bash, the `~/.bashrc` form.
   - **zsh** — `mergediff completion zsh > "${fpath[1]}/_mergediff"` (or a directory of your own added to `fpath` before `compinit` in `~/.zshrc`), then `rm -f ~/.zcompdump; compinit`; or `source <(mergediff completion zsh)` in `~/.zshrc` after `compinit`. Oh My Zsh: `~/.oh-my-zsh/completions/_mergediff`.
   - **fish** (only if Phase 3 is done) — `mergediff completion fish > ~/.config/fish/completions/mergediff.fish` (loaded automatically in new shells).
   - A line that the script must be regenerated after upgrading mergediff (new commands or settings), and that revisions complete only inside a Git working tree.
@@ -220,7 +209,7 @@ A nice addition, not required for the feature: done after Phases 1, 2 and 4 if t
 - **D7 (flag data):** confirmed 2026-12-09: `cliargs.Flags()` lists the flag table and stays command-agnostic; which command takes which flag comes from the `flags` values in `internal/command` (`accepts`, next to `rejectFlags`), not from `cliargs`.
 - **D8 (first word, settings help):** confirmed 2026-12-09: the first word offers reserved words and file names together; `settings` completes `help` too.
 - **D9 (`--help` / `--version` in `flags`):** confirmed 2026-12-09: `flags` gains `help` and `version`, and one helper does what each constructor's switch did, so the data completion reads is the code that decides. Accepted drawback: `mergediff help --version` becomes a usage error (was ignored).
-- **D10 (trailing space):** confirmed 2026-12-09: `complete -o nospace` with the `_mergediff_space` helper: `compopt` on bash 4+, appended spaces on 3.2; files fall back to readline's own completion (`-o default`), so on 3.2 a completed file name gets no trailing space.
+- **D10 (trailing space):** confirmed 2026-12-09, revised 2026-12-10: no `-o nospace`. Its premise, that a partial range such as `main..` must not get a space, was wrong: bash does not split words at `.`, so every candidate is a whole word and readline's own spacing is right (as in Git's completion). Files fall back to readline's own completion (`-o default`); `compopt -o filenames` (guarded) is the only `compopt` use.
 
 ## Finishing
 
