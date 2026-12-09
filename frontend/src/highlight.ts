@@ -88,6 +88,22 @@ export function diffLineMarks(doc: Text, chunks: readonly MergeChunk[], side: Di
   return buildDecorations(doc, marks);
 }
 
+/** A band joining a changed chunk's lines on the left to its place on the right. */
+export interface Band {
+  kind: Exclude<ChangeClass, "conflict">;
+  /** 0-based line indexes in the left text; empty (start = end) for an added chunk. */
+  left: LineRange;
+  /** The same in the right text; empty for a deleted chunk. */
+  right: LineRange;
+}
+
+/** The bands of a two-way diff: one per changed chunk, in order. */
+export function diffBands(chunks: readonly MergeChunk[]): Band[] {
+  return chunks
+    .filter((c) => c.kind !== "unchanged")
+    .map((c) => ({ kind: diffClass(c), left: c.local, right: c.remote }));
+}
+
 /** Replaces a diff pane's line highlights. */
 export const setDiffMarks = StateEffect.define<DecorationSet>();
 

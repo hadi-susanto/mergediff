@@ -4,6 +4,7 @@ import { EditorState, Text } from "@codemirror/state";
 import { Decoration } from "@codemirror/view";
 import {
   charMarks,
+  diffBands,
   diffLineMarks,
   diffMarks,
   diffSummary,
@@ -33,6 +34,36 @@ describe("diffSummary", () => {
     assert.equal(diffSummary([chunk("remote", [0, 1], [0, 2])]), "1 change · 1 modified · 0 added · 0 deleted");
     assert.equal(diffSummary([]), "No differences");
     assert.equal(diffSummary([chunk("unchanged", [0, 3], [0, 3])]), "No differences");
+  });
+});
+
+describe("diffBands", () => {
+  it("makes one band per changed chunk, by kind", () => {
+    const chunks = [
+      chunk("unchanged", [0, 4], [0, 4]),
+      chunk("remote", [4, 6], [4, 7]), // modified
+      chunk("unchanged", [6, 8], [7, 9]),
+      chunk("remote", [8, 10], [9, 9]), // deleted
+      chunk("remote", [14, 14], [13, 16]), // added
+    ];
+    assert.deepEqual(diffBands(chunks), [
+      { kind: "modified", left: r(4, 6), right: r(4, 7) },
+      { kind: "deleted", left: r(8, 10), right: r(9, 9) },
+      { kind: "added", left: r(14, 14), right: r(13, 16) },
+    ]);
+  });
+
+  it("keeps a chunk at line 0 and one at the end of the document", () => {
+    const bands = diffBands([chunk("remote", [0, 0], [0, 2]), chunk("remote", [5, 7], [7, 7])]);
+    assert.deepEqual(bands, [
+      { kind: "added", left: r(0, 0), right: r(0, 2) },
+      { kind: "deleted", left: r(5, 7), right: r(7, 7) },
+    ]);
+  });
+
+  it("has none without changes", () => {
+    assert.deepEqual(diffBands([]), []);
+    assert.deepEqual(diffBands([chunk("unchanged", [0, 3], [0, 3])]), []);
   });
 });
 
