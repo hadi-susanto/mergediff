@@ -10,7 +10,6 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"github.com/hadi-susanto/mergediff/internal/gitconflict"
 	"github.com/hadi-susanto/mergediff/internal/session"
 )
 
@@ -282,7 +281,7 @@ var errMergeOpen = errors.New("its merge window is open; save or cancel it first
 // acceptSide resolves paths from window parent's resolve session, unless
 // one of them is open (or opening) in a merge window.
 // While it runs, those files' merge windows cannot open (errAccepting).
-func (w *Windows) acceptSide(parent string, win *window, paths []string, side gitconflict.Side) (session.ConflictList, error) {
+func (w *Windows) acceptSide(parent string, win *window, paths []string, side string) (session.ConflictList, error) {
 	w.mu.Lock()
 	for _, p := range paths {
 		k := childKey{parent, mergeKey(p)}

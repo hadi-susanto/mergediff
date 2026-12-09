@@ -151,13 +151,14 @@ func (s *ResolveSession) Conflicts() (ConflictList, error) {
 
 // Accept resolves paths by taking side's version (see gitconflict.Accept)
 // and returns the refreshed rows.
-func (s *ResolveSession) Accept(paths []string, side gitconflict.Side) (ConflictList, error) {
+func (s *ResolveSession) Accept(paths []string, side string) (ConflictList, error) {
 	rs := s.res
-	if side != gitconflict.Yours && side != gitconflict.Theirs {
+	sd := gitconflict.Side(side)
+	if sd != gitconflict.Yours && sd != gitconflict.Theirs {
 		return ConflictList{}, fmt.Errorf("accept: unknown side %q", side)
 	}
 	op := rs.repo.Operation()
-	if err := rs.repo.Accept(paths, side, op.Sides()); err != nil {
+	if err := rs.repo.Accept(paths, sd, op.Sides()); err != nil {
 		return ConflictList{}, err
 	}
 	return rs.refresh()

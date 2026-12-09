@@ -1,6 +1,5 @@
 import { Clipboard, Events, Window } from "@wailsio/runtime";
 import * as Backend from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/windows";
-import type { Side } from "../bindings/github.com/hadi-susanto/mergediff/internal/gitconflict/models";
 import { Mode, type Texts, type View } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { showError } from "./dialogs.ts";
 import { renderDiffView, type DiffPaneSpec } from "./diffview.ts";
@@ -202,7 +201,7 @@ async function main(): Promise<void> {
       version,
       backend: {
         conflicts: () => Backend.Conflicts(),
-        accept: (paths, side) => Backend.AcceptSide(paths, side as Side),
+        accept: (paths, side) => Backend.AcceptSide(paths, side),
         counts: (path) => Backend.MergeCounts(path),
         edited: (paths) => Backend.Edited(paths).then((p) => p ?? []),
         openMerge: (path) => Backend.OpenMerge(path),

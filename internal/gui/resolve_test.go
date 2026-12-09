@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/hadi-susanto/mergediff/internal/command"
-	"github.com/hadi-susanto/mergediff/internal/gitconflict"
 	"github.com/hadi-susanto/mergediff/internal/session"
 	"github.com/hadi-susanto/mergediff/internal/testrepo"
 )
@@ -23,7 +22,7 @@ func TestResolveExitCode(t *testing.T) {
 	if c := win.code(); c != command.ExitCancel {
 		t.Errorf("code with conflicts left = %d, want 1", c)
 	}
-	if _, err := s.Accept([]string{"a.txt", "sub/b.txt"}, gitconflict.Yours); err != nil {
+	if _, err := s.Accept([]string{"a.txt", "sub/b.txt"}, "yours"); err != nil {
 		t.Fatal(err)
 	}
 	if c := win.code(); c != command.ExitOK {
@@ -42,12 +41,12 @@ func TestWindowsAcceptSideRefusesOpenMergeWindows(t *testing.T) {
 	if err := w.openChild(mainWindowName, mergeKey("a.txt"), diffSession()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.acceptSide(mainWindowName, win, []string{"b.txt", "a.txt"}, gitconflict.Yours); !errors.Is(err, errMergeOpen) ||
+	if _, err := w.acceptSide(mainWindowName, win, []string{"b.txt", "a.txt"}, "yours"); !errors.Is(err, errMergeOpen) ||
 		!strings.Contains(err.Error(), "a.txt") {
 		t.Errorf("accept with a merge window open = %v, want errMergeOpen naming a.txt", err)
 	}
 	// Not locked: reaches the session check (a diff window cannot accept).
-	if _, err := w.acceptSide(mainWindowName, win, []string{"b.txt"}, gitconflict.Yours); !errors.Is(err, errWrongMode) {
+	if _, err := w.acceptSide(mainWindowName, win, []string{"b.txt"}, "yours"); !errors.Is(err, errWrongMode) {
 		t.Errorf("accept without a lock = %v, want errWrongMode", err)
 	}
 }
@@ -142,13 +141,13 @@ func TestWindowsAcceptingBlocksMergeWindows(t *testing.T) {
 	if err := w.openChild(mainWindowName, mergeKey("b.txt"), diffSession()); err != nil {
 		t.Errorf("another file: %v", err)
 	}
-	if _, err := w.acceptSide(mainWindowName, win, []string{"a.txt"}, gitconflict.Yours); !errors.Is(err, errAccepting) {
+	if _, err := w.acceptSide(mainWindowName, win, []string{"a.txt"}, "yours"); !errors.Is(err, errAccepting) {
 		t.Errorf("second accept = %v, want errAccepting", err)
 	}
 	delete(w.accepting, childKey{mainWindowName, mergeKey("a.txt")})
 
 	// An accept marks its files only while it runs, also when it fails.
-	if _, err := w.acceptSide(mainWindowName, win, []string{"c.txt"}, gitconflict.Yours); !errors.Is(err, errWrongMode) {
+	if _, err := w.acceptSide(mainWindowName, win, []string{"c.txt"}, "yours"); !errors.Is(err, errWrongMode) {
 		t.Fatalf("accept from a diff window = %v, want errWrongMode", err)
 	}
 	if len(w.accepting) != 0 {
@@ -167,14 +166,14 @@ func TestWindowsOpeningBlocksAccept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.acceptSide(mainWindowName, win, []string{"a.txt"}, gitconflict.Yours); !errors.Is(err, errMergeOpen) {
+	if _, err := w.acceptSide(mainWindowName, win, []string{"a.txt"}, "yours"); !errors.Is(err, errMergeOpen) {
 		t.Errorf("accept while opening = %v, want errMergeOpen", err)
 	}
 	release()
 	if len(w.opening) != 0 {
 		t.Errorf("reservations left: %v", w.opening)
 	}
-	if _, err := w.acceptSide(mainWindowName, win, []string{"a.txt"}, gitconflict.Yours); !errors.Is(err, errWrongMode) {
+	if _, err := w.acceptSide(mainWindowName, win, []string{"a.txt"}, "yours"); !errors.Is(err, errWrongMode) {
 		t.Errorf("accept after release = %v, want errWrongMode (a diff window)", err)
 	}
 

@@ -24,9 +24,6 @@ import * as diff$0 from "../diff/models.js";
 import * as dirdiff$0 from "../dirdiff/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as gitconflict$0 from "../gitconflict/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as merge$0 from "../merge/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -38,10 +35,10 @@ import * as $models from "./models.js";
 
 /**
  * AcceptSide resolves the calling window's conflicts at paths by taking
- * side ("yours" or "theirs"), and returns the refreshed list. Files open in
- * a merge window are refused.
+ * side ("yours" or "theirs"; others are refused), and returns the
+ * refreshed list. Files open in a merge window are refused.
  */
-export function AcceptSide(paths: string[] | null, side: gitconflict$0.Side): $CancellablePromise<session$0.ConflictList> {
+export function AcceptSide(paths: string[] | null, side: string): $CancellablePromise<session$0.ConflictList> {
     return $Call.ByID(3822929128, paths, side);
 }
 

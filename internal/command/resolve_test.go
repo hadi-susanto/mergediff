@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hadi-susanto/mergediff/internal/gitconflict"
 	"github.com/hadi-susanto/mergediff/internal/session"
 	"github.com/hadi-susanto/mergediff/internal/testrepo"
 )
@@ -50,7 +49,7 @@ func TestResolve(t *testing.T) {
 	}
 
 	// Nothing left: a message, exit 0, no window.
-	if _, err := s.Accept([]string{"a.txt", "sub/b.txt"}, gitconflict.Yours); err != nil {
+	if _, err := s.Accept([]string{"a.txt", "sub/b.txt"}, "yours"); err != nil {
 		t.Fatal(err)
 	}
 	if code, err := runResolve(t, f); code != ExitOK || err != nil || f.opened != nil ||

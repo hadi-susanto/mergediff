@@ -4,7 +4,6 @@
 export {
     Kind,
     OpKind,
-    Side,
     State,
     Status
 } from "./models.js";

@@ -29,7 +29,7 @@ export interface ConflictRow {
   resolved: boolean;
 }
 
-/** The user's sides, as the backend names them (gitconflict.Side). */
+/** The user's sides, as AcceptSide takes them. */
 export type Side = "yours" | "theirs";
 
 export const RESOLVE_CHIPS: Chip<ConflictRow>[] = [

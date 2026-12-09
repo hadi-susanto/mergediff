@@ -121,7 +121,7 @@ func TestStartResolveListsAndRefreshes(t *testing.T) {
 	}
 
 	// Accept theirs: the row stays, resolved, with its old statuses.
-	list, err = s.Accept([]string{"sub/b.txt"}, gitconflict.Theirs)
+	list, err = s.Accept([]string{"sub/b.txt"}, "theirs")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestStartResolveListsAndRefreshes(t *testing.T) {
 	if n, err := s.Remaining(); n != 1 || err != nil {
 		t.Errorf("Remaining = %d, %v; want 1", n, err)
 	}
-	if _, err := s.Accept([]string{"img.bin"}, gitconflict.Yours); err != nil {
+	if _, err := s.Accept([]string{"img.bin"}, "yours"); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := s.Remaining(); n != 0 || err != nil {
@@ -167,7 +167,7 @@ func TestStartResolvePathLimits(t *testing.T) {
 	if len(list.Rows) != 1 || list.Rows[0].Path != "sub/b.txt" {
 		t.Errorf("rows = %+v, want only sub/b.txt", list.Rows)
 	}
-	if _, err := s.Accept([]string{"sub/b.txt"}, gitconflict.Yours); err != nil {
+	if _, err := s.Accept([]string{"sub/b.txt"}, "yours"); err != nil {
 		t.Fatal(err)
 	}
 	// a.txt is still conflicted, but outside the limits.
@@ -387,7 +387,7 @@ func TestResolveExitCode(t *testing.T) {
 			t.Errorf("conflicts left: ExitCode(%d, %v) = %d, want %d", c.code, c.quit, got, c.want)
 		}
 	}
-	if _, err := s.Accept([]string{"a.txt"}, gitconflict.Yours); err != nil {
+	if _, err := s.Accept([]string{"a.txt"}, "yours"); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.ExitCode(1, true); got != 0 {

@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/hadi-susanto/mergediff/internal/command"
-	"github.com/hadi-susanto/mergediff/internal/gitconflict"
 	"github.com/hadi-susanto/mergediff/internal/session"
 )
 
@@ -288,7 +287,7 @@ func TestWrongModeCalls(t *testing.T) {
 		"OpenMerge":   func() error { return w.openMerge(mainWindowName, win, "a.txt") },
 		"ShowChanges": func() error { return w.showChanges(mainWindowName, win, "a.txt") },
 		"AcceptSide": func() error {
-			_, err := w.acceptSide(mainWindowName, win, []string{"a.txt"}, gitconflict.Yours)
+			_, err := w.acceptSide(mainWindowName, win, []string{"a.txt"}, "yours")
 			return err
 		},
 	} {

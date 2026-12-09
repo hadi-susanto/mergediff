@@ -8,7 +8,6 @@ import (
 
 	"github.com/hadi-susanto/mergediff/internal/diff"
 	"github.com/hadi-susanto/mergediff/internal/dirdiff"
-	"github.com/hadi-susanto/mergediff/internal/gitconflict"
 	"github.com/hadi-susanto/mergediff/internal/merge"
 	"github.com/hadi-susanto/mergediff/internal/session"
 )
@@ -356,9 +355,9 @@ func (w *Windows) SetDirty(ctx context.Context, dirty bool) error {
 }
 
 // AcceptSide resolves the calling window's conflicts at paths by taking
-// side ("yours" or "theirs"), and returns the refreshed list. Files open in
-// a merge window are refused.
-func (w *Windows) AcceptSide(ctx context.Context, paths []string, side gitconflict.Side) (session.ConflictList, error) {
+// side ("yours" or "theirs"; others are refused), and returns the
+// refreshed list. Files open in a merge window are refused.
+func (w *Windows) AcceptSide(ctx context.Context, paths []string, side string) (session.ConflictList, error) {
 	name, win, err := w.callerName(ctx)
 	if err != nil {
 		return session.ConflictList{}, err
