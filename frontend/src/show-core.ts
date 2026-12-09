@@ -100,6 +100,12 @@ export function emptyText(total: number, filtered: boolean): string {
   return filtered ? "No files match the filter" : "No file changed";
 }
 
+/** The date as the viewer reads it (the author's own offset is the tooltip); not a date: as given. */
+export function dateText(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
 /** A parent's segment of the "Changes against" control: "Parent 1 · 9f3e2a1 main". */
 export function parentLabel(index: number, p: ParentView): string {
   const ref = (p.refs ?? []).find(

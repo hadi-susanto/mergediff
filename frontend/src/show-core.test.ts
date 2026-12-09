@@ -4,6 +4,7 @@ import type { FileChange, ParentView } from "../bindings/github.com/hadi-susanto
 import {
   blockedReason,
   bodyPreview,
+  dateText,
   emptyText,
   linesCell,
   ListedFiles,
@@ -295,5 +296,16 @@ describe("ListedFiles", () => {
     assert.equal(l.arrived(t1), true);
     assert.deepEqual(l.listed, { hash: "m", parent: 1 });
     assert.equal(l.wantedHash, "m");
+  });
+});
+
+describe("dateText", () => {
+  it("shows a date in the viewer's format, with its year", () => {
+    const t = dateText("2026-12-09T10:30:00+07:00");
+    assert.notEqual(t, "2026-12-09T10:30:00+07:00");
+    assert.match(t, /2026/);
+  });
+  it("leaves text that is not a date as it is", () => {
+    assert.equal(dateText("yesterday-ish"), "yesterday-ish");
   });
 });

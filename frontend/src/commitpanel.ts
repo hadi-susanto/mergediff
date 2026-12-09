@@ -10,6 +10,7 @@ import { el } from "./dom.ts";
 import { showNotice } from "./notice.ts";
 import { errorMessage } from "./util.ts";
 import {
+  dateText,
   bodyPreview,
   messageBody,
   parentLabel,
@@ -23,14 +24,6 @@ export interface CommitHeaderOptions {
   copy(text: string): Promise<void>;
   /** A merge's parent was chosen (0-based); the first is chosen at the start. */
   parentChosen(i: number): void;
-}
-
-/** The date as the viewer reads it; the author's own offset is the tooltip. */
-export function dateText(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? iso
-    : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
 /** The header: subject, refs, meta line, message and, for a merge, the parent picker. */

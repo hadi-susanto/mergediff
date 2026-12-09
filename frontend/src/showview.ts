@@ -50,7 +50,7 @@ export function renderShowView(o: ShowViewOptions): void {
     } catch (err) {
       if (listed.current(t)) {
         const msg = `Could not list the files: ${errorMessage(err)}`;
-        files.message(msg);
+        files.list.showMessage(msg);
         showError(msg);
       }
       return;
@@ -67,7 +67,7 @@ export function renderShowView(o: ShowViewOptions): void {
         renderCommitHeader(c, {
           copy: o.backend.copy,
           parentChosen: (i) => {
-            files.message("Loading…");
+            files.list.showMessage("Loading…");
             void loadChanges(i);
           },
         }),

@@ -232,7 +232,7 @@ export function renderLogView(o: LogViewOptions): void {
     clearTimeout(selectTimer);
     // The previous commit's files must not stay openable meanwhile.
     const t = listed.want(c.hash, 0);
-    files.message("Loading…");
+    files.list.showMessage("Loading…");
     // A held ↓ reads the commit it stops at, not one per row.
     selectTimer = window.setTimeout(() => void showCommit(c, t), SELECT_DELAY_MS);
   }
@@ -244,7 +244,7 @@ export function renderLogView(o: LogViewOptions): void {
     } catch (err) {
       if (listed.current(t)) {
         const msg = `Could not read commit ${c.short}: ${errorMessage(err)}`;
-        files.message(msg);
+        files.list.showMessage(msg);
         showError(msg);
       }
       return;
@@ -255,7 +255,7 @@ export function renderLogView(o: LogViewOptions): void {
         copy: b.copy,
         parentChosen: (i) => {
           if (listed.wantedHash !== c.hash) return; // a header left behind
-          files.message("Loading…");
+          files.list.showMessage("Loading…");
           void loadChanges(c, i, listed.want(c.hash, i));
         },
       }),
@@ -270,7 +270,7 @@ export function renderLogView(o: LogViewOptions): void {
     } catch (err) {
       if (listed.current(t)) {
         const msg = `Could not list the files of ${c.short}: ${errorMessage(err)}`;
-        files.message(msg);
+        files.list.showMessage(msg);
         showError(msg);
       }
       return;

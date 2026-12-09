@@ -6,12 +6,11 @@
 
 import type { FileChange, RevCompareInfo, RevCounts, RevSide } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { changeListWindow, type ChangeListBackend } from "./changelist.ts";
-import { dateText } from "./commitpanel.ts";
 import { countLinks, middleText, noteText, pathsText, sideChip } from "./compare-core.ts";
 import { showError } from "./dialogs.ts";
 import { el } from "./dom.ts";
-import { statsText } from "./show-core.ts";
-import { EXIT_ERROR, errorMessage, num } from "./util.ts";
+import { dateText, statsText } from "./show-core.ts";
+import { errorMessage, num } from "./util.ts";
 
 /** What the compare window needs from the backend and the window. */
 export interface CompareBackend extends ChangeListBackend {
@@ -161,7 +160,6 @@ export function renderCompareView(o: CompareViewOptions): void {
     }
   };
 
-  load()
-    .then(() => files.list.focus())
-    .catch((err) => showError(`Could not compare: ${errorMessage(err)}`, () => b.quit(EXIT_ERROR)));
+  // load reports its own errors.
+  void load().then(() => files.list.focus());
 }

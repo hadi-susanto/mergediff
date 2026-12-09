@@ -64,10 +64,8 @@ export interface ChangeListOptions {
 }
 
 export interface ChangeList extends ListPanel<ShowRow> {
-  /** Shows a commit's files; null clears the list. */
-  setChanges(changes: FileChange[] | null): void;
-  /** Shows a message in place of the rows. */
-  message(text: string): void;
+  /** Shows a commit's files. */
+  setChanges(changes: FileChange[]): void;
   /** Selects the file at path, when it is shown. */
   selectPath(path: string): void;
 }
@@ -90,8 +88,7 @@ export function makeChangeList(o: ChangeListOptions): ChangeList {
   });
   return {
     ...panel,
-    setChanges: (changes) => panel.setRows(changes ? showRows(changes) : null),
-    message: (text) => panel.list.showMessage(text),
+    setChanges: (changes) => panel.setRows(showRows(changes)),
     selectPath: (path) => selectPath(panel.list, path),
   };
 }

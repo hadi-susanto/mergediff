@@ -107,14 +107,6 @@ export class CommitList {
     return this.rows;
   }
 
-  selectedRow(): CommitRow | null {
-    return this.rows[this.current] ?? null;
-  }
-
-  selectedIndex(): number {
-    return this.current;
-  }
-
   focus(): void {
     this.root.focus();
   }

@@ -20,11 +20,6 @@ export function comparePaths(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Returns rows sorted by path; the input is not changed. */
-export function sortByPath<T extends { path: string }>(rows: readonly T[]): T[] {
-  return [...rows].sort((a, b) => comparePaths(a.path, b.path));
-}
-
 /**
  * Shortens text to at most max characters by replacing its middle with "…",
  * keeping both ends (for absolute paths, whose start and end both matter).
@@ -153,12 +148,6 @@ export class Selection {
     }
     return -1;
   }
-}
-
-/** Whether path contains text, ignoring case. Empty text matches everything. */
-export function matchesText(path: string, text: string): boolean {
-  if (!text) return true;
-  return path.toLowerCase().includes(text.toLowerCase());
 }
 
 /** The rows whose path contains text (ignoring case) and that keep() accepts. */

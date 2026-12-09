@@ -7,11 +7,10 @@ import {
   flatItems,
   foldGroup,
   groupItems,
-  matchesText,
   middleEllipsis,
   scrollToShow,
   Selection,
-  sortByPath,
+  comparePaths,
   splitPath,
   visibleWindow,
   type Chip,
@@ -33,14 +32,16 @@ describe("splitPath", () => {
   });
 });
 
-describe("sortByPath", () => {
-  it("sorts by path without changing the input", () => {
+/** Rows sorted by path, as the backend sends them. */
+const sortByPath = <T extends { path: string }>(rows: readonly T[]): T[] => [...rows].sort((a, b) => comparePaths(a.path, b.path));
+
+describe("comparePaths", () => {
+  it("orders by code point", () => {
     const rows = [{ path: "b/a" }, { path: "a" }, { path: "a/z" }, { path: "B" }];
     assert.deepEqual(
       sortByPath(rows).map((r) => r.path),
       ["B", "a", "a/z", "b/a"],
     );
-    assert.equal(rows[0].path, "b/a");
   });
 });
 
@@ -192,11 +193,6 @@ describe("filterRows", () => {
       filterRows(rows, "java", (r) => !r.path.includes("util")).map((r) => r.path),
       ["src/Main.java"],
     );
-  });
-  it("matchesText agrees", () => {
-    assert.ok(matchesText("src/Main.java", "main"));
-    assert.ok(matchesText("x", ""));
-    assert.ok(!matchesText("src/Main.java", "test"));
   });
 });
 

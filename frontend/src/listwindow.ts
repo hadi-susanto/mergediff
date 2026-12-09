@@ -127,8 +127,8 @@ export interface ListPanelOptions<T extends { path: string }> {
 export interface ListPanel<T extends { path: string }> {
   bar: FilterBar;
   list: FileList<T>;
-  /** Lists rows (sorted by path); null clears the list. */
-  setRows(rows: T[] | null): void;
+  /** Lists rows (sorted by path). */
+  setRows(rows: T[]): void;
   /** The rows listed (before the filter); null before setRows. */
   rows(): T[] | null;
   /** Shows the rows again (after the filter or a row changed). */
@@ -202,8 +202,7 @@ export function makeListPanel<T extends { path: string }>(o: ListPanelOptions<T>
     list,
     setRows(next) {
       rows = next;
-      if (rows) show();
-      else list.showMessage("");
+      show();
     },
     rows: () => rows,
     show,
