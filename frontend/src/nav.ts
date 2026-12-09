@@ -1,6 +1,7 @@
 // Previous / next chunk lookup. DOM-free so it runs under node --test.
 
 import type { ChangeDesc, Text } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 import { isResolved, type Tracked } from "./chunks.ts";
 
 export type Direction = 1 | -1;
@@ -60,4 +61,9 @@ export function mapLines(lines: readonly number[], before: Text, after: Text, ch
     if (out.length === 0 || out[out.length - 1] !== n) out.push(n);
   }
   return out;
+}
+
+/** Puts the caret at pos in view and scrolls it to the centre. */
+export function caretTo(view: EditorView, pos: number): void {
+  view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "center" }) });
 }

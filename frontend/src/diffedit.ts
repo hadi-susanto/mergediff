@@ -84,6 +84,40 @@ export class Modified {
   }
 }
 
+/**
+ * Saves with save(false); when the backend refuses because the file changed
+ * on disk, asks confirmOverwrite and, on yes, saves again with save(true).
+ * Returns false when the user kept the file; other failures reject.
+ */
+export async function saveWithOverwrite(
+  save: (force: boolean) => Promise<void>,
+  confirmOverwrite: () => Promise<boolean>,
+): Promise<boolean> {
+  try {
+    await save(false);
+    return true;
+  } catch (err) {
+    if (errorCode(err) !== CODE_CHANGED_ON_DISK) throw err;
+  }
+  if (!(await confirmOverwrite())) return false;
+  await save(true);
+  return true;
+}
+
+/**
+ * Returns a function passing a boolean on to report only when it changes
+ * (from false at first): whether a window has unsaved edits, told to the
+ * backend once per change. No report: does nothing.
+ */
+export function changeReporter(report?: (value: boolean) => void): (value: boolean) => void {
+  let last = false;
+  return (value) => {
+    if (value === last || !report) return;
+    last = value;
+    report(value);
+  };
+}
+
 /** The error code a rejected bound call carries (error.cause.code), if any. */
 export function errorCode(err: unknown): string | undefined {
   const cause = (err as { cause?: unknown } | null)?.cause;

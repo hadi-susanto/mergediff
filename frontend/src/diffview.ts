@@ -11,9 +11,8 @@ import { copyControl, copyKeys, type CopyControl } from "./copymenu.ts";
 import { askSave, confirmDialog, showError } from "./dialogs.ts";
 import {
   asksOnClose,
-  CODE_CHANGED_ON_DISK,
+  changeReporter,
   editable,
-  errorCode,
   exclusive,
   hasLoad,
   hasSave,
@@ -21,6 +20,7 @@ import {
   paneLabel,
   saveEnabled,
   saveErrorDisplay,
+  saveWithOverwrite,
   type DiffKind,
   type SaveTrigger,
 } from "./diffedit.ts";
@@ -40,9 +40,9 @@ import {
 import { installShortcuts } from "./keys.ts";
 import type { Rendered } from "./merge.ts";
 import { sliceLines, splitLines, type CharPair, type CharSpan, type MergeChunk } from "./model.ts";
-import { mapLines, step, type Direction } from "./nav.ts";
+import { caretTo, mapLines, step, type Direction } from "./nav.ts";
 import { loadSpecs } from "./docload.ts";
-import { fileEdge, type FileEdgeBackend } from "./fileedge.ts";
+import { installFileEdge, type FileEdgeBackend } from "./fileedge.ts";
 import { createEditablePane, createReadOnlyPane, searchActions, targetView, type Pane } from "./panes.ts";
 import { browserClock, Recompare } from "./recompare.ts";
 import { ScrollSync } from "./scrollsync.ts";
@@ -142,17 +142,13 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   // Modified state per pane: its text against the one loaded or saved.
   const modified: Modified[] = [];
   const saveButtons: (HTMLButtonElement | null)[] = [null, null];
-  let reportedDirty = false;
+  const reportDirty = changeReporter(o.setDirty);
   const refreshHeader = (i: number) => {
     const pane = i === 0 ? left : right;
     pane.title.classList.toggle("pane-modified", modified[i].modified);
     const b = saveButtons[i];
     if (b) b.disabled = !saveEnabled(o.kind, modified[i].modified);
-    const dirty = asksOnClose(o.kind) && modified.some((m) => m.modified);
-    if (dirty !== reportedDirty) {
-      reportedDirty = dirty;
-      o.setDirty?.(dirty);
-    }
+    reportDirty(asksOnClose(o.kind) && modified.some((m) => m.modified));
   };
   const trackModified = (i: number) =>
     EditorView.updateListener.of((u) => {
@@ -200,20 +196,20 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   // Save, per pane: the backend writes the file, or refuses with a reason
   // (scratch text, a side missing in a directory comparison). One at a time
   // per pane: a second click or Ctrl+S meanwhile does nothing.
-  const saveNow = async (i: number, trigger: SaveTrigger, force = false): Promise<boolean> => {
-    if (!o.saveSide) return false;
+  const saveNow = async (i: number, trigger: SaveTrigger): Promise<boolean> => {
+    const saveSide = o.saveSide;
+    if (!saveSide) return false;
     const side = SIDES[i];
     const pane = i === 0 ? left : right;
     const doc = pane.view.state.doc;
     try {
-      await o.saveSide(side, doc.toString(), force);
+      const text = doc.toString();
+      const saved = await saveWithOverwrite(
+        (force) => saveSide(side, text, force),
+        () => confirmDialog(`${pane.title.textContent} changed on disk since it was opened. Overwrite it?`, "Overwrite", "Cancel"),
+      );
+      if (!saved) return false;
     } catch (err) {
-      if (errorCode(err) === CODE_CHANGED_ON_DISK) {
-        const name = pane.title.textContent;
-        if (await confirmDialog(`${name} changed on disk since it was opened. Overwrite it?`, "Overwrite", "Cancel"))
-          return saveNow(i, trigger, true);
-        return false;
-      }
       const shown = saveErrorDisplay(paneLabel(side), err, trigger);
       o.status(shown.status);
       if (shown.dialog) showError(shown.status);
@@ -368,8 +364,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     const view = right.view;
     if (starts.length > 0) {
       const k = last ? starts.length - 1 : 0;
-      const pos = lineOffset(view.state.doc, starts[k]);
-      view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "center" }) });
+      caretTo(view, lineOffset(view.state.doc, starts[k]));
       visited = k;
       requestAnimationFrame(() => (visitedScroll = view.scrollDOM.scrollTop));
     }
@@ -387,23 +382,15 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     // In a list's file the buttons also lead to the next / previous file.
     for (const b of navButtons) b.disabled = starts.length === 0 && !inList;
   };
-  if (o.edge && !scratch) {
-    const backend = o.edge;
-    edge = fileEdge({
-      ...backend,
-      settle: settleUnsaved,
-      anchor: (dir) => navButtons[dir === 1 ? 1 : 0],
-      status: o.status,
-    });
-    backend
-      .adjacent(1)
-      .then((a) => {
-        inList = a.inList;
-        for (const b of navButtons) b.disabled = starts.length === 0 && !inList;
-      })
-      // Only logged: the ↑ / ↓ buttons then follow the changes alone.
-      .catch((err) => console.error("asking for the list failed", err));
-  }
+  edge = installFileEdge(scratch ? undefined : o.edge, {
+    settle: settleUnsaved,
+    anchor: (dir) => navButtons[dir === 1 ? 1 : 0],
+    status: o.status,
+    setInList: (yes) => {
+      inList = yes;
+      for (const b of navButtons) b.disabled = starts.length === 0 && !inList;
+    },
+  });
 
   const compareNow = async () => {
     if (!o.compare) return;

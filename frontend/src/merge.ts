@@ -28,11 +28,11 @@ import {
 } from "./highlight.ts";
 import { installShortcuts } from "./keys.ts";
 import { sliceLines, splitLines, type CharPair, type CharSpan, type MergeChunk, type Side, type Source } from "./model.ts";
-import { landing, landingLast, step, targets, type Direction } from "./nav.ts";
-import { fileEdge, type FileEdgeBackend } from "./fileedge.ts";
+import { caretTo, landing, landingLast, step, targets, type Direction } from "./nav.ts";
+import { installFileEdge, type FileEdgeBackend } from "./fileedge.ts";
 import { createEditablePane, createReadOnlyPane, searchActions, type Pane } from "./panes.ts";
 import { ScrollSync } from "./scrollsync.ts";
-import { CODE_CHANGED_ON_DISK, errorCode } from "./diffedit.ts";
+import { changeReporter, saveWithOverwrite } from "./diffedit.ts";
 import { createMergeToolbar, type MergeToolbarActions } from "./toolbar.ts";
 import { CloseFlow } from "./closeflow.ts";
 import { baseName, errorMessage, plural } from "./util.ts";
@@ -177,12 +177,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     const tracked = state.field(chunkField);
     const starts = targets(tracked, kind).map((i) => tracked[i].from);
     const k = step(starts, state.selection.main.head, dir);
-    if (k >= 0) {
-      result.view.dispatch({
-        selection: { anchor: starts[k] },
-        effects: EditorView.scrollIntoView(starts[k], { y: "center" }),
-      });
-    }
+    if (k >= 0) caretTo(result.view, starts[k]);
     result.view.focus();
     return k >= 0;
   };
@@ -190,13 +185,8 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   let edge: ((dir: Direction) => void) | null = null;
 
   let editedOnDisk = input.editedOnDisk;
-  // Whether the backend was told the result has unsaved edits.
-  let dirty = false;
-  const markDirty = (now: boolean): void => {
-    if (now === dirty || !backend.setDirty) return;
-    dirty = now;
-    backend.setDirty(now);
-  };
+  // Tells the backend whether the result has unsaved edits, once per change.
+  const markDirty = changeReporter(backend.setDirty?.bind(backend));
   // A save (or save and close) in progress: a second click or Ctrl+S waits
   // for nothing and does nothing.
   let saving = false;
@@ -233,25 +223,16 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
       if (!ok) return { saved: false, left };
     }
     const doc = result.view.state.doc;
-    let force = false;
-    for (;;) {
-      try {
-        await backend.save(doc.toString(), force);
-        break;
-      } catch (err) {
-        if (errorCode(err) === CODE_CHANGED_ON_DISK && !force) {
-          const ok = await confirmDialog(
-            `${baseName(mergedPath)} changed on disk since this window opened. Overwrite it?`,
-            "Overwrite",
-            "Keep editing",
-          );
-          if (!ok) return { saved: false, left };
-          force = true;
-          continue;
-        }
-        showError(`Could not save the result:\n${errorMessage(err)}`);
-        return { saved: false, left };
-      }
+    try {
+      const text = doc.toString();
+      const saved = await saveWithOverwrite(
+        (force) => backend.save(text, force),
+        () => confirmDialog(`${baseName(mergedPath)} changed on disk since this window opened. Overwrite it?`, "Overwrite", "Keep editing"),
+      );
+      if (!saved) return { saved: false, left };
+    } catch (err) {
+      showError(`Could not save the result:\n${errorMessage(err)}`);
+      return { saved: false, left };
     }
     savedText = doc;
     editedOnDisk = false;
@@ -293,20 +274,12 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     cancel: () => closeFlow.cancel(),
   };
   const toolbar = createMergeToolbar(document.getElementById("toolbar-left")!, document.getElementById("toolbar-right")!, actions);
-  if (backend.edge) {
-    const edgeBackend = backend.edge;
-    edge = fileEdge({
-      ...edgeBackend,
-      settle: settleUnsaved,
-      anchor: (dir) => toolbar.changeButtons[dir === 1 ? 1 : 0],
-      status: (text) => (document.getElementById("status-left")!.textContent = text),
-    });
-    edgeBackend
-      .adjacent(1)
-      .then((a) => toolbar.setInList(a.inList))
-      // Only logged: the ↑ / ↓ buttons then follow the changes alone.
-      .catch((err) => console.error("asking for the list failed", err));
-  }
+  edge = installFileEdge(backend.edge, {
+    settle: settleUnsaved,
+    anchor: (dir) => toolbar.changeButtons[dir === 1 ? 1 : 0],
+    status: (text) => (document.getElementById("status-left")!.textContent = text),
+    setInList: (inList) => toolbar.setInList(inList),
+  });
 
   const refresh = (tracked: readonly Tracked[]) => {
     toolbar.update(tracked);
@@ -400,9 +373,7 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   requestAnimationFrame(() => {
     const tracked = result.view.state.field(chunkField);
     const k = input.landLast ? landingLast(tracked) : landing(tracked);
-    if (k < 0) return;
-    const pos = tracked[k].from;
-    result.view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "center" }) });
+    if (k >= 0) caretTo(result.view, tracked[k].from);
   });
 
   let local = 0;

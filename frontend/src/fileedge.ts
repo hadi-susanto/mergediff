@@ -39,6 +39,25 @@ export function takeLandLast(): boolean {
   return last;
 }
 
+/**
+ * fileEdge for a window whose backend may have no list (edge undefined:
+ * null). Also asks once whether the window shows a list's file and tells
+ * setInList, so the ↑ / ↓ buttons can stay enabled without changes.
+ */
+export function installFileEdge(
+  backend: FileEdgeBackend | undefined,
+  o: Omit<FileEdgeOptions, keyof FileEdgeBackend> & { setInList(inList: boolean): void },
+): ((dir: Dir) => void) | null {
+  if (!backend) return null;
+  const { setInList, ...rest } = o;
+  backend
+    .adjacent(1)
+    .then((a) => setInList(a.inList))
+    // Only logged: the ↑ / ↓ buttons then follow the changes alone.
+    .catch((err) => console.error("asking for the list failed", err));
+  return fileEdge({ ...backend, ...rest });
+}
+
 /** Returns edge(dir): call it when F7 / ↓ (1) or Shift+F7 / ↑ (-1) found no change to move to. */
 export function fileEdge(o: FileEdgeOptions): (dir: Dir) => void {
   const nf = new NextFile();
