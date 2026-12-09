@@ -13,7 +13,7 @@ Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** 
 - Adding tests is pre-approved and expected: when behaviour changes, add or extend Go tests, frontend `node --test` tests and `scripts/e2e` checks without asking, so dependency upgrades that change behaviour are caught. (New test *dependencies* still need approval.)
 - Before using a third-party library, check its current API (docs or source) rather than guessing.
 - Never edit generated files (`frontend/bindings/`, `frontend/dist/`, `bin/`).
-- Keep code formatted (`gofmt`, Prettier defaults) and free of vet / type errors.
+- Keep code formatted and free of vet / type errors: `gofmt` for Go; Prettier (pinned exactly in `frontend/package.json`, `.prettierrc`: 120 columns, defaults otherwise) for the frontend's `*.ts`, `styles.css` and `index.html`. `make check` checks both; `make format` writes the frontend.
 - Make small, focused commits, one per step/completed task, with clear messages. Intermediate commits may have a broken build or failing tests; the **last commit of a phase** must be `gofmt`-clean with all tests green.
 
 ## Prerequisites
@@ -32,7 +32,7 @@ Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** 
 - **Backend:** Go + Wails **v3.1.0** (pinned; upgrade only on request).
   Default cgo backend on macOS and Linux. The `purego` tag (CGO-free builds) is
   experimental in v3.1.0 and not used; revisit when Wails marks it stable.
-- **Frontend:** Vite + TypeScript 5.x, **no UI framework** (vanilla TS)
+- **Frontend:** Vite + TypeScript 5.x, **no UI framework** (vanilla TS); Prettier (dev only, exact version) for formatting
 - **Editor:** CodeMirror 6 (`@codemirror/state`, `@codemirror/view`, `@codemirror/language`, `@codemirror/commands`, `@codemirror/search` for find / replace and go to line, plus language packages for syntax highlighting). `@codemirror/merge` may be used for the 2-way view or as reference, but the 3-pane merge view is custom.
 - **Frontend tests:** Node's built-in runner (`node --test`, Node 24 type stripping), no test framework dependency. Logic worth testing (chunk tracking, apply/undo) lives in DOM-free modules that import each other with explicit `.ts` extensions and use no TypeScript enums (Node only strips types); they may import types, not values, from `frontend/bindings/`. `@types/node` (pinned to Node 24's major) lets `tsc` type-check the test files.
 - **End-to-end tests:** `scripts/e2e/` drives the real window (Linux/X11 only) through AT-SPI (`python3-pyatspi`), XTest (`python3-xlib`) and `wmctrl`: Git mergetool runs, exit codes, file bytes, shortcuts and dialogs. Run with `make e2e`; not part of `make check` or CI (no display). See `scripts/e2e/README.md`.

@@ -59,9 +59,11 @@ Required targets (each with a one-line `## description` shown by `make help`):
 - `test` — full test from scratch: `clean`, then `check` with uncached Go tests (`GOTESTFLAGS=-count=1`), then `e2e`. Needs the e2e prerequisites; where there is no display (CI), use `check`.
 - `test-backend` — `go test $(GOTESTFLAGS) ./...`
 - `vet` — `go vet ./...` and `gofmt -l` (fail if any file listed)
+- `format-check` — `npx prettier --check` in `frontend/` on `src/**/*.ts`, `src/styles.css`, `index.html` (Prettier pinned exactly; `.prettierrc`: 120 columns)
+- `format` — the same files with `prettier --write`
 - `typecheck` — `npx tsc --noEmit` in `frontend/`
 - `test-frontend` — `node --test` on `frontend/src/**/*.test.ts`
-- `check` — `vet`, `typecheck`, `test-backend`, `test-frontend`
+- `check` — `vet`, `format-check`, `typecheck`, `test-backend`, `test-frontend`
 - `e2e` — `build`, then `scripts/e2e/run.sh` (Linux/X11 only; not part of `check`)
 - `version` — print the version string the build would embed
 - `clean` — remove `bin/`, built files in `frontend/dist` (keep `.gitkeep`) and Wails' task cache `.task/`. The cache must go too: its checksums would otherwise call the frontend build up to date (the committed `dist/.gitkeep` satisfies its output check) and an empty `dist` would be embedded.
