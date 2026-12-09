@@ -47,7 +47,8 @@ mergediff/
                           #   (comparison in the background); children.go: Parent (Child(key))
                           #   and the child-window keys; view.go: View / Texts / MergeView, the
                           #   JSON the frontend gets; copypath.go: copy-path choices (name,
-                          #   common folder, repo, full). Imports no Git package.
+                          #   common folder, repo, full); title.go: Title, the Kind* names,
+                          #   PairName. Imports no Git package.
       history/            # The Git history windows: ShowSession (show.go: a commit's header and
                           #   files; gitFile, describeChanges), LogSession (log.go: a range of
                           #   commits, paged; a ShowSession per commit), RevCompareSession
@@ -100,7 +101,8 @@ mergediff/
       nav.ts              # DOM-free previous / next chunk lookup, the landing chunk on open
       keys.ts             # Window-wide keyboard shortcuts
       dialogs.ts          # Modal dialogs on <dialog>; askSave (Save / Discard / Cancel)
-      util.ts             # DOM-free helpers: exit codes, baseName, plural, errorMessage
+      util.ts             # DOM-free helpers: exit codes, baseName, plural, errorMessage,
+                          #   windowTitle / pairName / diffTitle (Go's title rules)
       dom.ts              # el(): element with class and text
       notice.ts           # Floating notice under an element ("Copied: …"), closed by a timer or input
       nextfile.ts         # DOM-free two-press logic of F7 twice at a file's last change (next file)
@@ -287,7 +289,7 @@ type Session interface {
 
 type View struct {
 	Mode  Mode       `json:"mode"`  // "merge" | "diff" | "scratch" | "dirdiff" | "resolve" | "show" | "log" | "compare"
-	Title string     `json:"title"` // file name(s) for the window title
+	Title string     `json:"title"` // "<subject> · <Kind>" (session.Title); the window adds " — mergediff"
 	Paths []string   `json:"paths"` // merge: BASE LOCAL REMOTE MERGED; diff, dirdiff: LEFT RIGHT; resolve: top level
 	Text  *Texts     `json:"text"`  // diff, scratch, merge: the two side panes; null otherwise
 	Merge *MergeView `json:"merge"` // merge only
@@ -307,6 +309,21 @@ type MergeView struct {
 	EditedOnDisk        bool // resolve merge window: the file was edited since Git stopped
 }
 ```
+
+**Window titles** (spec 15): `<subject> · <Kind> — mergediff`, the subject
+first (most specific part first) so taskbars and window lists, which cut
+titles at the end, show it. `View.Title` is `<subject> · <Kind>`, built by
+`session.Title(kind, subject...)` with the `Kind*` constants (Merge, Diff,
+Scratch, Folders, Conflicts, Changes, Commit, History, Compare; scratch has
+no subject: `Scratch`); `gui.windowTitle` appends ` — mergediff`, and the
+frontend's `windowTitle` (`util.ts`) does the same for `document.title`. A
+diff of files is `<name> · Diff` when both base names are equal, else
+`<left> ↔ <right> · Diff` (`session.PairName`; `util.ts` `pairName` after
+Load); a directory-diff child `<relative path> · Diff`; a merge `<MERGED
+name> · Merge`; a Git file window `<path> @ <rev> · Diff`. The list windows'
+titles are under "List windows". The e2e scripts find mergediff's windows
+by the ` — mergediff` ending (`lib.sh` `app_windows`, `ui.py`
+`require_focus`).
 
 `ExitCode`: a diff, scratch or directory diff window returns what `Quit` set
 (`0` when closed without it); a merge closed without `Quit` is `1`
@@ -469,7 +486,7 @@ modes, lines, and `Blocked` (`binary`, `symlink`, `submodule`, `larger than
 a checkout applies), decodes it (binary and invalid UTF-8 fail with
 textio's errors, found when the file opens) and returns a
 `ReadOnlyDiffSession` labelled `<file name> · <short revision>` (`absent` for a
-missing side), titled `<path> · <short>`. A merge commit is compared with
+missing side), titled `<path> @ <short> · Diff`. A merge commit is compared with
 its first parent unless the window asks for another; there is no combined
 diff.
 
@@ -495,7 +512,7 @@ Git gives (`MultipleBases` when there are several), none is `ErrNoMergeBase`.
 The list is `Changes(left, right)` described by `describeChanges` (shared
 with `ShowSession`), and `OpenFile` goes through `openGitFile` too, with pane
 labels `<file> · main (3f2a1b9)` (`merge-base (…)` for the base; a name that
-is a hash shows once) and titles `<path> · A ↔ B`; copies keep the short
+is a hash shows once) and titles `<path> @ A ↔ B · Diff`; copies keep the short
 hashes. The counts (`Ahead`: `rev-list --count B ^A` and `A ^B`, with the
 PATHs, A as typed even for `...`) run in the background, again on each
 `Reload` (F5, which resolves the names again). `LogFor` builds a
@@ -633,7 +650,8 @@ status, lines and badges), group key and hooks, and places the panel's
 `mergediff-dir-diff-grouped-*.png` are the visual reference; colours follow
 the existing theme tokens (deleted is gray, as everywhere), not the mockups.
 
-- Title `mergediff — Compare directories`. Path bar: `Left <path> ↔ Right
+- Title `<left> ↔ <right> · Folders` (base names; one when equal;
+  `left ↔ right` from `git difftool -d`). Path bar: `Left <path> ↔ Right
   <path>`, monospace, each shortened in the middle with `…` when too long,
   full path in a tooltip.
 - Filter bar: text filter (case-insensitive substring of the path), chips with
@@ -687,7 +705,7 @@ the existing theme tokens (deleted is gray, as everywhere), not the mockups.
 has the full behaviour. Colours follow the theme tokens (`--renamed-*` purple
 and `--tag-*` for tag chips are new).
 
-- Title `mergediff — Show <short> · <repo>`. The toolbar holds the header
+- Title `<short> · <repo> · Commit`. The toolbar holds the header
   (a heading: subject, a `Merge` tag, ref chips; author, date and the hash
   with a copy control; the message body, two lines then *Show full message ▸*;
   for a merge, *Changes against* with one segment per parent).
@@ -708,7 +726,8 @@ and `--tag-*` for tag chips are new).
 `docs/mockups/mergediff-log-*.png` are the visual reference; docs/specs/10-git-log.md
 has the full behaviour.
 
-- Title `mergediff — History · <repo>`. The toolbar: `History of <range>`
+- Title `<repo> · History`, `<range> · <repo> · History` when a range
+  other than `HEAD` was given (shortened in the middle). The toolbar: `History of <range>`
   (`HEAD` when none), `· under <paths>`, and a pill: `N commits`, or
   `N loaded` until the background count arrives.
 - Left (470 px, resizable with the divider): the commit filter
@@ -737,7 +756,7 @@ has the full behaviour.
 `docs/mockups/mergediff-compare-*.png` are the visual reference;
 docs/specs/11-git-compare.md has the full behaviour.
 
-- Title `mergediff — Compare <A> ↔ <B> · <repo>` (names as typed).
+- Title `<A> ↔ <B> · <repo> · Compare` (names as typed).
 - Toolbar: two blocks, `LEFT · A` and `RIGHT · B` (a ref chip with the name
   unless it is a hash, the short hash, subject, author and date); between
   them `→`, with `merge-base <short>` above it for `A...B` (and `multiple
@@ -757,7 +776,8 @@ docs/specs/11-git-compare.md has the full behaviour.
 `docs/mockups/mergediff-dir-merge{,-grouped}-*.png` are the visual
 reference; docs/specs/02-resolve-conflicts.md has the full behaviour.
 
-- Title `mergediff — Resolve conflicts · <repo>`. Toolbar: the operation
+- Title `<repo> · Conflicts`; its merge windows `<path> · Merge`, Show
+  changes `<path> · Changes`. Toolbar: the operation
   sentence (names in bold) and the pill `N of M files unresolved`, green
   `All conflicts resolved`.
 - Filter bar (`filterbar.ts`, shared with dirview): text, chips All /

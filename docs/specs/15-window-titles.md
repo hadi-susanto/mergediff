@@ -1,6 +1,6 @@
 # Feature 11 — Readable window titles
 
-> **Status: DRAFT (revision 3, 2026-12-09).** Split from the combined connectors-and-titles spec on 2026-12-09 (the connectors are `14-connectors-in-diffs.md`). The title scheme and kind names were approved 2026-12-07; D4 was confirmed 2026-12-09. Nothing is left open before Phase 1.
+> **Status: DONE (2026-12-09).** Split from the combined connectors-and-titles spec on 2026-12-09 (the connectors are `14-connectors-in-diffs.md`). The title scheme and kind names were approved 2026-12-07; D4 was confirmed 2026-12-09. See "As built" at the end.
 
 Instructions for Claude Code. Read this file together with `CLAUDE.md` and `docs/architecture.md`; everything in them (working rules, error handling, tests, versioning) still applies. Where this file and they disagree, this file wins, and you update them to match as part of the work (Phase 2).
 
@@ -67,3 +67,10 @@ Window titles that start with what the window shows. Today every title starts wi
 1. Before the PR: `git fetch && git rebase origin/main`, `make check`; `make e2e` when the maintainer says so.
 2. Push and open a pull request into `main` as `hadi-susanto` (`gh auth switch -u hadi-susanto` first if needed), with the summary of both phases as its description.
 3. **Stop.** Do not merge the PR yourself.
+
+## As built
+
+- Go: `internal/session/title.go` holds `Title(kind, subject...)`, the `Kind*` constants and `PairName`, which replaces `diffTitle` (the directory diff uses it too). `PairName` makes a relative path absolute first, so `mergediff . ../other` names the real folder, not `.`. `gui.windowTitle` appends ` — mergediff`.
+- The directory diff's title comes from Go (`StartDirDiff`); the frontend never sets it, so only the diff's title after Load goes through `util.ts` (`diffTitle`, `pairName`); `main.ts` uses `windowTitle` for `document.title`.
+- Log: `mergediff log HEAD` is titled like `mergediff log` (`<repo> · History`); a long range is shortened in the middle, as Compare's names are.
+- e2e: `lib.sh` `app_windows` and `ui.py` `require_focus` match the ` — mergediff` ending (the process check stays); `ui.py`'s `window_origin` / `find_window` match a part of the title, as `wmctrl` does, so the Conflicts window is found by `· Conflicts — mergediff`. The connectors' check (already on `main`) was converted with the rest. `make e2e` green on WebKitGTK (X11).
