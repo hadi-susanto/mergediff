@@ -81,6 +81,8 @@ mergediff/
       merge.ts            # 3-way merge window: panes, chunk actions, Save / Cancel
       diffview.ts         # 2-way diff window: files or scratch (editable, Load / Save per pane,
                           #   compared as you type), or Show changes (read-only)
+      diffcompare.ts      # A diff's comparison: chunks shown, highlights, comparing again (Recompare), scroll sync
+      diffnav.ts          # A diff's F7 / Shift+F7: change starts in the right pane, landing on the first change
       diffedit.ts         # DOM-free diff editing rules: buttons per kind, modified state, save errors
       recompare.ts        # DOM-free compare-while-typing scheduler (debounce, slow-diff fallback)
       docload.ts          # DOM-free: replace a pane's text and start its undo history afresh

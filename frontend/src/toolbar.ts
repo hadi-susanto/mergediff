@@ -122,3 +122,52 @@ export function createMergeToolbar(left: HTMLElement, right: HTMLElement, action
     },
   };
 }
+
+export interface DiffToolbarActions {
+  /** Compares the texts again (editable diffs); no Refresh button without it. */
+  refresh?(): void;
+  change(dir: Direction): void;
+  close(): void;
+  /** The Close button's tooltip. */
+  closeTitle: string;
+}
+
+export interface DiffToolbar {
+  /** ↑ and ↓ (previous / next change). */
+  changeButtons: HTMLButtonElement[];
+  /** The number of changes shown: ↑ / ↓ are disabled without any (unless in a list). */
+  update(changes: number): void;
+  /** The window shows a file of a list: ↑ / ↓ also lead to its other files, so they stay enabled. */
+  setInList(on: boolean): void;
+}
+
+/** Builds a two-pane diff's toolbar: Refresh, ↑ / ↓, and Close on the right. */
+export function createDiffToolbar(left: HTMLElement, right: HTMLElement, actions: DiffToolbarActions): DiffToolbar {
+  if (actions.refresh) {
+    const refresh = actions.refresh;
+    left.append(button("⟳ Refresh", "", "Compare the two texts (F5 or Ctrl+Enter)", () => refresh()));
+  }
+  const changeButtons = changeNavButtons((dir) => actions.change(dir));
+  const nav = el("div", "btn-group");
+  nav.append(...changeButtons);
+  left.append(nav);
+  right.append(button("Close", "btn-primary", actions.closeTitle, () => actions.close()));
+
+  let inList = false;
+  let changes = 0;
+  const changeNav = () => {
+    for (const b of changeButtons) b.disabled = changes === 0 && !inList;
+  };
+  changeNav();
+  return {
+    changeButtons,
+    update(n) {
+      changes = n;
+      changeNav();
+    },
+    setInList(on) {
+      inList = on;
+      changeNav();
+    },
+  };
+}
