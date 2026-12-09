@@ -145,3 +145,10 @@ func TestCompletionWriteError(t *testing.T) {
 		t.Fatalf("code %d, err %v; want 2 and the write error", code, err)
 	}
 }
+
+func TestUsageListsCompletionShells(t *testing.T) {
+	want := "  mergediff completion " + strings.Join(completionShells(), "|") + " "
+	if !strings.Contains(Usage, want) || !strings.Contains(Usage, "print a shell completion script\n") {
+		t.Errorf("usage is missing %q", want)
+	}
+}

@@ -8,7 +8,7 @@ import (
 )
 
 // Usage is the general help text; the settings flags come from
-// config.Registry.
+// config.Registry, the completion shells from the embedded templates.
 var Usage = `Usage:
   mergediff BASE LOCAL REMOTE -o MERGED [--auto-apply]    3-way merge
   mergediff LEFT RIGHT                                    2-way diff (editable)
@@ -20,8 +20,7 @@ var Usage = `Usage:
   mergediff compare A [B] [-- PATH...]                    compare two Git revisions: the files that differ
   mergediff settings [list | get KEY | set KEY VALUE | unset KEY | path]
                                                           view or change saved settings
-  mergediff completion bash|zsh                           print a shell completion script
-  mergediff help [COMMAND]                                this help, or one command's help
+` + fmt.Sprintf("  %-56s%s\n", "mergediff completion "+strings.Join(completionShells(), "|"), "print a shell completion script") + `  mergediff help [COMMAND]                                this help, or one command's help
   mergediff version | --version                           print the version
   mergediff --help
 
