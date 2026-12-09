@@ -209,6 +209,12 @@ Differences from the text above, by phase.
 - **Step 2:** `session/show.go` still names the path when a file is too large (`read LEFT: src/a.go is larger than 5 MB`): `githistory.Content`'s error would name the object, with its full hash. It checks `textio.ErrTooLarge`; there is no second error type to translate.
 - **Step 6:** the "one mapping from `githistory.Commit`" part is dropped. `CommitView`, `CommitRow` and `RevSide` share seven fields; sharing them would mean an embedded struct in bound types (a change to the generated bindings) to save a few lines. `waitStopped` moved into `pending.Stop`.
 
+**Phase 2:**
+
+- **Step 8:** the table (`childKinds` in `gui/children.go`) and `session.Parent` (`Child(key)`) replaced the type switches, but saved only a few lines net: each kind still needs a one-line bound helper, and the key helpers (`CommitKey`, `LogFileKey`) moved into the session core instead of a `ChildKey` method. `reserve` is set for `merge:` only.
+- **Step 10:** `pending.go` (the background counts) went to `session/history`, its only user. The core exports what the Git windows build on: `NewMerge` (with `MergeOptions`, whose `Save` is the conflict's write-and-add), `NewReadOnlyDiff`, `DiffTexts`, `Detect`, `PathChoices`, `NewChoice`, `MissingChoice`, `AsChild`, `UnknownChild` and the exit codes.
+- **Acceptance:** `go list -deps ./internal/gui` cannot drop `gitconflict` / `githistory`: dependencies are transitive, and gui must reach `session/history` and `session/conflicts`. Checked instead: gui's own imports (`go list -f '{{.Imports}}'`) include neither, the generic layer (registry, nav, children, close) names no Git session type, and the per-window bound methods (`api_resolve.go`, `api_history.go`) name only their window's session. `go list -deps ./internal/session` has no Git package.
+
 ## Decisions (confirmed 2026-12-09)
 
 - **D1 (step 10):** the Git sessions move into `session/history` and `session/conflicts`; the bindings' import paths for their types change with the frontend's type imports, in the same commit.
