@@ -76,6 +76,11 @@ XWayland is unverified. The app itself is not X11-specific.
   Save / Discard / Cancel on close, a file changed on disk, and saving a
   file opened from `git difftool -d` into the working tree (its row
   follows; closing the list first asks while it has unsaved edits)
+- `connectors.sh` — connectors in 2-way diffs: one band per change in a diff
+  of files (modified, deleted, added) and in scratch mode, following the
+  comparison shown (typing compares again, undo, F5, identical texts). The
+  bands are SVG, which AT-SPI does not expose: a visually hidden status
+  ("3 connectors") is read instead
 - `load.sh` — Load per pane through the GTK file dialog: a file pane
   switches to the file (title, compare, Save in its line endings, no undo
   back), a binary file is refused, unsaved edits are asked about first,
