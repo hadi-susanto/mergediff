@@ -7,6 +7,7 @@ import { ConnectorLayer, type Connector, type Frame } from "./connectorlayer.ts"
 import type { Span } from "./connectors.ts";
 import type { Band } from "./highlight.ts";
 import { lineTop } from "./scrollsync.ts";
+import { plural } from "./util.ts";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -25,7 +26,7 @@ export const CONNECTED_PANE = "pane-connected";
  * scrolls with the document, so its coordinates start at the top of the
  * gutters, and only the part inside the scroller is drawn.
  *
- * Also adds a visually hidden status, "N connectors", after the editor: the
+ * Also adds a visually hidden status, "N connectors" ("1 connector"), after the editor: the
  * end-to-end tests read it, as nothing else of the SVG is exposed.
  */
 export function addDiffConnectors(left: EditorView, right: EditorView, bands: () => readonly Band[]): ConnectorLayer {
@@ -66,14 +67,16 @@ export function addDiffConnectors(left: EditorView, right: EditorView, bands: ()
     });
   };
 
-  return new ConnectorLayer({
+  const layer = new ConnectorLayer({
     views: [left, right],
     observe: [gutters],
     svg,
     frame,
     connectors,
     drawn: () => {
-      count.textContent = `${bands().length} connectors`;
+      count.textContent = plural(bands().length, "connector");
     },
   });
+  layer.schedule(); // the status reads "0 connectors" from the start, even before a comparison
+  return layer;
 }

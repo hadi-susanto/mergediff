@@ -27,7 +27,7 @@ import {
   type SaveTrigger,
 } from "./diffedit.ts";
 import { ChangeNav } from "./diffnav.ts";
-import { charMarks, diffBands, diffMarks, diffSummary, type DiffSide } from "./highlight.ts";
+import { charMarks, diffMarks, diffSummary, shownBands, type DiffSide } from "./highlight.ts";
 import { installShortcuts } from "./keys.ts";
 import type { Rendered } from "./merge.ts";
 import type { CharPair, CharSpan, MergeChunk } from "./model.ts";
@@ -164,7 +164,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   comparison.attach(views);
   nav.attach(right);
   panes[1].root.classList.add(CONNECTED_PANE);
-  connectors = addDiffConnectors(views[0], right, () => (comparison.compared ? diffBands(comparison.chunks) : []));
+  connectors = addDiffConnectors(views[0], right, () => shownBands(comparison.compared, comparison.chunks));
 
   // Copy path, per pane (files and Show changes; scratch text has no file).
   const copyControls: (CopyControl | null)[] = [null, null];

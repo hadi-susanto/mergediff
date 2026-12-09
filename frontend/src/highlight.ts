@@ -104,6 +104,14 @@ export function diffBands(chunks: readonly MergeChunk[]): Band[] {
     .map((c) => ({ kind: diffClass(c), left: c.local, right: c.remote }));
 }
 
+/**
+ * The bands to show: those of the comparison shown, none once an edit made
+ * it stale (they would point at lines that moved), until the next comparison.
+ */
+export function shownBands(compared: boolean, chunks: readonly MergeChunk[]): Band[] {
+  return compared ? diffBands(chunks) : [];
+}
+
 /** Replaces a diff pane's line highlights. */
 export const setDiffMarks = StateEffect.define<DecorationSet>();
 

@@ -11,6 +11,7 @@ import {
   mergeSummary,
   setCharMarks,
   setDiffMarks,
+  shownBands,
 } from "./highlight.ts";
 import type { MergeChunk } from "./model.ts";
 
@@ -64,6 +65,18 @@ describe("diffBands", () => {
   it("has none without changes", () => {
     assert.deepEqual(diffBands([]), []);
     assert.deepEqual(diffBands([chunk("unchanged", [0, 3], [0, 3])]), []);
+  });
+});
+
+describe("shownBands", () => {
+  const chunks = [chunk("remote", [1, 2], [1, 3])];
+
+  it("shows the bands of the comparison shown", () => {
+    assert.equal(shownBands(true, chunks).length, 1);
+  });
+
+  it("shows none once an edit made the comparison stale", () => {
+    assert.deepEqual(shownBands(false, chunks), []);
   });
 });
 
