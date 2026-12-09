@@ -9,6 +9,8 @@ import (
 
 // Bound methods of the Conflicts window (mergediff resolve).
 
+// Conflicts re-reads the calling window's conflicts (mergediff resolve).
+// Open lists the files it has open in merge windows.
 func (w *Windows) Conflicts(ctx context.Context) (conflicts.ConflictList, error) {
 	name, win, err := w.callerName(ctx)
 	if err != nil {
@@ -23,6 +25,8 @@ func (w *Windows) Conflicts(ctx context.Context) (conflicts.ConflictList, error)
 	return list, err
 }
 
+// OpenMerge opens a text conflict of the calling Conflicts window in a
+// merge window of its own, or focuses the one already showing it.
 func (w *Windows) OpenMerge(ctx context.Context, path string) error {
 	name, win, err := w.callerName(ctx)
 	if err != nil {
@@ -31,6 +35,7 @@ func (w *Windows) OpenMerge(ctx context.Context, path string) error {
 	return w.openMerge(name, win, path)
 }
 
+// ShowChanges opens a modify/delete conflict's changes in a diff window.
 func (w *Windows) ShowChanges(ctx context.Context, path string) error {
 	name, win, err := w.callerName(ctx)
 	if err != nil {
@@ -39,6 +44,8 @@ func (w *Windows) ShowChanges(ctx context.Context, path string) error {
 	return w.showChanges(name, win, path)
 }
 
+// UnsavedMerges returns the files the calling window has open in merge
+// windows with unsaved edits, so it can ask before closing them.
 func (w *Windows) UnsavedMerges(ctx context.Context) ([]string, error) {
 	name, _, err := w.callerName(ctx)
 	if err != nil {
@@ -47,6 +54,9 @@ func (w *Windows) UnsavedMerges(ctx context.Context) ([]string, error) {
 	return w.openMerges(name, true), nil
 }
 
+// AcceptSide resolves the calling window's conflicts at paths by taking
+// side ("yours" or "theirs"; others are refused), and returns the
+// refreshed list. Files open in a merge window are refused.
 func (w *Windows) AcceptSide(ctx context.Context, paths []string, side string) (conflicts.ConflictList, error) {
 	name, win, err := w.callerName(ctx)
 	if err != nil {
@@ -57,6 +67,8 @@ func (w *Windows) AcceptSide(ctx context.Context, paths []string, side string) (
 	return list, err
 }
 
+// MergeCounts counts the conflicts and non-conflicting changes of a text
+// conflict of the calling window, for its side panel.
 func (w *Windows) MergeCounts(ctx context.Context, path string) (conflicts.MergeCounts, error) {
 	res, err := callerAs[*conflicts.ResolveSession](w, ctx, "MergeCounts")
 	if err != nil {
@@ -65,6 +77,8 @@ func (w *Windows) MergeCounts(ctx context.Context, path string) (conflicts.Merge
 	return res.MergeCounts(path)
 }
 
+// Edited returns those of paths (conflicts of the calling window) whose
+// working-tree file was edited since Git stopped.
 func (w *Windows) Edited(ctx context.Context, paths []string) ([]string, error) {
 	res, err := callerAs[*conflicts.ResolveSession](w, ctx, "Edited")
 	if err != nil {
