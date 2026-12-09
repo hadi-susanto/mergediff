@@ -1,8 +1,6 @@
 package dirdiff
 
 import (
-	"fmt"
-	"os"
 	"sync/atomic"
 )
 
@@ -45,18 +43,4 @@ func (p *Progress) finish() {
 	if p != nil {
 		p.done.Store(true)
 	}
-}
-
-// CheckRoot reports an error if root is not a directory that exists. It is
-// the cheap part of Compare's checks, for reporting bad arguments before
-// starting the comparison.
-func CheckRoot(root string) error {
-	info, err := os.Stat(root)
-	if err != nil {
-		return err
-	}
-	if !info.IsDir() {
-		return fmt.Errorf("%s: %w", root, errNotDir)
-	}
-	return nil
 }

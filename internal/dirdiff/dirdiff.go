@@ -127,6 +127,20 @@ func pair(path string, l, r *node) Entry {
 	return e
 }
 
+// CheckRoot reports an error if root is not a directory that exists. It is
+// the cheap part of Compare's checks, for reporting bad arguments before
+// starting the comparison.
+func CheckRoot(root string) error {
+	info, err := os.Stat(root)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("%s: %w", root, errNotDir)
+	}
+	return nil
+}
+
 // walk lists the files under root by relative path ("/" separators).
 // Symlinks to files are followed; symlinks to directories are listed as
 // one node and not entered. ".git" directories and files are skipped, and
