@@ -48,18 +48,14 @@ Exit codes:
      repository, git missing or older than 2.11
 `
 
+var compareFlags = flags{cmd: "compare", usage: compareUsage, outputWhy: readOnly, help: true, version: true, settings: true}
+
 // newCompare checks "mergediff compare A [B] [-- PATH...]" and "compare
 // A..B | A...B [-- PATH...]"; args are the positionals after "compare".
 // --help shows the compare usage and --version the version.
 func newCompare(opt cliargs.Option, args []string) (Command, error) {
-	switch {
-	case opt.Help():
-		return Help{text: compareUsage}, nil
-	case opt.Version():
-		return Version{}, nil
-	}
-	if err := rejectFlags(opt, flags{cmd: "compare", usage: compareUsage, outputWhy: readOnly, settings: true}); err != nil {
-		return nil, err
+	if cmd, err := checkFlags(opt, compareFlags); cmd != nil || err != nil {
+		return cmd, err
 	}
 	revs, paths := splitPaths(opt, args)
 	c := Compare{paths: paths, settings: opt.Settings()}

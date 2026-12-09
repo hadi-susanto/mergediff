@@ -43,19 +43,15 @@ Exit codes:
      the repository, git missing or older than 2.11
 `
 
+var showFlags = flags{cmd: "show", usage: showUsage, outputWhy: readOnly, help: true, version: true, settings: true}
+
 // newShow checks "mergediff show [REV] [-- PATH...]"; args are the
 // positionals after "show". Without "--" the only argument is a revision;
 // PATHs come after it. --help shows the show usage and --version the
 // version.
 func newShow(opt cliargs.Option, args []string) (Command, error) {
-	switch {
-	case opt.Help():
-		return Help{text: showUsage}, nil
-	case opt.Version():
-		return Version{}, nil
-	}
-	if err := rejectFlags(opt, flags{cmd: "show", usage: showUsage, outputWhy: readOnly, settings: true}); err != nil {
-		return nil, err
+	if cmd, err := checkFlags(opt, showFlags); cmd != nil || err != nil {
+		return cmd, err
 	}
 	revs, paths := splitPaths(opt, args)
 	if len(revs) > 1 {
