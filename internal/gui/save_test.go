@@ -110,11 +110,11 @@ func TestEntrySaved(t *testing.T) {
 		t.Fatal(err)
 	}
 	child, _ := w.byName("child-1")
-	if got := w.openChildren(mainWindowName, entryKeyPrefix, true); len(got) != 0 {
+	if got := w.openChildren(mainWindowName, session.KeyEntry, true); len(got) != 0 {
 		t.Errorf("unsaved before an edit = %v", got)
 	}
 	child.SetDirty(true)
-	if got := w.openChildren(mainWindowName, entryKeyPrefix, true); len(got) != 1 || got[0] != "m.txt" {
+	if got := w.openChildren(mainWindowName, session.KeyEntry, true); len(got) != 1 || got[0] != "m.txt" {
 		t.Errorf("unsaved after an edit = %v", got)
 	}
 	if got := w.openMerges(mainWindowName, true); len(got) != 0 {

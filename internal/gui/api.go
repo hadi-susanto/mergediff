@@ -329,7 +329,7 @@ func (w *Windows) UnsavedEntries(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return w.openChildren(name, entryKeyPrefix, true), nil
+	return w.openChildren(name, session.KeyEntry, true), nil
 }
 
 // OpenChildren returns the files the calling list window has open in child

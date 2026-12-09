@@ -353,15 +353,25 @@ folded groups applied), debounced, again after line counts. A child keyed
 `entry:` (not untied by Load) or `merge:` asks `AdjacentFile`: `InList`
 false elsewhere (no notice), `Path` the next openable file not open in
 another child (`adjacent`), `""` for none. `SwitchFile` re-checks, builds
-the session as the list would (`DirDiffSession.Entry`, `ResolveSession.
-Merge`), re-keys the window and replaces its session together (under
+the session as the list would (`session.Parent.Child(key)`), re-keys the window and replaces its session together (under
 `Windows.mu`, so `entrySaved` credits a save only to the session that
 made it), retitles it, resets its dirty flag and close guard, and emits `mergediff:child-switched:<parent>` with the path (the
 list selects the row) plus, for a merge, `conflicts-changed`. Show
 changes windows never take part. A Show window's file windows do: their key
 is `commit:<n>:<path>` and `navPrefix` keeps `commit:<n>:` as the prefix
 (`n` the parent the window compares with, so the next file is compared with
-the same parent), `navSession` builds `ShowSession.OpenFile(n, path)`.
+the same parent).
+
+**Child windows** (`internal/gui/children.go`): one table, `childKinds`,
+describes every kind of child window by its key prefix (`session.Key*`):
+whether it takes part in next file (and which part of the key stays),
+whether it is reserved while it opens and shows as a lock in its list
+(`merge:` only: AcceptSide refuses the file, `conflicts-changed` on open,
+close and switch), and how "open windows" questions name it. Every open
+goes through `Windows.openKey`: focus the open window, else ask the list
+window's session for the child (`session.Parent.Child(key)`: `DirDiffSession`,
+`ResolveSession`, `ShowSession`, `LogSession`, `RevCompareSession`), so the
+window layer never switches on a list's session type.
 
 **Copy path** (`internal/session/copypath.go`): `CopyChoices` lists, in
 order, `name`, `common` (path below the deepest folder both panes' files

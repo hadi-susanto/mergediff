@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 
@@ -197,29 +196,7 @@ func (w *Windows) focusChild(parent, key string) bool {
 	return e != nil
 }
 
-// openEntry opens the directory comparison entry at path, from window
-// parent, in a child window, or focuses the one already showing it.
-func (w *Windows) openEntry(parent string, win *window, path string) error {
-	key := entryKeyPrefix + path
-	if w.focusChild(parent, key) {
-		return nil
-	}
-	dir, err := as[*session.DirDiffSession](win, "OpenEntry")
-	if err != nil {
-		return err
-	}
-	sess, err := dir.Entry(path)
-	if err != nil {
-		return err
-	}
-	return w.openChild(parent, key, sess)
-}
-
-// entryKeyPrefix starts the child-window key of a directory comparison's
-// entry: "entry:" + its path.
-const entryKeyPrefix = "entry:"
-
-// entrySaved: window name's session saved saved a file. If it shows a
+// entrySaved: window name's session saved a file. If it shows a
 // directory comparison's entry, its list is told to compare the entry
 // again. The key is read together with the window's session, so a save
 // that finished after the window switched files (SwitchFile changes both
@@ -233,7 +210,7 @@ func (w *Windows) entrySaved(name string, saved session.Session) {
 		parent, key, parentName = w.wins[e.parent], e.key, e.parent
 	}
 	w.mu.Unlock()
-	if parent == nil || !strings.HasPrefix(key, entryKeyPrefix) {
+	if parent == nil || !strings.HasPrefix(key, session.KeyEntry) {
 		return
 	}
 	// A pane switched to another file with Load: no longer the entry.
@@ -244,7 +221,7 @@ func (w *Windows) entrySaved(name string, saved session.Session) {
 	if !ok {
 		return
 	}
-	dir.MarkSaved(strings.TrimPrefix(key, entryKeyPrefix))
+	dir.MarkSaved(strings.TrimPrefix(key, session.KeyEntry))
 	w.emit(entrySavedEvent(parentName))
 }
 
@@ -252,260 +229,47 @@ func (w *Windows) entrySaved(name string, saved session.Session) {
 // directory-comparison entry.
 type untier interface{ Untied() bool }
 
-// mergeKey is the child-window key of a conflicted file's merge window.
-func mergeKey(path string) string { return mergeKeyPrefix + path }
-
-const mergeKeyPrefix = "merge:"
-
-// changesKeyPrefix keys a Show changes window: never part of next file.
-const changesKeyPrefix = "changes:"
-
-// openMerge opens the text conflict at path, from Conflicts window parent,
-// in a merge window, or focuses the one already open. The Conflicts window
-// is told to refresh, so the row shows as locked.
-func (w *Windows) openMerge(parent string, win *window, path string) error {
-	if w.focusChild(parent, mergeKey(path)) {
-		return nil
-	}
-	res, err := as[*session.ResolveSession](win, "OpenMerge")
-	if err != nil {
-		return err
-	}
-	release, err := w.reserve(parent, mergeKey(path))
-	if err != nil {
-		return err
-	}
-	defer release()
-	sess, err := res.Merge(path)
-	if err != nil {
-		return err
-	}
-	if err := w.openChild(parent, mergeKey(path), sess); err != nil {
-		return err
-	}
-	w.emit(conflictsChangedEvent(parent))
-	return nil
-}
-
-// showChanges opens a modify/delete conflict's changes (base against the
-// side that kept the file) in a diff window, or focuses the one open.
-func (w *Windows) showChanges(parent string, win *window, path string) error {
-	key := changesKeyPrefix + path
-	if w.focusChild(parent, key) {
-		return nil
-	}
-	res, err := as[*session.ResolveSession](win, "ShowChanges")
-	if err != nil {
-		return err
-	}
-	sess, err := res.Changes(path)
-	if err != nil {
-		return err
-	}
-	return w.openChild(parent, key, sess)
-}
-
-// commitKeyPrefix starts the child-window key of a file of the commit a Show
-// window lists: "commit:" + the parent it is compared with (0-based) + ":" +
-// the path.
-const commitKeyPrefix = "commit:"
-
-// commitKey is the key of the window for path against parent.
-func commitKey(parent int, path string) string {
-	return commitKeyPrefix + strconv.Itoa(parent) + ":" + path
-}
-
-// openCommitFile opens path of the commit shown by window parent, compared
-// with its parent number n (0-based), in a read-only diff window, or focuses
-// the window already showing it.
-func (w *Windows) openCommitFile(parent string, win *window, n int, path string) error {
-	key := commitKey(n, path)
-	if w.focusChild(parent, key) {
-		return nil
-	}
-	show, err := as[*session.ShowSession](win, "OpenCommitFile")
-	if err != nil {
-		return err
-	}
-	release, err := w.reserve(parent, key)
-	if err != nil {
-		return err
-	}
-	defer release()
-	sess, err := show.OpenFile(n, path)
-	if err != nil {
-		return err
-	}
-	return w.openChild(parent, key, sess)
-}
-
-// logFileKeyPrefix starts the child-window key of a file of a commit a Log
-// window lists: "logfile:" + the commit's full hash + ":" + the parent it is
-// compared with (0-based) + ":" + the path. Such windows take no part in
-// next file (navPrefix ignores the prefix): the log's file list changes with
-// the selected commit.
-const logFileKeyPrefix = "logfile:"
-
-// logShowKeyPrefix starts the child-window key of a commit a Log window
-// opened in a Show window of its own: "show:" + the commit's full hash.
-const logShowKeyPrefix = "show:"
-
-// openLogFile opens path of the listed commit hash of the Log window parent,
-// compared with its parent number n, in a read-only diff window, or focuses
-// the window already showing it.
-func (w *Windows) openLogFile(parent string, win *window, hash string, n int, path string) error {
-	key := logFileKeyPrefix + hash + ":" + strconv.Itoa(n) + ":" + path
-	if w.focusChild(parent, key) {
-		return nil
-	}
-	log, err := as[*session.LogSession](win, "OpenLogFile")
-	if err != nil {
-		return err
-	}
-	release, err := w.reserve(parent, key)
-	if err != nil {
-		return err
-	}
-	defer release()
-	sess, err := log.OpenFile(hash, n, path)
-	if err != nil {
-		return err
-	}
-	return w.openChild(parent, key, sess)
-}
-
-// openLogShow opens the listed commit hash of the Log window parent in a
-// Show window of its own, or focuses the one already showing it.
-func (w *Windows) openLogShow(parent string, win *window, hash string) error {
-	key := logShowKeyPrefix + hash
-	if w.focusChild(parent, key) {
-		return nil
-	}
-	log, err := as[*session.LogSession](win, "OpenLogShow")
-	if err != nil {
-		return err
-	}
-	release, err := w.reserve(parent, key)
-	if err != nil {
-		return err
-	}
-	defer release()
-	sess, err := log.ShowFor(hash)
-	if err != nil {
-		return err
-	}
-	return w.openChild(parent, key, sess)
-}
-
-// compareKeyPrefix starts the child-window key of a file a compare window
-// lists: "compare:" + the path. Such windows take part in next file.
-const compareKeyPrefix = "compare:"
-
-// revLogKeyPrefix starts the child-window key of a log window a compare
-// window opened from a count: "log:" + the range, "A..B" or "B..A".
-const revLogKeyPrefix = "log:"
-
-// openRevFile opens path, listed by the compare window parent, in a
-// read-only diff window, or focuses the window already showing it.
-func (w *Windows) openRevFile(parent string, win *window, path string) error {
-	key := compareKeyPrefix + path
-	if w.focusChild(parent, key) {
-		return nil
-	}
-	cmp, err := as[*session.RevCompareSession](win, "OpenRevFile")
-	if err != nil {
-		return err
-	}
-	release, err := w.reserve(parent, key)
-	if err != nil {
-		return err
-	}
-	defer release()
-	sess, err := cmp.OpenFile(path)
-	if err != nil {
-		return err
-	}
-	return w.openChild(parent, key, sess)
-}
-
-// openRevLog opens the log of the compare window parent's count which
-// ("ahead": A..B, "behind": B..A) in a log window, or focuses the one
-// already showing it.
-func (w *Windows) openRevLog(parent string, win *window, which string) error {
-	cmp, err := as[*session.RevCompareSession](win, "OpenRevLog")
-	if err != nil {
-		return err
-	}
-	spec, err := cmp.LogRange(which)
-	if err != nil {
-		return err
-	}
-	key := revLogKeyPrefix + spec
-	if w.focusChild(parent, key) {
-		return nil
-	}
-	release, err := w.reserve(parent, key)
-	if err != nil {
-		return err
-	}
-	defer release()
-	sess, err := cmp.LogFor(spec)
-	if err != nil {
-		return err
-	}
-	return w.openChild(parent, key, sess)
-}
-
 // openMerges returns the paths parent has open in merge windows, sorted;
 // with dirtyOnly, only those whose result has unsaved edits.
 func (w *Windows) openMerges(parent string, dirtyOnly bool) []string {
-	return w.openChildren(parent, mergeKeyPrefix, dirtyOnly)
+	return w.openChildren(parent, session.KeyMerge, dirtyOnly)
 }
 
-// openWindows returns the paths of every file parent has open in a child
-// window (directory entries, merges, Show changes, a commit's files, a Log
-// window's files and commits, a compare window's files and logs), sorted,
-// so a list can ask before closing them with it.
+// openWindows returns what parent has open in child windows (files,
+// commits, logs: childKinds' labels), sorted, so a list can ask before
+// closing them with it.
 func (w *Windows) openWindows(parent string) []string {
 	var out []string
-	for _, prefix := range []string{entryKeyPrefix, mergeKeyPrefix, changesKeyPrefix, commitKeyPrefix, logFileKeyPrefix, logShowKeyPrefix, compareKeyPrefix, revLogKeyPrefix} {
-		out = append(out, w.openChildren(parent, prefix, false)...)
+	for _, k := range childKinds {
+		out = append(out, w.openChildren(parent, k.prefix, false)...)
 	}
 	sort.Strings(out)
 	return out
 }
 
-// openChildren returns the paths of parent's child windows whose key
-// starts with prefix (mergeKeyPrefix, entryKeyPrefix), sorted; with
-// dirtyOnly, only those with unsaved edits.
+// openChildren returns what parent's child windows whose key starts with
+// prefix (a childKinds prefix) show, as labelled for "open windows",
+// sorted; with dirtyOnly, only those with unsaved edits.
 func (w *Windows) openChildren(parent, prefix string, dirtyOnly bool) []string {
+	k, _ := kindOf(prefix)
 	w.mu.Lock()
 	var apps []*window
-	var paths []string
+	var labels []string
 	for _, e := range w.wins {
 		if e.parent == parent && strings.HasPrefix(e.key, prefix) {
 			apps = append(apps, e.win)
-			p := strings.TrimPrefix(e.key, prefix)
-			switch prefix {
-			case commitKeyPrefix: // drop the parent number: "0:src/a.go"
-				_, p, _ = strings.Cut(p, ":")
-			case logFileKeyPrefix: // "<hash>:<n>:<path>" → "<short>:<path>"
-				hash, rest, _ := strings.Cut(p, ":")
-				_, path, _ := strings.Cut(rest, ":")
-				p = shortHash(hash) + ":" + path
-			case logShowKeyPrefix: // "<hash>" → "commit <short>"
-				p = "commit " + shortHash(p)
-			case revLogKeyPrefix: // "A..B" → "log A..B"
-				p = "log " + p
+			rest := strings.TrimPrefix(e.key, prefix)
+			if k.label != nil {
+				rest = k.label(rest)
 			}
-			paths = append(paths, p)
+			labels = append(labels, rest)
 		}
 	}
 	w.mu.Unlock()
 	out := []string{}
 	for i, a := range apps {
 		if !dirtyOnly || a.isDirty() {
-			out = append(out, paths[i])
+			out = append(out, labels[i])
 		}
 	}
 	sort.Strings(out)
@@ -621,8 +385,10 @@ func (w *Windows) closed(name string) {
 	}
 	// A merge window closed (saved or cancelled): its row is unlocked and
 	// maybe resolved.
-	if e != nil && strings.HasPrefix(e.key, mergeKeyPrefix) {
-		w.emit(conflictsChangedEvent(e.parent))
+	if e != nil {
+		if k, ok := kindOf(e.key); ok && k.reserve {
+			w.emit(conflictsChangedEvent(e.parent))
+		}
 	}
 	if name == mainWindowName {
 		w.quitApp()

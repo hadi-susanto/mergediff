@@ -120,13 +120,13 @@ func TestWindowsOpenWindows(t *testing.T) {
 	if got := w.openWindows(mainWindowName); len(got) != 0 {
 		t.Errorf("no children: %v, want none", got)
 	}
-	for _, key := range []string{entryKeyPrefix + "z.txt", mergeKeyPrefix + "a/m.txt", changesKeyPrefix + "c.txt"} {
+	for _, key := range []string{session.KeyEntry + "z.txt", session.KeyMerge + "a/m.txt", session.KeyChanges + "c.txt"} {
 		if err := w.openChild(mainWindowName, key, diffSession()); err != nil {
 			t.Fatal(err)
 		}
 	}
 	// A grandchild belongs to its own parent's list.
-	if err := w.openChild("child-1", entryKeyPrefix+"g.txt", diffSession()); err != nil {
+	if err := w.openChild("child-1", session.KeyEntry+"g.txt", diffSession()); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"a/m.txt", "c.txt", "z.txt"}

@@ -50,11 +50,13 @@ func TestNavPrefixOfCommitFiles(t *testing.T) {
 			t.Errorf("navPrefix(%q) = %q, want %q", key, got, want)
 		}
 	}
-	if n, ok := commitParent("commit:1:"); !ok || n != 1 {
-		t.Errorf("commitParent = %d, %v", n, ok)
+	for _, key := range []string{"logfile:abc:0:a", "show:abc", "log:a..b"} {
+		if got := navPrefix(key); got != "" {
+			t.Errorf("navPrefix(%q) = %q, want none", key, got)
+		}
 	}
-	if _, ok := commitParent("entry:"); ok {
-		t.Error("commitParent(entry:) = ok")
+	if got := navPrefix("compare:a"); got != "compare:" {
+		t.Errorf("navPrefix(compare:a) = %q", got)
 	}
 }
 
