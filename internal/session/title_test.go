@@ -22,7 +22,7 @@ func TestTitle(t *testing.T) {
 	}
 }
 
-// PairName is the subject of a diff's title; diffview.ts's pairName repeats
+// PairName is the subject of a diff's title; util.ts's pairName repeats
 // its rule for the title after Load (util.test.ts pins the same cases).
 func TestPairName(t *testing.T) {
 	dir := t.TempDir()
