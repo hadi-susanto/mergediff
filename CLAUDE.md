@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build **mergediff**: a lightweight, cross-platform, open-source **3-way merge** and **2-way diff** GUI tool, inspired by the JetBrains merge tool. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3). Windows open on their first change, and a pane's file path can be copied in several forms (Feature 4), as can the selected file's in the directory diff and the Conflicts window (Feature 5). `F7` twice at a file's last change moves a window opened from a list to the list's next file (Feature 6). `mergediff show` opens one Git commit with the files it changed, each in a read-only diff (Feature 7), `mergediff log` browses a range of history a commit at a time (Feature 8), and `mergediff compare` lists the files that differ between two revisions (Feature 9).
+Build **mergediff**: a lightweight, cross-platform, open-source **diff and merge tool for everyday code review**, inspired by the JetBrains merge tool: a **3-way merge**, editable **2-way** and **directory** diffs, and windows that read Git directly (a commit, a range of history, two branches, a merge's conflicts) without ever changing commits. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3). Windows open on their first change, and a pane's file path can be copied in several forms (Feature 4), as can the selected file's in the directory diff and the Conflicts window (Feature 5). `F7` twice at a file's last change moves a window opened from a list to the list's next file (Feature 6). `mergediff show` opens one Git commit with the files it changed, each in a read-only diff (Feature 7), `mergediff log` browses a range of history a commit at a time (Feature 8), and `mergediff compare` lists the files that differ between two revisions (Feature 9).
 
 ## Working rules
 
@@ -367,6 +367,11 @@ guard are in `docs/architecture.md`, "Bound API". The invariants:
   `api.go` (shared) and `api_dir.go`, `api_resolve.go`, `api_history.go`. Each takes `ctx context.Context` first and acts on the **calling
   window's** session (`ctx.Value(application.WindowKey)`), never another
   window's. A window is registered before it is created.
+- `internal/gui` imports no Git package (`gitexec`, `gitconflict`,
+  `githistory`): the Git windows' sessions live in `session/history` and
+  `session/conflicts`, and the generic layer (registry, nav, children,
+  close) reaches them only through `session` interfaces (`Parent`, the
+  capability table in `docs/architecture.md`).
 - The **main window** decides the exit code (`sess.ExitCode(code, quit)`) and
   closing it ends the app. **Child windows** (`openChild(parent, key, sess)`)
   are one per key and parent, their exit code is ignored, and closing a
@@ -485,6 +490,7 @@ windows, navigation, polish and packaging; then, one spec each (all done;
 - Feature 8 — Browse history (`docs/specs/10-git-log.md`)
 - Feature 9 — Compare two revisions (`docs/specs/11-git-compare.md`)
 - Fixes 1 — Bug fixes from the 2026-12-07 review (`docs/specs/12-bug-fixes.md`)
+- Refactor 3 — Boundaries (`docs/specs/13-refactor-boundaries.md`)
 
 ## Useful commands
 
@@ -506,4 +512,6 @@ make release             # tag vYYYY-MM-DD and push → triggers the release wor
 
 ## Out of scope (for now)
 
-Binary/image diff, ignore-whitespace options, encodings other than UTF-8, editing a merge's Local and Remote panes, Save As for scratch text, VCS features beyond mergetool/difftool (exception: `mergediff resolve` reads Git's conflicts and runs only `checkout --ours/--theirs`, `add` and `rm`; it never commits, continues, aborts or resolves submodules). In the directory diff: copying between sides, ignore patterns, a nested tree view, three-way directory merge. `mergediff show`, `log` and `compare` are read-only history views: they run only Git's read commands (`rev-parse`, `log`, `rev-list`, `merge-base`, `symbolic-ref`, `diff-tree`, `cat-file`, `hash-object` on stdin) and never change the repository; combined diffs of merges, the working tree or index as a side, a bare repository.
+mergediff is a diff and merge tool that reads Git directly to make everyday code review easier. Its Git features only read: they never create, change or rewrite commits, refs, the index or the working tree. The exception is `resolve`, which is part of merging: it writes the resolved files and runs only `checkout --ours/--theirs`, `add` and `rm`, and it never commits. A feature that writes to the repository in any other way is out of scope.
+
+Also out of scope: binary/image diff, ignore-whitespace options, encodings other than UTF-8, editing a merge's Local and Remote panes, Save As for scratch text. `resolve` never continues or aborts a merge and never resolves submodules. In the directory diff: copying between sides, ignore patterns, a nested tree view, three-way directory merge. `mergediff show`, `log` and `compare` run only Git's read commands (`rev-parse`, `log`, `rev-list`, `merge-base`, `symbolic-ref`, `diff-tree`, `cat-file`, `hash-object` on stdin); they do not show combined diffs of merges, the working tree or index as a side, or a bare repository.

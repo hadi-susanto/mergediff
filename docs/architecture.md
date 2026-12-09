@@ -113,19 +113,21 @@ mergediff/
       menu.ts             # popupMenu (open/close, aria-expanded, keys over enabled rows, click outside), radioKeys / setChecked
       theme.ts            # Light / dark theme from the setting and the system (data-theme)
       filelist-core.ts    # DOM-free file list logic: paths, filter, chips, grouping, selection,
-                          #   virtual scrolling window (shared with Feature 2's conflicts list)
+                          #   ListFilter / applyListFilter, virtual scrolling window (every list window)
       filelist.ts         # Generic file list renderer (columns, group headers, keys, virtual rows)
       statuscols.ts       # Badge, Lines and Status columns, status tags on group headers (dir diff, a commit's files)
       dirview.ts          # Directory diff window
-      filterbar.ts        # Filter bar (text, chips, checkboxes) shared by dirview and resolveview
-      listwindow.ts       # makeListPanel (filter bar + FileList + open, copy, next-file order, keys); close flow, Esc order
+      filterbar.ts        # Filter bar (text, chips, checkboxes) of every list panel
+      listwindow.ts       # makeListPanel (filter bar + FileList + open, copy, next-file order, keys); close flow, Esc order,
+                          #   statusBar (hint left, version right), stepKeys (F7 without repeats)
       resolve-core.ts     # DOM-free Conflicts window logic: chips, texts, actions, confirmations
       resolveview.ts      # Conflicts window (mergediff resolve)
       show-core.ts        # DOM-free Show window logic: rows, Lines column, chips, header texts
       showview.ts         # Show window (mergediff show)
       commitpanel.ts      # A commit's header (subject, refs, hash, message, parent picker): show, log
-      changelist.ts       # A commit's files: filter bar + FileList + opening, keys, copy: show, log
-      log-core.ts         # DOM-free Log window logic: top bar texts, commit filter, dates, copy menu
+      changelist.ts       # A commit's files (makeListPanel); changeListWindow: the Show / Compare window shell
+      log-core.ts         # DOM-free Log window logic: top bar texts, commit filter, dates, copy menu,
+                          #   CommitPager (pages, Load all, F5's stale replies)
       commitlist.ts       # The Log window's virtual commit list (two-line rows, 52 px)
       logview.ts          # Log window (mergediff log)
       compare-core.ts     # DOM-free compare window logic: count links, merge base, chips
@@ -593,6 +595,18 @@ becomes LF. `Esc` does not close (it would lose pasted text); closing exits
 `0` without asking.
 
 ## List windows
+
+Every list window builds its file list with `makeListPanel`
+(`listwindow.ts`): the filter bar, the `FileList`, the filter
+(`applyListFilter` on a `ListFilter`: text, chip, grouping), the empty
+text, opening and refusing rows (the hint), the row copy menu, the
+next-file order and the keys that act on them (find, Esc, F7 through
+`stepKeys`). Each window passes its chips, columns (`statuscols.ts` for
+status, lines and badges), group key and hooks, and places the panel's
+`bar` and `list`. The status bar is `statusBar` (hint left,
+`… · mergediff <version>` right). Show and Compare share the whole shell,
+`changeListWindow` (`changelist.ts`); the Log window keeps its commit list
+(`commitlist.ts`, its own virtual rows) and pages with `CommitPager`.
 
 ### Directory diff window (`dirview.ts`)
 
