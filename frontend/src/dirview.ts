@@ -11,7 +11,6 @@ import type {
 import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
 import type { CopyChoice, EntryUpdate } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import { showError } from "./dialogs.ts";
-import { unsavedEntriesText } from "./diffedit.ts";
 import {
   chipCounts,
   filterRows,
@@ -30,7 +29,7 @@ import { listNav, selectPath } from "./listnav.ts";
 import { rowCopy } from "./rowcopy.ts";
 import { el } from "./dom.ts";
 import { errorMessage, EXIT_ERROR, EXIT_OK } from "./util.ts";
-import { filterToList, listClose, listEsc } from "./listwindow.ts";
+import { filterToList, listClose, listEsc, unsavedEntriesText } from "./listwindow.ts";
 
 /** What the directory view needs from the backend and the window. */
 export interface DirBackend {

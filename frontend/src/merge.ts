@@ -187,14 +187,9 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
   let editedOnDisk = input.editedOnDisk;
   // Tells the backend whether the result has unsaved edits, once per change.
   const markDirty = changeReporter(backend.setDirty?.bind(backend));
-  // A save (or save and close) in progress: a second click or Ctrl+S waits
-  // for nothing and does nothing.
+  // A save (or save and close) in progress: a second click or Ctrl+S
+  // meanwhile does nothing.
   let saving = false;
-  /**
-   * Saves the result after its confirmations (edited since Git stopped,
-   * conflicts left); returns whether it was saved and how many conflicts
-   * are left.
-   */
   const saveResult = async (): Promise<{ saved: boolean; left: number }> => {
     if (saving) return { saved: false, left: 0 };
     saving = true;
@@ -204,6 +199,11 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
       saving = false;
     }
   };
+  /**
+   * Saves the result after its confirmations (edited since Git stopped,
+   * conflicts left, changed on disk); returns whether it was saved and how
+   * many conflicts are left.
+   */
   const saveResultOnce = async (): Promise<{ saved: boolean; left: number }> => {
     if (editedOnDisk) {
       const ok = await confirmDialog(

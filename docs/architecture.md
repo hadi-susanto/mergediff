@@ -114,7 +114,7 @@ mergediff/
       filelist.ts         # Generic file list renderer (columns, group headers, keys, virtual rows)
       dirview.ts          # Directory diff window
       filterbar.ts        # Filter bar (text, chips, checkboxes) shared by dirview and resolveview
-      listwindow.ts       # The list windows' close flow, Esc order, filter-box keys
+      listwindow.ts       # The list windows' close flow, Esc order, filter-box keys, unsavedEntriesText
       resolve-core.ts     # DOM-free Conflicts window logic: chips, texts, actions, confirmations
       resolveview.ts      # Conflicts window (mergediff resolve)
       show-core.ts        # DOM-free Show window logic: rows, Lines column, chips, header texts

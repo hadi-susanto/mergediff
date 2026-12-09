@@ -151,12 +151,6 @@ export function paneLabel(side: PaneSide): string {
   return side === "left" ? "Left pane" : "Right pane";
 }
 
-/** The question before closing a directory list whose diff windows have unsaved edits. */
-export function unsavedEntriesText(paths: readonly string[]): string {
-  if (paths.length === 1) return `${paths[0]} has unsaved edits.\n\nClose anyway and discard them?`;
-  return `${paths.length} files have unsaved edits:\n${paths.join("\n")}\n\nClose anyway and discard all of them?`;
-}
-
 /**
  * Wraps f so that, while a call for a key runs, another call for the same
  * key returns busy at once instead of running again (a double-clicked Save

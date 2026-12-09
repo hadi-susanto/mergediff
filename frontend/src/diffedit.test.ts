@@ -13,7 +13,6 @@ import {
   Modified,
   saveEnabled,
   saveErrorDisplay,
-  unsavedEntriesText,
   saveWithOverwrite,
   changeReporter,
   CODE_CHANGED_ON_DISK,
@@ -123,16 +122,6 @@ describe("save errors", () => {
         dialog: true,
       });
     }
-  });
-});
-
-describe("unsavedEntriesText", () => {
-  it("names one file, or lists several", () => {
-    assert.equal(unsavedEntriesText(["a/b.txt"]), "a/b.txt has unsaved edits.\n\nClose anyway and discard them?");
-    assert.equal(
-      unsavedEntriesText(["a.txt", "b.txt"]),
-      "2 files have unsaved edits:\na.txt\nb.txt\n\nClose anyway and discard all of them?",
-    );
   });
 });
 

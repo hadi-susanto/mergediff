@@ -6,6 +6,12 @@
 import { mayCloseList } from "./closeflow.ts";
 import { confirmDialog } from "./dialogs.ts";
 
+/** The question before closing a directory list whose diff windows have unsaved edits. */
+export function unsavedEntriesText(paths: readonly string[]): string {
+  if (paths.length === 1) return `${paths[0]} has unsaved edits.\n\nClose anyway and discard them?`;
+  return `${paths.length} files have unsaved edits:\n${paths.join("\n")}\n\nClose anyway and discard all of them?`;
+}
+
 export interface ListCloseOptions {
   /** The child windows with unsaved edits (Backend.UnsavedEntries / UnsavedMerges). */
   unsaved(): Promise<string[]>;
