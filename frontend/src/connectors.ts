@@ -1,5 +1,5 @@
-// Connector shapes between a side pane and the Result pane. DOM-free so it
-// runs under node --test; gutter.ts draws them into the strips.
+// Connector shapes between two panes. DOM-free so it runs under node --test;
+// connectorlayer.ts draws them (into a merge strip, or a diff's gutter).
 
 /** Vertical extent of a chunk in one pane, in strip coordinates. */
 export interface Span {
@@ -25,9 +25,12 @@ export function connectorPath(width: number, side: Span, result: Span, sideOnLef
   );
 }
 
-/** Whether a connector touches the visible strip height at all. */
-export function isVisible(side: Span, result: Span, height: number): boolean {
+/**
+ * Whether a connector touches the visible part of its layer at all: from
+ * `from` (the layer's top by default) down to `height`.
+ */
+export function isVisible(side: Span, result: Span, height: number, from = 0): boolean {
   const top = Math.min(side.top, result.top);
   const bottom = Math.max(side.bottom, result.bottom);
-  return bottom >= 0 && top <= height;
+  return bottom >= from && top <= height;
 }

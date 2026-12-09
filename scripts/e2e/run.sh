@@ -23,7 +23,7 @@ fi
 trap 'exit 130' INT TERM
 
 status=0
-for script in cli.sh mergetool.sh shortcuts.sh firstchange.sh search.sh language.sh diffedit.sh load.sh copypath.sh copylists.sh nextfile.sh settings.sh scratch.sh dirdiff.sh resolve.sh show.sh log.sh compare.sh perf.sh; do
+for script in cli.sh mergetool.sh shortcuts.sh firstchange.sh search.sh language.sh diffedit.sh connectors.sh load.sh copypath.sh copylists.sh nextfile.sh settings.sh scratch.sh dirdiff.sh resolve.sh show.sh log.sh compare.sh perf.sh; do
   echo "### $script"
   bash "$script"
   rc=$?

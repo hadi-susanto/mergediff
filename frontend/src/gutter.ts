@@ -1,6 +1,7 @@
 import type { EditorView } from "@codemirror/view";
 import { isResolved, type Tracked } from "./chunks.ts";
-import { connectorPath, isVisible, type Span } from "./connectors.ts";
+import { ConnectorLayer, type Connector, type Frame } from "./connectorlayer.ts";
+import { isVisible, type Span } from "./connectors.ts";
 import { changedOn, sideClass } from "./highlight.ts";
 import type { Side } from "./model.ts";
 import { lineTop } from "./scrollsync.ts";
@@ -11,18 +12,19 @@ const SVG = "http://www.w3.org/2000/svg";
 
 /**
  * The strip between a side pane and the Result pane. It draws a connector
- * from every chunk that side changed to the chunk's place in the result, and
- * apply / ignore buttons next to the first line of each chunk whose side is
- * still pending. It redraws (at most once per animation frame) when either
- * pane scrolls or resizes, and when the chunks change.
+ * from every chunk that side changed to the chunk's place in the result
+ * (a ConnectorLayer), and apply / ignore buttons next to the first line of
+ * each chunk whose side is still pending. It redraws when either pane
+ * scrolls or resizes, and when the chunks change.
  */
 export class ButtonStrip {
   readonly root: HTMLElement;
   private readonly body: HTMLElement;
-  private readonly svg: SVGSVGElement;
   private readonly buttons: HTMLElement;
+  private readonly layer: ConnectorLayer;
   private tracked: readonly Tracked[] = [];
-  private frame = 0;
+  /** The button groups the last redraw found room for, placed once it is drawn. */
+  private shown: { index: number; top: number; height: number }[] = [];
   // Button groups by chunk index, kept across draws: rebuilding them every
   // frame lost a click whose press and release straddled a redraw, and
   // the focus of a button reached with Tab.
@@ -40,17 +42,28 @@ export class ButtonStrip {
     spacer.className = "pane-header strip-header";
     this.body = document.createElement("div");
     this.body.className = "strip-body";
-    this.svg = document.createElementNS(SVG, "svg");
-    this.svg.classList.add("strip-connectors");
+    const svg = document.createElementNS(SVG, "svg");
+    svg.classList.add("strip-connectors");
     this.buttons = document.createElement("div");
     this.buttons.className = "strip-button-layer";
-    this.body.append(this.svg, this.buttons);
+    this.body.append(svg, this.buttons);
     this.root.append(spacer, this.body);
 
-    for (const view of [sideView, resultView]) {
-      view.scrollDOM.addEventListener("scroll", () => this.schedule(), { passive: true });
-      new ResizeObserver(() => this.schedule()).observe(view.dom);
-    }
+    this.layer = new ConnectorLayer({
+      views: [sideView, resultView],
+      svg,
+      frame: () => {
+        const height = this.body.clientHeight;
+        return {
+          top: this.body.getBoundingClientRect().top,
+          width: this.body.clientWidth,
+          height,
+          visible: { top: 0, bottom: height },
+        };
+      },
+      connectors: (frame) => this.connectors(frame),
+      drawn: () => this.placeGroups(this.shown),
+    });
   }
 
   /** Sets the chunks to draw and redraws. */
@@ -61,25 +74,19 @@ export class ButtonStrip {
 
   /** Redraws on the next animation frame (at most once per frame). */
   schedule(): void {
-    if (this.frame) return;
-    this.frame = requestAnimationFrame(() => {
-      this.frame = 0;
-      this.draw();
-    });
+    this.layer.schedule();
   }
 
-  private draw(): void {
+  /** The connectors of the chunks this side changed, and (in `shown`) where their buttons go. */
+  private connectors(frame: Frame): Connector[] {
     const side = this.sideView;
     const result = this.resultView;
-    const bodyTop = this.body.getBoundingClientRect().top;
-    const width = this.body.clientWidth;
-    const height = this.body.clientHeight;
-    const sideOffset = side.documentTop - bodyTop;
-    const resultOffset = result.documentTop - bodyTop;
+    const sideOffset = side.documentTop - frame.top;
+    const resultOffset = result.documentTop - frame.top;
     const rdoc = result.state.doc;
 
-    const paths: SVGPathElement[] = [];
-    const shown: { index: number; top: number; height: number }[] = [];
+    const out: Connector[] = [];
+    this.shown = [];
     this.tracked.forEach((t, index) => {
       if (!changedOn(t.chunk, this.side)) return;
       const range = t.chunk[this.side];
@@ -92,22 +99,18 @@ export class ButtonStrip {
         top: resultOffset + rTop,
         bottom: resultOffset + (t.to > t.from ? result.lineBlockAt(Math.min(t.to - 1, rdoc.length)).bottom : rTop),
       };
-      if (!isVisible(s, r, height)) return;
+      if (!isVisible(s, r, frame.height)) return;
 
-      const path = document.createElementNS(SVG, "path");
-      path.setAttribute("d", connectorPath(width, s, r, this.side === "local"));
       const cls = `md-conn md-${sideClass(t.chunk, this.side)}${isResolved(t) ? " md-resolved" : ""}`;
-      path.setAttribute("class", cls);
-      paths.push(path);
+      // The local strip has its side pane on the left, the remote strip on the right.
+      out.push(this.side === "local" ? { left: s, right: r, cls } : { left: r, right: s, cls });
 
-      if (t[this.side] === "pending" && s.top + 1 >= 0 && s.top <= height) {
+      if (t[this.side] === "pending" && s.top + 1 >= 0 && s.top <= frame.height) {
         const block = side.lineBlockAt(side.state.doc.line(Math.min(range.start + 1, side.state.doc.lines)).from);
-        shown.push({ index, top: s.top, height: block.height });
+        this.shown.push({ index, top: s.top, height: block.height });
       }
     });
-    this.svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-    this.svg.replaceChildren(...paths);
-    this.placeGroups(shown);
+    return out;
   }
 
   /**

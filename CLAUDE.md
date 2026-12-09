@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build **mergediff**: a lightweight, cross-platform, open-source **diff and merge tool for everyday code review**, inspired by the JetBrains merge tool: a **3-way merge**, editable **2-way** and **directory** diffs, and windows that read Git directly (a commit, a range of history, two branches, a merge's conflicts) without ever changing commits. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3). Windows open on their first change, and a pane's file path can be copied in several forms (Feature 4), as can the selected file's in the directory diff and the Conflicts window (Feature 5). `F7` twice at a file's last change moves a window opened from a list to the list's next file (Feature 6). `mergediff show` opens one Git commit with the files it changed, each in a read-only diff (Feature 7), `mergediff log` browses a range of history a commit at a time (Feature 8), and `mergediff compare` lists the files that differ between two revisions (Feature 9).
+Build **mergediff**: a lightweight, cross-platform, open-source **diff and merge tool for everyday code review**, inspired by the JetBrains merge tool: a **3-way merge**, editable **2-way** and **directory** diffs, and windows that read Git directly (a commit, a range of history, two branches, a merge's conflicts) without ever changing commits. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3). Windows open on their first change, and a pane's file path can be copied in several forms (Feature 4), as can the selected file's in the directory diff and the Conflicts window (Feature 5). `F7` twice at a file's last change moves a window opened from a list to the list's next file (Feature 6). `mergediff show` opens one Git commit with the files it changed, each in a read-only diff (Feature 7), `mergediff log` browses a range of history a commit at a time (Feature 8), and `mergediff compare` lists the files that differ between two revisions (Feature 9). Every 2-way diff draws a connector from each change on the left to its place on the right, in the right pane's line-number gutter (Feature 10).
 
 ## Working rules
 
@@ -400,7 +400,7 @@ guard are in `docs/architecture.md`, "Bound API". The invariants:
 
 ### Design reference
 
-`docs/mockups/mergediff-mockup-light.png` and `docs/mockups/mergediff-mockup-dark.png` are a **visual reference** for the first version of the 3-way merge window (newer parts, such as the status-bar language picker, the search bar and the diff panes' header buttons, are not in them; the copy-path control has its own `mergediff-copy-path-*` mockups), not a pixel-exact implementation target: follow their overall layout and colour scheme, but the text in this file is authoritative wherever they differ. The mockups show:
+`docs/mockups/mergediff-mockup-light.png` and `docs/mockups/mergediff-mockup-dark.png` are a **visual reference** for the first version of the 3-way merge window (newer parts, such as the status-bar language picker, the search bar and the diff panes' header buttons, are not in them; the copy-path control has its own `mergediff-copy-path-*` mockups, and the 2-way diff's connectors `mergediff-diff-connectors-*`), not a pixel-exact implementation target: follow their overall layout and colour scheme, but the text in this file is authoritative wherever they differ. The mockups show:
 
 - **Title bar:** `mergediff — <file name>`.
 - **Toolbar**, left to right: "✦ Apply non-conflicting changes" with a `▾` dropdown in the same control, `↑` / `↓` previous / next change, previous / next conflict buttons (**required**, though not drawn in the mockup), a red "N conflict(s) left" pill; on the far right, `Cancel` (outlined) and `Save` (filled, primary).
@@ -455,7 +455,7 @@ Behavior:
 
 - **Chunk tracking:** store chunk positions in the Result editor in a CodeMirror `StateField` and map them through every transaction (`ChangeSet.mapPos` / `RangeSet.map`) so they stay correct while the user types.
 - **Scroll sync:** chunk-aligned. Inside an unchanged region scroll 1:1; inside a changed region scroll proportionally to each side's chunk height, so matching chunks stay aligned.
-- **Connectors:** an SVG overlay between panes draws a filled curve from each chunk on the side to its position in the Result. Redraw on scroll, resize and edit, throttled with `requestAnimationFrame`.
+- **Connectors:** an SVG draws a filled curve from each chunk to its place in the other pane: in a merge, from each side's chunk to its position in the Result (in the strips between the panes); in a 2-way diff, from each left chunk to its place on the right (in the right pane's line-number gutter, under its numbers, no strip; only while the panes show their comparison: an edit clears them until the next one). Redraw on scroll, resize and edit, throttled with `requestAnimationFrame` (`connectorlayer.ts`).
 - Saving with unresolved conflicts asks for confirmation. Closing with unsaved changes asks for confirmation.
 - Syntax highlighting chosen by `session.DetectLanguage` (file name, names without extension such as `Dockerfile`, then the first line: shebang, `<?xml`, `<?php`, `<!DOCTYPE html`); plain text if unknown. The status bar's language picker overrides it for the window.
 - **Opening lands on the first change:** a diff (files, directory-diff child, Show changes) puts the caret and focus in the right pane at the first change, scrolled to the centre (also after Load, where focus stays in the loaded pane; never after comparing again); a merge puts the caret in Result at the first unresolved conflict, else the first change (`nav.ts` `landing`). `F7` continues with the next change.
@@ -491,6 +491,7 @@ windows, navigation, polish and packaging; then, one spec each (all done;
 - Feature 9 — Compare two revisions (`docs/specs/11-git-compare.md`)
 - Fixes 1 — Bug fixes from the 2026-12-07 review (`docs/specs/12-bug-fixes.md`)
 - Refactor 3 — Boundaries (`docs/specs/13-refactor-boundaries.md`)
+- Feature 10 — Connectors in 2-way diffs (`docs/specs/14-connectors-in-diffs.md`)
 
 ## Useful commands
 

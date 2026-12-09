@@ -247,3 +247,18 @@ One commit per item, each with a test that failed first:
 6. Docs and positioning: a diff and merge tool for everyday code review
    that reads Git and never changes commits (README, GIT.md, CLAUDE.md's
    Goal and scope rule).
+
+## Feature 10 — Connectors in 2-way diffs (docs/specs/14-connectors-in-diffs.md, done)
+
+1. Spec and mockups: the connectors live in the right pane's line-number
+   gutter, under its numbers, not in a strip between the panes (D6).
+2. Gutter check in headless Chrome: an SVG behind transparent gutters
+   failed (sideways-scrolled text showed through); an SVG inside
+   `.cm-gutters` works.
+3. `connectorlayer.ts` (`ConnectorLayer`): the drawing split from the
+   merge-only parts; `ButtonStrip` uses it, unchanged; `isVisible` takes
+   the top of the visible part.
+4. `diffBands` / `shownBands` (`highlight.ts`), with tests.
+5. `diffconnectors.ts`, `Comparison`'s `redraw` hook, `pane-connected`
+   styles; a hidden "N connectors" status.
+6. `scripts/e2e/connectors.sh`; CLAUDE.md, architecture, this file.
