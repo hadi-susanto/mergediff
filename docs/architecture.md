@@ -115,6 +115,7 @@ mergediff/
       filelist-core.ts    # DOM-free file list logic: paths, filter, chips, grouping, selection,
                           #   virtual scrolling window (shared with Feature 2's conflicts list)
       filelist.ts         # Generic file list renderer (columns, group headers, keys, virtual rows)
+      statuscols.ts       # Badge, Lines and Status columns, status tags on group headers (dir diff, a commit's files)
       dirview.ts          # Directory diff window
       filterbar.ts        # Filter bar (text, chips, checkboxes) shared by dirview and resolveview
       listwindow.ts       # The list windows' close flow, Esc order, filter-box keys, unsavedEntriesText

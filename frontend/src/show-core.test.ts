@@ -5,7 +5,6 @@ import {
   blockedReason,
   bodyPreview,
   emptyText,
-  groupTags,
   linesCell,
   ListedFiles,
   messageBody,
@@ -17,6 +16,7 @@ import {
   statsText,
   type ShowFilter,
 } from "./show-core.ts";
+import { groupTags } from "./statuscols.ts";
 
 function change(
   path: string,
@@ -182,6 +182,7 @@ describe("groupTags", () => {
         ["modified", 1],
         ["renamed", 1],
       ]),
+      ["modified", "renamed", "added", "deleted"],
     );
     assert.deepEqual(tags, [
       { status: "modified", text: "1 modified" },

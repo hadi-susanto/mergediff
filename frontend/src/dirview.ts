@@ -19,10 +19,10 @@ import {
   groupItems,
   middleEllipsis,
   type Chip,
-  type GroupItem,
   type ListItem,
 } from "./filelist-core.ts";
-import { FileList, groupHeader, renderPath, type Column } from "./filelist.ts";
+import { FileList, renderPath, type Column } from "./filelist.ts";
+import { badgeColumn, linesColumn, statusColumn, statusGroup, type LinesCell } from "./statuscols.ts";
 import { makeFilterBar } from "./filterbar.ts";
 import { installShortcuts } from "./keys.ts";
 import { listNav, selectPath } from "./listnav.ts";
@@ -81,24 +81,12 @@ const PROGRESS_INTERVAL_MS = 200;
 const STATS_INTERVAL_MS = 150;
 const MAX_OPEN_SIZE = 5 * 1024 * 1024;
 
-const STATUS_NAMES: Record<string, string> = {
-  modified: "Modified",
-  added: "Added",
-  deleted: "Deleted",
-  unchanged: "Unchanged",
-  error: "Error",
-};
-const BADGES: Record<string, string> = { modified: "M", added: "A", deleted: "D", unchanged: "", error: "!" };
-
 /** Why a row cannot be opened, or null. stat adds what reading the files found (binary, not UTF-8). */
 export function blockedReason(e: Entry, stat?: Stat): string | null {
   if (e.note) return e.note;
   if (e.leftSize > MAX_OPEN_SIZE || e.rightSize > MAX_OPEN_SIZE) return "larger than 5 MB";
   return stat?.reason || null;
 }
-
-/** What the Lines column shows: line counts, or a label (muted) instead. */
-export type LinesCell = { label: string } | { added?: number; deleted?: number };
 
 export function linesCell(e: Entry, stat?: Stat, failed = false): LinesCell {
   if (e.note) return { label: e.note };
@@ -134,50 +122,17 @@ export function progressText(p: Snapshot): string {
 }
 
 const COLUMNS: Column<DirRow>[] = [
-  {
-    key: "badge",
-    title: "",
-    width: "44px",
-    render(row, cell) {
-      const letter = BADGES[row.entry.status] ?? "";
-      cell.replaceChildren(letter ? el("span", `badge st-${row.entry.status}`, letter) : "");
-    },
-  },
-  {
-    key: "file",
-    title: "File",
-    width: "minmax(0, 1fr)",
-    render(row, cell, nameOnly) {
-      renderPath(cell, row.path, nameOnly);
-    },
-  },
-  {
-    key: "lines",
-    title: "Lines",
-    width: "minmax(120px, 200px)",
-    render(row, cell) {
-      const c = linesCell(row.entry, row.stat, row.statError !== undefined);
-      cell.title = row.statError !== undefined && !row.stat ? `Line counts failed: ${row.statError}` : "label" in c ? c.label : "";
-      if ("label" in c) {
-        cell.replaceChildren(el("span", "lines-label mono", c.label));
-        return;
-      }
-      const parts: HTMLElement[] = [];
-      if (c.added !== undefined) parts.push(el("span", "lines-added mono", `+${c.added}`));
-      if (c.deleted !== undefined) parts.push(el("span", "lines-deleted mono", `−${c.deleted}`));
-      cell.replaceChildren(...parts);
-    },
-  },
-  {
-    key: "status",
-    title: "Status",
-    width: "120px",
-    render(row, cell) {
-      const s = row.entry.status;
-      cell.replaceChildren(el("span", `tag st-${s}`, STATUS_NAMES[s] ?? s));
-    },
-  },
+  badgeColumn((row) => row.entry.status),
+  { key: "file", title: "File", width: "minmax(0, 1fr)", render: (row, cell, nameOnly) => renderPath(cell, row.path, nameOnly) },
+  linesColumn(
+    (row) => linesCell(row.entry, row.stat, row.statError !== undefined),
+    (row, c) => (row.statError !== undefined && !row.stat ? `Line counts failed: ${row.statError}` : "label" in c ? c.label : ""),
+  ),
+  statusColumn((row) => row.entry.status),
 ];
+
+/** The order of a directory header's status tags. */
+const DIR_STATUS_ORDER = ["modified", "added", "deleted", "error", "unchanged"];
 
 /** The filter chips of the directory view. "All changes" keeps every row shown. */
 export const DIR_CHIPS: Chip<DirRow>[] = [
@@ -219,20 +174,6 @@ export function dirItems(rows: readonly DirRow[], f: DirFilter): DirView {
   const shown = matched.filter((r) => chip.keep(r));
   const items = f.grouped ? groupItems(shown, (r) => r.entry.status, f.collapsed) : flatItems(shown);
   return { items, chipCounts: chipCounts(matched, DIR_CHIPS), unchanged };
-}
-
-/** Status tags on a directory header, e.g. "1 modified", "2 added". */
-export function groupTags(counts: ReadonlyMap<string, number>): { status: string; text: string }[] {
-  const out: { status: string; text: string }[] = [];
-  for (const status of ["modified", "added", "deleted", "error", "unchanged"]) {
-    const n = counts.get(status) ?? 0;
-    if (n > 0) out.push({ status, text: `${n} ${status === "error" ? (n === 1 ? "error" : "errors") : status}` });
-  }
-  return out;
-}
-
-function renderGroup(g: GroupItem, cell: HTMLElement): void {
-  cell.replaceChildren(...groupHeader(g), ...groupTags(g.counts).map((t) => el("span", `tag st-${t.status}`, t.text)));
 }
 
 /** The filter bar: text filter, chips, Show unchanged and Group by directory. */
@@ -286,7 +227,7 @@ export function renderDirView(o: DirViewOptions): void {
   const copy = rowCopy<DirRow>({ choices: o.backend.rowCopyChoices, copy: o.backend.copy, filter: bar.input });
   const list = new FileList<DirRow>({
     columns: COLUMNS,
-    renderGroup,
+    renderGroup: statusGroup(DIR_STATUS_ORDER),
     toggleGroup(dir, collapse) {
       filter.collapsed = foldGroup(filter.collapsed, dir, collapse);
       show();

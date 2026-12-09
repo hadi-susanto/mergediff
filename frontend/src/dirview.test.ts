@@ -7,12 +7,12 @@ import {
   blockedReason,
   countsText,
   dirItems,
-  groupTags,
   linesCell,
   progressText,
   type DirFilter,
   type DirView,
 } from "./dirview.ts";
+import { groupTags } from "./statuscols.ts";
 
 function entry(status: string, more: Partial<Entry> = {}): Entry {
   return { path: "p", status, left: "", right: "", leftSize: 0, rightSize: 0, note: "", ...more } as Entry;
@@ -149,7 +149,7 @@ describe("dirItems", () => {
 describe("groupTags", () => {
   it("lists the non-zero counts in a fixed order", () => {
     const counts = new Map([["added", 2], ["modified", 1], ["error", 1], ["deleted", 0]]);
-    assert.deepEqual(groupTags(counts), [
+    assert.deepEqual(groupTags(counts, ["modified", "added", "deleted", "error", "unchanged"]), [
       { status: "modified", text: "1 modified" },
       { status: "added", text: "2 added" },
       { status: "error", text: "1 error" },

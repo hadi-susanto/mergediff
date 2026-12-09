@@ -10,6 +10,7 @@ import {
   type Chip,
   type ListItem,
 } from "./filelist-core.ts";
+import type { LinesCell } from "./statuscols.ts";
 import { num } from "./util.ts";
 
 /** A row of the list: path is the file's path in the commit (the list's key). */
@@ -22,27 +23,10 @@ export function showRows(changes: readonly FileChange[]): ShowRow[] {
   return changes.map((change) => ({ path: change.path, change }));
 }
 
-export const STATUS_NAMES: Record<string, string> = {
-  modified: "Modified",
-  added: "Added",
-  deleted: "Deleted",
-  renamed: "Renamed",
-};
-export const BADGES: Record<string, string> = {
-  modified: "M",
-  added: "A",
-  deleted: "D",
-  renamed: "R",
-};
-
 /** Why a row cannot be opened, or null. */
 export function blockedReason(row: ShowRow): string | null {
   return row.change.blocked || null;
 }
-
-/** What the Lines column shows: line counts, or a label (muted) instead. */
-export type LinesCell =
-  { label: string } | { added?: number; deleted?: number };
 
 /** Mode strings tell a type change (file, symlink, submodule) from a chmod. */
 function typeOf(mode: string): string {
@@ -124,18 +108,6 @@ export function showItems(rows: readonly ShowRow[], f: ShowFilter): ShowItems {
     ? groupItems(shown, (r) => r.change.status, f.collapsed)
     : flatItems(shown);
   return { items, chipCounts: chipCounts(matched, SHOW_CHIPS) };
-}
-
-/** Status tags on a directory header, e.g. "1 modified", "2 added". */
-export function groupTags(
-  counts: ReadonlyMap<string, number>,
-): { status: string; text: string }[] {
-  const out: { status: string; text: string }[] = [];
-  for (const status of ["modified", "renamed", "added", "deleted"]) {
-    const n = counts.get(status) ?? 0;
-    if (n > 0) out.push({ status, text: `${n} ${status}` });
-  }
-  return out;
 }
 
 /** Status bar counts: "9 files · +153 −338" (binary files add no lines). */

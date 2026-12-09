@@ -9,20 +9,18 @@ import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/i
 import type { FileChange } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { showError } from "./dialogs.ts";
 import { el } from "./dom.ts";
-import { foldGroup, type GroupItem } from "./filelist-core.ts";
-import { FileList, groupHeader, renderPath, type Column } from "./filelist.ts";
+import { foldGroup } from "./filelist-core.ts";
+import { FileList, renderPath, type Column } from "./filelist.ts";
+import { badgeColumn, linesColumn, statusColumn, statusGroup } from "./statuscols.ts";
 import { makeFilterBar, type FilterBar } from "./filterbar.ts";
 import { listNav, selectPath } from "./listnav.ts";
 import { filterToList, listEsc } from "./listwindow.ts";
 import { rowCopy } from "./rowcopy.ts";
 import { errorMessage } from "./util.ts";
 import {
-  BADGES,
-  STATUS_NAMES,
   SHOW_CHIPS,
   blockedReason,
   emptyText,
-  groupTags,
   linesCell,
   rowTooltip,
   showItems,
@@ -32,20 +30,7 @@ import {
 } from "./show-core.ts";
 
 const COLUMNS: Column<ShowRow>[] = [
-  {
-    key: "badge",
-    title: "",
-    width: "44px",
-    render(row, cell) {
-      cell.replaceChildren(
-        el(
-          "span",
-          `badge st-${row.change.status}`,
-          BADGES[row.change.status] ?? "",
-        ),
-      );
-    },
-  },
+  badgeColumn((row) => row.change.status),
   {
     key: "file",
     title: "File",
@@ -53,45 +38,15 @@ const COLUMNS: Column<ShowRow>[] = [
     render(row, cell, nameOnly) {
       renderPath(cell, row.path, nameOnly);
       cell.title = rowTooltip(row.change);
-      if (row.change.status === "renamed")
-        cell.append(el("span", "rename-from mono", `← ${row.change.oldPath}`));
+      if (row.change.status === "renamed") cell.append(el("span", "rename-from mono", `← ${row.change.oldPath}`));
     },
   },
-  {
-    key: "lines",
-    title: "Lines",
-    width: "minmax(120px, 200px)",
-    render(row, cell) {
-      const c = linesCell(row.change);
-      if ("label" in c) {
-        cell.replaceChildren(el("span", "lines-label mono", c.label));
-        return;
-      }
-      const parts: HTMLElement[] = [];
-      if (c.added !== undefined)
-        parts.push(el("span", "lines-added mono", `+${c.added}`));
-      if (c.deleted !== undefined)
-        parts.push(el("span", "lines-deleted mono", `−${c.deleted}`));
-      cell.replaceChildren(...parts);
-    },
-  },
-  {
-    key: "status",
-    title: "Status",
-    width: "120px",
-    render(row, cell) {
-      const s = row.change.status;
-      cell.replaceChildren(el("span", `tag st-${s}`, STATUS_NAMES[s] ?? s));
-    },
-  },
+  linesColumn((row) => linesCell(row.change)),
+  statusColumn((row) => row.change.status),
 ];
 
-function renderGroup(g: GroupItem, cell: HTMLElement): void {
-  cell.replaceChildren(
-    ...groupHeader(g),
-    ...groupTags(g.counts).map((t) => el("span", `tag st-${t.status}`, t.text)),
-  );
-}
+/** The order of a directory header's status tags. */
+const SHOW_STATUS_ORDER = ["modified", "renamed", "added", "deleted"];
 
 /** A new filter: everything, not grouped. */
 export function newShowFilter(): ShowFilter {
@@ -162,7 +117,7 @@ export function makeChangeList(o: ChangeListOptions): ChangeList {
   });
   const list = new FileList<ShowRow>({
     columns: COLUMNS,
-    renderGroup,
+    renderGroup: statusGroup(SHOW_STATUS_ORDER),
     toggleGroup(dir, collapse) {
       filter.collapsed = foldGroup(filter.collapsed, dir, collapse);
       show();
