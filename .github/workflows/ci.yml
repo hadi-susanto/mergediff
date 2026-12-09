@@ -1,0 +1,39 @@
+# Checks every pull request into main, and main itself after a merge: the
+# same `make check` as the release workflow's test job. The "protected-main"
+# ruleset requires the `check` job to pass before a pull request can merge.
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request cancels the run it replaces.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install GTK and WebKitGTK (the root package uses cgo)
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+      - name: Install frontend packages
+        run: npm ci
+        working-directory: frontend
+      - name: Vet, gofmt, Prettier, type-check, Go and frontend tests
+        run: make check GOTESTFLAGS=-count=1
