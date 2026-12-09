@@ -17,6 +17,9 @@ import (
 // editor would be slow, and such files are rarely edited by hand.
 const MaxOpenSize = 5 * 1024 * 1024
 
+// ErrTooLarge is returned for a file over MaxOpenSize.
+var ErrTooLarge = fmt.Errorf("larger than %d MB", MaxOpenSize>>20)
+
 // Stamp identifies a file's content when it was read or written, to tell
 // whether it changed on disk since.
 type Stamp struct {

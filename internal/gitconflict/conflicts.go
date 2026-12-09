@@ -4,12 +4,13 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
-	"github.com/hadi-susanto/mergediff/internal/gitexec"
 	"io"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/hadi-susanto/mergediff/internal/gitexec"
 
 	"github.com/hadi-susanto/mergediff/internal/textio"
 )
@@ -210,7 +211,7 @@ func modeKind(c *Conflict) Kind {
 }
 
 func contentKind(data []byte) Kind {
-	if bytes.IndexByte(data[:min(len(data), textio.SniffLen)], 0) >= 0 {
+	if textio.IsBinary(data) {
 		return KindBinary
 	}
 	if !utf8.Valid(data) {

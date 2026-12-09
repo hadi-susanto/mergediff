@@ -9,7 +9,6 @@
 package githistory
 
 import (
-	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -18,9 +17,6 @@ import (
 	"github.com/hadi-susanto/mergediff/internal/gitexec"
 	"github.com/hadi-susanto/mergediff/internal/textio"
 )
-
-// ErrTooLarge is returned by Content for a file over textio.MaxOpenSize.
-var ErrTooLarge = errors.New("larger than 5 MB")
 
 // RefKind says what a Ref names.
 type RefKind string
@@ -174,7 +170,7 @@ func shortRef(full string) string {
 // level) in the commit or tree rev, as a checkout would write it:
 // "cat-file --filters" applies the same smudge and line-ending conversion,
 // without touching the working tree. A file over textio.MaxOpenSize fails
-// with ErrTooLarge before it is read.
+// with textio.ErrTooLarge before it is read.
 func (r *Repo) Content(rev, path string) ([]byte, error) {
 	obj := rev + ":" + path
 	out, err := r.Git("cat-file", "-s", obj)
@@ -186,7 +182,7 @@ func (r *Repo) Content(rev, path string) ([]byte, error) {
 		return nil, fmt.Errorf("git cat-file -s %s: unexpected output %q", obj, out)
 	}
 	if size > textio.MaxOpenSize {
-		return nil, fmt.Errorf("%s is %w", obj, ErrTooLarge)
+		return nil, fmt.Errorf("%s is %w", obj, textio.ErrTooLarge)
 	}
 	data, err := r.Git("cat-file", "--filters", obj)
 	if err != nil {

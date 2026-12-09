@@ -2,12 +2,13 @@ package session
 
 import (
 	"errors"
-	"github.com/hadi-susanto/mergediff/internal/gitexec"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/hadi-susanto/mergediff/internal/gitexec"
 
 	"github.com/hadi-susanto/mergediff/internal/gitconflict"
 )

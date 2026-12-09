@@ -102,7 +102,7 @@ func TestOpenSideErrorsLeaveTheSide(t *testing.T) {
 	}{
 		{bin, textio.ErrBinary},
 		{bad, textio.ErrNotUTF8},
-		{big, ErrTooLarge},
+		{big, textio.ErrTooLarge},
 		{filepath.Join(dir, "none"), fs.ErrNotExist},
 	} {
 		if _, err := s.OpenSide(SideLeft, c.path); !errors.Is(err, c.want) {

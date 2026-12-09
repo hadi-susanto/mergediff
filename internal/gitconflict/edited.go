@@ -4,12 +4,13 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"github.com/hadi-susanto/mergediff/internal/gitexec"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/hadi-susanto/mergediff/internal/gitexec"
 )
 
 // Edited reports whether the working-tree file of the conflict c was

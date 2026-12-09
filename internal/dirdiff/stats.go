@@ -11,10 +11,6 @@ import (
 	"github.com/hadi-susanto/mergediff/internal/textio"
 )
 
-// MaxOpenSize is the largest file the list counts lines for and opens in
-// a diff window: the limit every window uses (textio.MaxOpenSize).
-const MaxOpenSize = textio.MaxOpenSize
-
 // Labels shown instead of line counts.
 const (
 	LabelBinary        = "binary"
@@ -25,10 +21,13 @@ const (
 
 // Reasons a changed file cannot be opened as a text diff.
 const (
-	ReasonBinary   = "binary file"
-	ReasonNotUTF8  = "not valid UTF-8"
-	ReasonTooLarge = "larger than 5 MB"
+	ReasonBinary  = "binary file"
+	ReasonNotUTF8 = "not valid UTF-8"
 )
+
+// ReasonTooLarge: a file over textio.MaxOpenSize, the limit every window
+// uses, has no line counts and cannot be opened.
+var ReasonTooLarge = textio.ErrTooLarge.Error()
 
 // Stat is the size of one entry's change.
 type Stat struct {
@@ -69,7 +68,7 @@ func Stats(e Entry) Stat {
 	if !Counted(e) {
 		return Stat{Reason: e.Note}
 	}
-	if e.LeftSize > MaxOpenSize || e.RightSize > MaxOpenSize {
+	if e.LeftSize > textio.MaxOpenSize || e.RightSize > textio.MaxOpenSize {
 		return Stat{Label: sizeChange(e), Reason: ReasonTooLarge}
 	}
 	l, errL := readSide(e.Left)

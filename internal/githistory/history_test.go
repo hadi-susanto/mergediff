@@ -15,6 +15,7 @@ import (
 
 	"github.com/hadi-susanto/mergediff/internal/gitexec"
 	"github.com/hadi-susanto/mergediff/internal/testrepo"
+	"github.com/hadi-susanto/mergediff/internal/textio"
 )
 
 func open(t *testing.T) (*Repo, *testrepo.HistoryRepo) {
@@ -246,8 +247,8 @@ func TestContentTooLarge(t *testing.T) {
 	h.Git("add", "big.txt")
 	h.Git("commit", "-q", "-m", "big")
 	_, err := r.Content(h.Git("rev-parse", "HEAD"), "big.txt")
-	if !errors.Is(err, ErrTooLarge) {
-		t.Errorf("Content of 5 MB + 1 = %v, want ErrTooLarge", err)
+	if !errors.Is(err, textio.ErrTooLarge) {
+		t.Errorf("Content of 5 MB + 1 = %v, want textio.ErrTooLarge", err)
 	}
 }
 

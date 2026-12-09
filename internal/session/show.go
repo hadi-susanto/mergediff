@@ -238,7 +238,7 @@ func describeChanges(repo *githistory.Repo, from, to string, raw []githistory.Ch
 			f.Blocked = "binary"
 		case (idx[i].left >= 0 && sizes[idx[i].left] > textio.MaxOpenSize) ||
 			(idx[i].right >= 0 && sizes[idx[i].right] > textio.MaxOpenSize):
-			f.Blocked = ErrTooLarge.Error()
+			f.Blocked = textio.ErrTooLarge.Error()
 		}
 		files[i] = f
 	}
@@ -303,8 +303,8 @@ func openGitFile(repo *githistory.Repo, from, to string, raw []githistory.Change
 			continue
 		}
 		data, err := repo.Content(side.rev, side.p)
-		if errors.Is(err, githistory.ErrTooLarge) {
-			return nil, fmt.Errorf("read %s: %s is %w", side.name, side.p, ErrTooLarge)
+		if errors.Is(err, textio.ErrTooLarge) { // name the path, not the object
+			return nil, fmt.Errorf("read %s: %s is %w", side.name, side.p, textio.ErrTooLarge)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", side.name, err)

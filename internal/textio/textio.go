@@ -57,9 +57,15 @@ type File struct {
 	Exists bool
 }
 
+// IsBinary reports whether data looks binary: a NUL byte in its first
+// SniffLen bytes.
+func IsBinary(data []byte) bool {
+	return bytes.IndexByte(data[:min(len(data), SniffLen)], 0) >= 0
+}
+
 // Decode checks and normalises raw file bytes.
 func Decode(data []byte) (File, error) {
-	if bytes.IndexByte(data[:min(len(data), SniffLen)], 0) >= 0 {
+	if IsBinary(data) {
 		return File{}, ErrBinary
 	}
 	if !utf8.Valid(data) {
