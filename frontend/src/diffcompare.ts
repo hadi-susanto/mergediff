@@ -34,6 +34,8 @@ export interface ComparisonOptions {
   status(text: string): void;
   /** A comparison is shown: the right-pane first lines of its changes. */
   shown(starts: number[]): void;
+  /** What the panes show of the comparison changed (shown, or stale after an edit): redraw the connectors. */
+  redraw?(): void;
 }
 
 export class Comparison {
@@ -86,6 +88,7 @@ export class Comparison {
     this.compared = false;
     this.generation++;
     this.sync?.invalidate();
+    this.o.redraw?.();
     this.recompare.edited();
     if (this.recompare.manual) this.o.status(MANUAL_HINT);
   }
@@ -124,6 +127,7 @@ export class Comparison {
     this.o.shown(next.filter((c) => c.kind !== "unchanged").map((c) => c.remote.start));
     this.sync?.invalidate();
     this.sync?.alignTo(1);
+    this.o.redraw?.();
     paintCharMarks(next, views[0].state.doc, views[1].state.doc, this.o.charDiffs)
       .then(([l, r]) => {
         if (gen !== this.generation) return; // edited or compared again meanwhile

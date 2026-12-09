@@ -9,6 +9,8 @@ import { EditorView, placeholder } from "@codemirror/view";
 import { copyControl, copyKeys, type CopyControl } from "./copymenu.ts";
 import { askSave, confirmDialog, showError } from "./dialogs.ts";
 import { Comparison } from "./diffcompare.ts";
+import { addDiffConnectors, CONNECTED_PANE } from "./diffconnectors.ts";
+import type { ConnectorLayer } from "./connectorlayer.ts";
 import {
   asksOnClose,
   changeReporter,
@@ -25,7 +27,7 @@ import {
   type SaveTrigger,
 } from "./diffedit.ts";
 import { ChangeNav } from "./diffnav.ts";
-import { charMarks, diffMarks, diffSummary, type DiffSide } from "./highlight.ts";
+import { charMarks, diffBands, diffMarks, diffSummary, type DiffSide } from "./highlight.ts";
 import { installShortcuts } from "./keys.ts";
 import type { Rendered } from "./merge.ts";
 import type { CharPair, CharSpan, MergeChunk } from "./model.ts";
@@ -118,11 +120,14 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     },
   );
   const nav = new ChangeNav((n) => toolbar.update(n));
+  // The bands between the panes follow the comparison shown (made once the panes exist).
+  let connectors: ConnectorLayer | null = null;
   const comparison = new Comparison({
     compare: o.compare,
     charDiffs: o.charDiffs,
     status: o.status,
     shown: (starts) => nav.set(starts),
+    redraw: () => connectors?.schedule(),
   });
 
   // Before the panes, which report their edits here.
@@ -158,6 +163,8 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
   const right = panes[1].view;
   comparison.attach(views);
   nav.attach(right);
+  panes[1].root.classList.add(CONNECTED_PANE);
+  connectors = addDiffConnectors(views[0], right, () => (comparison.compared ? diffBands(comparison.chunks) : []));
 
   // Copy path, per pane (files and Show changes; scratch text has no file).
   const copyControls: (CopyControl | null)[] = [null, null];
