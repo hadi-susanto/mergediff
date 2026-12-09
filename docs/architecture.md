@@ -144,6 +144,7 @@ mergediff/
                           #   feature/checkout-session with every kind of change (make dev-compare)
   scripts/ci/             # Release workflow helpers (version-from-tag.sh)
   .github/workflows/release.yml   # Triggered by pushing a vYYYY-MM-DD tag
+  .github/workflows/ci.yml        # make check on every pull request into main (required to merge) and on main
   docs/mockups/           # UI design reference (CLAUDE.md, "Design reference")
     mergediff-mockup-light.png
     mergediff-mockup-dark.png

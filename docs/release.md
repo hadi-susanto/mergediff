@@ -1,6 +1,6 @@
 <!-- Moved from CLAUDE.md, which keeps the rules and points here. Read
 this before changing version.go, the Makefile, scripts/ci/ or
-.github/workflows/release.yml, and keep it in sync with them. -->
+.github/workflows/ (release.yml, ci.yml), and keep it in sync with them. -->
 
 # Versioning and releases
 
@@ -79,6 +79,13 @@ Required targets (each with a one-line `## description` shown by `make help`):
 - `release-dry-run` — run steps 1–5 and print what would be tagged, without tagging or pushing
   (`release` and `release-dry-run` share steps 1–5 as the internal `release-preflight`
   target, which `make help` does not list)
+
+## Pull request checks (`.github/workflows/ci.yml`)
+
+- Trigger: every pull request into `main`, and every push to `main`. Permissions: `contents: read`. A newer push to a pull request cancels its older run.
+- One job, **check** (ubuntu-latest): the same steps as the release workflow's **test** job, without the tag-derived version: install GTK / WebKitGTK, `npm ci`, `make check GOTESTFLAGS=-count=1`.
+- The repository ruleset `protected-main` (on the default branch) requires the `check` status from GitHub Actions to pass before a pull request merges, with no bypass, admins included. Renaming the job means updating the ruleset in the same change, or every pull request is blocked.
+- `make e2e` needs a display and is not part of it.
 
 ## GitHub Actions release workflow (`.github/workflows/release.yml`)
 
