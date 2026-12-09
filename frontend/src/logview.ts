@@ -15,10 +15,9 @@ import { copyControl, copyKeys } from "./copymenu.ts";
 import { showError } from "./dialogs.ts";
 import { el } from "./dom.ts";
 import { installShortcuts } from "./keys.ts";
-import { listClose } from "./listwindow.ts";
+import { listClose, statusBar, stepKeys } from "./listwindow.ts";
 import {
-  loadAllCount,
-  PAGE_SIZE,
+  CommitPager,
   SELECT_DELAY_MS,
   commitCopyChoices,
   filterCommits,
@@ -26,7 +25,6 @@ import {
   keepSelection,
   pillText,
   rangeText,
-  wantsMore,
 } from "./log-core.ts";
 import { ListedFiles } from "./show-core.ts";
 import { EXIT_ERROR, EXIT_OK, errorMessage } from "./util.ts";
@@ -61,21 +59,28 @@ const MIN_LEFT = 260;
 /** Builds the Log window into the page (index.html's toolbar, panes and status bar). */
 export function renderLogView(o: LogViewOptions): void {
   const b = o.backend;
-  const statusLeft = document.getElementById("status-left")!;
-  const statusRight = document.getElementById("status-right")!;
-  let hint = HINT;
+  const status = statusBar(o.version, HINT);
+  // Whether the status bar shows the hint (with "Load all" while filtering),
+  // not a message such as why a file cannot be opened.
+  let showingHint = true;
   const setHint = (text?: string) => {
-    statusLeft.replaceChildren(text ?? hint);
-    if (text === undefined) addLoadAll();
+    showingHint = text === undefined;
+    status.setHint(text);
+    if (showingHint) addLoadAll();
   };
 
   // --- state ---------------------------------------------------------------
-  let loaded: CommitRow[] = []; // every commit read so far, in order
-  let total = -1; // the range's size, -1 until known
-  let done = false; // every commit is read
-  let busy = false; // a page is on its way
-  let pageError = ""; // the last page failed
-  let generation = 0; // bumped by F5: replies for an older list are dropped
+  const pager = new CommitPager(b, {
+    added: (rows) => {
+      if (filtering()) showList();
+      else commits.append(rows);
+    },
+    reset: () => showList(),
+    changed: () => {
+      footer();
+      updateCounts();
+    },
+  });
   let filterText = "";
   let selected: CommitRow | null = null;
   // Whose files the list holds: opening and copying use it, not selected.
@@ -113,14 +118,10 @@ export function renderLogView(o: LogViewOptions): void {
     selected: (c) => choose(c),
     open: (c) => openCommit(c),
     toFiles: () => files.list.focus(),
-    scrolled: (last) => maybeMore(last),
+    scrolled: (last) => pager.maybeMore(last, filtering()),
     onScroll: () => commitCopy.close(), // its menu would stay behind, away from its row
-    end: () =>
-      void loadAll().then(() => commits.select(commits.all().length - 1)),
-    retry: () => {
-      pageError = "";
-      void loadMore();
-    },
+    end: () => void pager.loadAll().then(() => commits.select(commits.all().length - 1)),
+    retry: () => pager.retry(),
     afterSubject: () => commitCopy.root,
   });
   left.append(filterBar, commits.root);
@@ -184,33 +185,29 @@ export function renderLogView(o: LogViewOptions): void {
 
   // --- the list -------------------------------------------------------------
   const filtering = () => filterText.trim() !== "";
-  const shown = () => filterCommits(loaded, filterText);
+  const shown = () => filterCommits(pager.loaded, filterText);
 
   const updateCounts = () => {
-    pill.textContent = pillText(loaded.length, done ? loaded.length : total);
-    const n = done ? loaded.length : total;
-    statusRight.textContent = `${n >= 0 ? pillText(loaded.length, n) : `${loaded.length} loaded`} · mergediff ${o.version}`;
-    setHint();
+    const counts = pillText(pager.loaded.length, pager.known);
+    pill.textContent = counts;
+    status.setRight(counts);
+    if (showingHint) setHint(); // the "Load all" note follows; a message stays
   };
 
   /** "Filtering N loaded commits · Load all" while a filter hides unloaded ones. */
   function addLoadAll(): void {
-    const note = filterNote(filtering(), loaded.length, done);
+    const note = filterNote(filtering(), pager.loaded.length, pager.done);
     if (!note) return;
     const link = el("button", "link-btn", "Load all");
     link.type = "button";
-    link.addEventListener(
-      "click",
-      () => void loadAll().then(() => commits.focus()),
-    );
-    statusLeft.replaceChildren(`${note} · `, link);
+    link.addEventListener("click", () => void pager.loadAll().then(() => commits.focus()));
+    document.getElementById("status-left")!.replaceChildren(`${note} · `, link);
   }
 
   const footer = () => {
     if (filtering()) commits.setFooter("");
-    else if (pageError)
-      commits.setFooter(`Could not load more: ${pageError}`, true);
-    else if (!done) commits.setFooter("Loading more…");
+    else if (pager.pageError) commits.setFooter(`Could not load more: ${pager.pageError}`, true);
+    else if (!pager.done) commits.setFooter("Loading more…");
     else commits.setFooter("");
   };
 
@@ -226,73 +223,6 @@ export function renderLogView(o: LogViewOptions): void {
       return;
     }
     if (rows[i].hash !== selected?.hash) choose(rows[i]);
-  };
-
-  const addPage = (page: CommitPage) => {
-    loaded = loaded.concat(page.commits ?? []);
-    done = page.done;
-    if (page.total >= 0) total = page.total;
-  };
-
-  async function loadMore(): Promise<void> {
-    if (busy || done || pageError) return;
-    busy = true;
-    const gen = generation;
-    try {
-      const page = await b.commits(loaded.length, PAGE_SIZE);
-      if (gen !== generation) return;
-      const before = loaded.length;
-      addPage(page);
-      if (filtering()) showList();
-      else commits.append(loaded.slice(before));
-    } catch (err) {
-      if (gen === generation) pageError = errorMessage(err);
-    } finally {
-      if (gen === generation) busy = false;
-    }
-    if (gen !== generation) return;
-    footer();
-    updateCounts();
-  }
-
-  async function loadAll(): Promise<void> {
-    if (done) return;
-    while (busy) await new Promise((r) => setTimeout(r, 50));
-    // Another Load all may have finished while this one waited.
-    const n = loadAllCount(loaded.length, done);
-    if (n <= 0) return;
-    busy = true;
-    const gen = generation;
-    try {
-      const page = await b.commits(loaded.length, n);
-      if (gen !== generation) return;
-      addPage(page);
-      done = true; // the cap is the end
-    } catch (err) {
-      if (gen === generation) pageError = errorMessage(err);
-    } finally {
-      if (gen === generation) busy = false;
-    }
-    if (gen === generation) showList();
-  }
-
-  function maybeMore(lastShown: number): void {
-    if (
-      !filtering() &&
-      wantsMore(lastShown, loaded.length, done, busy || pageError !== "")
-    )
-      void loadMore();
-  }
-
-  const askCount = () => {
-    const gen = generation;
-    b.count()
-      .then((n) => {
-        if (gen !== generation) return;
-        total = n;
-        updateCounts();
-      })
-      .catch(() => {}); // the pill keeps "N loaded"
   };
 
   // --- the selected commit --------------------------------------------------
@@ -354,31 +284,8 @@ export function renderLogView(o: LogViewOptions): void {
     );
   }
 
-  // --- loading --------------------------------------------------------------
   /** Reads the list from the top (start, F5). */
-  async function reload(): Promise<void> {
-    const gen = ++generation;
-    busy = true;
-    let page: CommitPage;
-    try {
-      page = await b.commits(0, PAGE_SIZE);
-    } catch (err) {
-      if (gen === generation) {
-        busy = false;
-        showError(`Could not list the commits: ${errorMessage(err)}`);
-      }
-      return;
-    }
-    if (gen !== generation) return;
-    loaded = [];
-    total = -1;
-    done = false;
-    pageError = "";
-    busy = false;
-    addPage(page);
-    if (!done) askCount();
-    showList();
-  }
+  const reload = () => pager.reload().catch((err) => showError(`Could not list the commits: ${errorMessage(err)}`));
 
   // --- filter ---------------------------------------------------------------
   filter.addEventListener("input", () => {
@@ -394,8 +301,6 @@ export function renderLogView(o: LogViewOptions): void {
 
   // --- closing and keys -----------------------------------------------------
   const close = listClose({
-    unsaved: async () => [],
-    question: () => "",
     open: b.openChildren,
     focus: () => commits.focus(),
     quit: () => b.quit(EXIT_OK),
@@ -409,12 +314,7 @@ export function renderLogView(o: LogViewOptions): void {
     copyDefault: () =>
       inLeft() ? void commitCopy.copyDefault() : files.copyDefault(),
     copyMenu: () => (inLeft() ? void commitCopy.open() : files.copyMenu()),
-    next: (repeat) => {
-      if (!repeat) files.step(1);
-    },
-    prev: (repeat) => {
-      if (!repeat) files.step(-1);
-    },
+    ...stepKeys(files.step),
     find: () => {
       if (inLeft()) {
         filter.focus();
@@ -457,6 +357,5 @@ export function renderLogView(o: LogViewOptions): void {
         b.quit(EXIT_ERROR),
       ),
     );
-  hint = HINT;
   setHint();
 }

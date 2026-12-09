@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { RefKind } from "../bindings/github.com/hadi-susanto/mergediff/internal/githistory/models";
-import type { CommitRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
+import type { CommitPage, CommitRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import {
   commitCopyChoices,
   commitMatches,
@@ -15,6 +15,8 @@ import {
   rangeText,
   relativeDate,
   wantsMore,
+  CommitPager,
+  PAGE_SIZE,
 } from "./log-core.ts";
 
 function commit(subject: string, more: Partial<CommitRow> = {}): CommitRow {
@@ -175,5 +177,130 @@ describe("loadAllCount", () => {
     assert.equal(loadAllCount(200, true), 0);
     assert.equal(loadAllCount(LOAD_ALL_CAP, false), 0);
     assert.equal(loadAllCount(LOAD_ALL_CAP + 5, false), 0);
+  });
+});
+
+describe("CommitPager", () => {
+  /** A backend whose replies the test releases; it records every request. */
+  function backend(rangeSize: number) {
+    const requests: { offset: number; n: number; release(fail?: string): void }[] = [];
+    let countReply: ((n: number) => void) | null = null;
+    return {
+      requests,
+      answerCount: (n: number) => countReply?.(n),
+      commits(offset: number, n: number): Promise<CommitPage> {
+        return new Promise((resolve, reject) => {
+          requests.push({
+            offset,
+            n,
+            release(fail) {
+              if (fail) return reject(new Error(fail));
+              const end = Math.min(rangeSize, offset + n);
+              const commits = Array.from({ length: end - offset }, (_, i) => commit(`c${offset + i}`, { hash: `h${offset + i}` }));
+              resolve({ commits, done: end >= rangeSize, total: -1 });
+            },
+          });
+        });
+      },
+      count: () => new Promise<number>((resolve) => (countReply = resolve)),
+    };
+  }
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  function pager(rangeSize: number) {
+    const b = backend(rangeSize);
+    const events: string[] = [];
+    const p = new CommitPager(b, {
+      added: (rows) => events.push(`added ${rows.length}`),
+      reset: () => events.push("reset"),
+      changed: () => events.push("changed"),
+    });
+    return { b, p, events };
+  }
+
+  it("reads the first page, then the next ones, one at a time", async () => {
+    const { b, p, events } = pager(PAGE_SIZE * 2 + 5);
+    const r = p.reload();
+    b.requests[0].release();
+    await r;
+    assert.equal(p.loaded.length, PAGE_SIZE);
+    assert.deepEqual(events, ["reset"]);
+    const more = p.loadMore();
+    void p.loadMore(); // busy: no second request
+    assert.equal(b.requests.length, 2);
+    b.requests[1].release();
+    await more;
+    assert.equal(p.loaded.length, PAGE_SIZE * 2);
+    assert.deepEqual(events.slice(1), [`added ${PAGE_SIZE}`, "changed"]);
+    assert.equal(p.busy, false);
+  });
+
+  it("learns the total from the count", async () => {
+    const { b, p } = pager(PAGE_SIZE + 1);
+    const r = p.reload();
+    b.requests[0].release();
+    await r;
+    assert.equal(p.known, -1);
+    b.answerCount(PAGE_SIZE + 1);
+    await tick();
+    assert.equal(p.known, PAGE_SIZE + 1);
+  });
+
+  it("drops a page that arrives after F5 replaced the list", async () => {
+    const { b, p, events } = pager(PAGE_SIZE * 3);
+    const r = p.reload();
+    b.requests[0].release();
+    await r;
+    const more = p.loadMore();
+    const again = p.reload();
+    b.requests[1].release(); // the old page
+    await more;
+    b.requests[2].release();
+    await again;
+    assert.equal(p.loaded.length, PAGE_SIZE);
+    assert.ok(!events.includes(`added ${PAGE_SIZE}`));
+  });
+
+  it("stops after a failed page until retry", async () => {
+    const { b, p } = pager(PAGE_SIZE * 3);
+    const r = p.reload();
+    b.requests[0].release();
+    await r;
+    const more = p.loadMore();
+    b.requests[1].release("network down");
+    await more;
+    assert.equal(p.pageError, "network down");
+    await p.loadMore();
+    assert.equal(b.requests.length, 2);
+    p.retry();
+    assert.equal(b.requests.length, 3);
+    assert.equal(p.pageError, "");
+  });
+
+  it("Load all waits for the page on its way and asks only once (B20)", async () => {
+    const { b, p } = pager(PAGE_SIZE * 2 + 7);
+    const r = p.reload();
+    b.requests[0].release();
+    await r;
+    const more = p.loadMore();
+    const all1 = p.loadAll();
+    const all2 = p.loadAll(); // a held End
+    b.requests[1].release();
+    await more;
+    await tick();
+    assert.equal(b.requests.length, 3);
+    assert.equal(b.requests[2].n, LOAD_ALL_CAP - PAGE_SIZE * 2);
+    b.requests[2].release();
+    await all1;
+    await all2;
+    assert.equal(b.requests.length, 3);
+    assert.equal(p.done, true);
+    assert.equal(p.loaded.length, PAGE_SIZE * 2 + 7);
+  });
+
+  it("rejects when the first page fails", async () => {
+    const { b, p } = pager(10);
+    const r = p.reload();
+    b.requests[0].release("no history");
+    await assert.rejects(r, /no history/);
   });
 });
