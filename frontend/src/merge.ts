@@ -15,22 +15,12 @@ import {
 import { copyControl, copyKeys, type CopyControl } from "./copymenu.ts";
 import { askSave, confirmDialog, showError } from "./dialogs.ts";
 import { ButtonStrip, type ChunkAction } from "./gutter.ts";
-import {
-  changedOn,
-  charMarks,
-  charMarkSet,
-  lineOffset,
-  resultHighlight,
-  setCharMarks,
-  sideClass,
-  sideDecorations,
-  type CharMarkInput,
-} from "./highlight.ts";
+import { charMarks, mergeSummary, resultHighlight, setCharMarks, sideCharMarks, sideDecorations } from "./highlight.ts";
 import { installShortcuts } from "./keys.ts";
-import { sliceLines, splitLines, type CharPair, type CharSpan, type MergeChunk, type Side, type Source } from "./model.ts";
+import type { CharPair, CharSpan, MergeChunk, Side, Source } from "./model.ts";
 import { caretTo, landing, landingLast, step, targets, type Direction } from "./nav.ts";
 import { installFileEdge, type FileEdgeBackend } from "./fileedge.ts";
-import { createEditablePane, createReadOnlyPane, searchActions, type Pane } from "./panes.ts";
+import { createEditablePane, createReadOnlyPane, searchActions } from "./panes.ts";
 import { ScrollSync } from "./scrollsync.ts";
 import { changeReporter, saveWithOverwrite } from "./diffedit.ts";
 import { createMergeToolbar, type MergeToolbarActions } from "./toolbar.ts";
@@ -79,40 +69,6 @@ export interface MergeInput {
   editedOnDisk?: boolean;
   /** Open on the last change instead of the first (came back with Shift+F7). */
   landLast?: boolean;
-}
-
-/**
- * Highlights, in a side pane, the characters that side changed relative to
- * base, for chunks with lines on both. Runs once; marks arrive async.
- */
-async function paintCharMarks(
-  pane: Pane,
-  side: Side,
-  tracked: readonly Tracked[],
-  base: string,
-  text: string,
-  charDiffs: MergeBackend["charDiffs"],
-): Promise<void> {
-  const baseLines = splitLines(base);
-  const sideLines = splitLines(text);
-  const doc = pane.view.state.doc;
-  const marked = tracked.filter(
-    (t) => changedOn(t.chunk, side) && sideClass(t.chunk, side) !== "added" && sideClass(t.chunk, side) !== "deleted",
-  );
-  if (marked.length === 0) return;
-  // One call for the pane, not one per chunk.
-  const results = await charDiffs(
-    marked.map((t) => ({ left: sliceLines(baseLines, t.chunk.base), right: sliceLines(sideLines, t.chunk[side]) })),
-  );
-  const inputs = marked.map(
-    (t, i): CharMarkInput => ({
-      offset: lineOffset(doc, t.chunk[side].start),
-      spans: results[i] ?? [],
-      kind: "insert",
-      cls: `md-char-${sideClass(t.chunk, side)}`,
-    }),
-  );
-  pane.view.dispatch({ effects: setCharMarks.of(charMarkSet(inputs)) });
 }
 
 /** What a rendered view hands back to main. */
@@ -371,8 +327,14 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
 
   // Only logged: character highlights are cosmetic; the chunks stand.
   const logCharDiffError = (err: unknown) => console.error("character diff failed", err);
-  paintCharMarks(localPane, "local", init.tracked, input.base, input.local, backend.charDiffs).catch(logCharDiffError);
-  paintCharMarks(remotePane, "remote", init.tracked, input.base, input.remote, backend.charDiffs).catch(logCharDiffError);
+  for (const [side, pane, text] of [
+    ["local", localPane, input.local],
+    ["remote", remotePane, input.remote],
+  ] as const) {
+    sideCharMarks(pane.view.state.doc, side, init.tracked, input.base, text, backend.charDiffs)
+      .then((marks) => marks && pane.view.dispatch({ effects: setCharMarks.of(marks) }))
+      .catch(logCharDiffError);
+  }
   result.view.focus();
   // Open on the first unresolved conflict (else the first change), as the
   // conflict / change buttons would go to it. After the first layout, so
@@ -383,21 +345,6 @@ export function renderMerge(input: MergeInput, backend: MergeBackend): Rendered 
     if (k >= 0) caretTo(result.view, tracked[k].from);
   });
 
-  let local = 0;
-  let remote = 0;
-  let both = 0;
-  let conflicts = 0;
-  for (const c of input.chunks) {
-    if (c.kind === "local") local++;
-    else if (c.kind === "remote") remote++;
-    else if (c.kind === "both") both++;
-    else if (c.kind === "conflict") conflicts++;
-  }
-  const nonConflicting = local + remote + both;
-  const changes = nonConflicting + conflicts;
-  const status =
-    changes === 0
-      ? "No changes"
-      : `${plural(changes, "change")} · ${nonConflicting} non-conflicting · ${plural(conflicts, "conflict")}`;
+  const status = mergeSummary(input.chunks);
   return { status, views: [localPane.view, result.view, remotePane.view] };
 }

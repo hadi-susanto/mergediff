@@ -1,7 +1,8 @@
 import { EditorState, RangeSetBuilder, StateEffect, StateField, type Range, type Text } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
 import { chunkField, isResolved, type Tracked } from "./chunks.ts";
-import type { CharSpan, LineRange, MergeChunk, Side } from "./model.ts";
+import { sliceLines, splitLines, type CharPair, type CharSpan, type LineRange, type MergeChunk, type Side } from "./model.ts";
+import { plural } from "./util.ts";
 
 /** Line change category, used as a CSS class suffix. */
 export type ChangeClass = "added" | "deleted" | "modified" | "conflict";
@@ -186,4 +187,41 @@ export function charMarkSet(inputs: readonly CharMarkInput[]): DecorationSet {
 /** Document offset where 0-based line index `line` starts. */
 export function lineOffset(doc: Text, line: number): number {
   return line < doc.lines ? doc.line(line + 1).from : doc.length;
+}
+
+/** A merge window's status: "N changes · N non-conflicting · N conflicts", or "No changes". */
+export function mergeSummary(chunks: readonly MergeChunk[]): string {
+  const conflicts = chunks.filter((c) => c.kind === "conflict").length;
+  const nonConflicting = chunks.filter((c) => c.kind === "local" || c.kind === "remote" || c.kind === "both").length;
+  const changes = nonConflicting + conflicts;
+  if (changes === 0) return "No changes";
+  return `${plural(changes, "change")} · ${nonConflicting} non-conflicting · ${plural(conflicts, "conflict")}`;
+}
+
+/**
+ * The character marks of a merge's side pane (doc): the characters that
+ * side changed relative to base, for chunks with lines on both; null when
+ * there are none. One charDiffs call for the pane, not one per chunk.
+ */
+export async function sideCharMarks(
+  doc: Text,
+  side: Side,
+  tracked: readonly Tracked[],
+  base: string,
+  text: string,
+  charDiffs: (pairs: CharPair[]) => Promise<CharSpan[][]>,
+): Promise<DecorationSet | null> {
+  const marked = tracked.filter((t) => changedOn(t.chunk, side) && sideClass(t.chunk, side) !== "added" && sideClass(t.chunk, side) !== "deleted");
+  if (marked.length === 0) return null;
+  const baseLines = splitLines(base);
+  const sideLines = splitLines(text);
+  const results = await charDiffs(marked.map((t) => ({ left: sliceLines(baseLines, t.chunk.base), right: sliceLines(sideLines, t.chunk[side]) })));
+  return charMarkSet(
+    marked.map((t, i) => ({
+      offset: lineOffset(doc, t.chunk[side].start),
+      spans: results[i] ?? [],
+      kind: "insert",
+      cls: `md-char-${sideClass(t.chunk, side)}`,
+    })),
+  );
 }

@@ -215,6 +215,14 @@ Differences from the text above, by phase.
 - **Step 10:** `pending.go` (the background counts) went to `session/history`, its only user. The core exports what the Git windows build on: `NewMerge` (with `MergeOptions`, whose `Save` is the conflict's write-and-add), `NewReadOnlyDiff`, `DiffTexts`, `Detect`, `PathChoices`, `NewChoice`, `MissingChoice`, `AsChild`, `UnknownChild` and the exit codes.
 - **Acceptance:** `go list -deps ./internal/gui` cannot drop `gitconflict` / `githistory`: dependencies are transitive, and gui must reach `session/history` and `session/conflicts`. Checked instead: gui's own imports (`go list -f '{{.Imports}}'`) include neither, the generic layer (registry, nav, children, close) names no Git session type, and the per-window bound methods (`api_resolve.go`, `api_history.go`) name only their window's session. `go list -deps ./internal/session` has no Git package.
 
+**Phase 3:**
+
+- **Step 12 (fixed in Phase 3):** the `api.go` split had detached multi-line doc comments from the moved methods, which also dropped them from the bindings; redone from the pre-split file (`7d4f119`).
+- **Step 13:** `saveWithOverwrite(save, confirmOverwrite)` takes the question as a function, so it stays DOM-free and tested in `diffedit.test.ts`; the dirty reporter is `changeReporter`, beside it.
+- **Step 14:** the key moves are `util.moveOver` (booleans); `copypath.moveTo` maps choices onto it. Tab in the Apply split button's menu now closes it, as in the other menus.
+- **Step 16:** `ScrollSync` hooks the panes' scroll events in its constructor, so it cannot exist before them. The comparison (`diffcompare.ts`) and navigation (`diffnav.ts`) objects the edit listener reports to are created first and `attach` the panes; each pane's file (modified state, Save, settling) is `paneFiles` in `diffview.ts`.
+- **Step 17 and acceptance:** `merge.ts` + `diffview.ts` + `main.ts` went from 1,294 to 965 lines (−25 %), partly by moving code: the merge summary and side-pane character marks to `highlight.ts`, the Wails glue every window shares to `backend.ts`, the diff's comparison and navigation to their own modules. The frontend's non-test sources as a whole grew from 8,463 to 8,629 lines (module headers and doc comments on the new helpers); the duplicated save, file-edge, menu and radio-key code is gone.
+
 ## Decisions (confirmed 2026-12-09)
 
 - **D1 (step 10):** the Git sessions move into `session/history` and `session/conflicts`; the bindings' import paths for their types change with the frontend's type imports, in the same commit.

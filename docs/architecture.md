@@ -76,7 +76,8 @@ mergediff/
     dist/                 # Vite output (gitignored except .gitkeep, see "Wails v3 setup")
     public/.gitkeep       # Copied into dist/ by Vite so dist/.gitkeep survives builds
     src/
-      main.ts             # Bootstraps the session, builds layout
+      main.ts             # Bootstraps the session, builds layout: one render per mode (the list windows by table)
+      backend.ts          # Bound-API glue every window shares: per-window events, close guard, quit, dirty, char diffs, listBackendBase
       model.ts            # DOM-free types mirroring the Go JSON (string unions, no enums)
       merge.ts            # 3-way merge window: panes, chunk actions, Save / Cancel
       diffview.ts         # 2-way diff window: files or scratch (editable, Load / Save per pane,

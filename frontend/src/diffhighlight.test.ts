@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { EditorState, Text } from "@codemirror/state";
 import { Decoration } from "@codemirror/view";
-import { charMarks, diffLineMarks, diffMarks, diffSummary, setCharMarks, setDiffMarks } from "./highlight.ts";
+import { charMarks, diffLineMarks, diffMarks, diffSummary, mergeSummary, setCharMarks, setDiffMarks } from "./highlight.ts";
 import type { MergeChunk } from "./model.ts";
 
 const r = (start: number, end: number) => ({ start, end });
@@ -53,5 +53,21 @@ describe("scratch highlights", () => {
     state = state.update({ changes: { from: 0, insert: "x" } }).state;
     assert.equal(state.field(charMarks).size, 1);
     assert.equal(state.field(charMarks).iter().from, 3);
+  });
+});
+
+describe("mergeSummary", () => {
+  it("counts changes, non-conflicting ones and conflicts", () => {
+    const chunks = [
+      chunk("unchanged", [0, 1], [0, 1]),
+      chunk("local", [1, 2], [1, 1]),
+      chunk("both", [2, 3], [1, 2]),
+      chunk("conflict", [3, 4], [2, 3]),
+    ];
+    assert.equal(mergeSummary(chunks), "3 changes · 2 non-conflicting · 1 conflict");
+  });
+
+  it("says when there is nothing", () => {
+    assert.equal(mergeSummary([chunk("unchanged", [0, 1], [0, 1])]), "No changes");
   });
 });
