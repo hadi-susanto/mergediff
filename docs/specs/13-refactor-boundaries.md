@@ -223,6 +223,16 @@ Differences from the text above, by phase.
 - **Step 16:** `ScrollSync` hooks the panes' scroll events in its constructor, so it cannot exist before them. The comparison (`diffcompare.ts`) and navigation (`diffnav.ts`) objects the edit listener reports to are created first and `attach` the panes; each pane's file (modified state, Save, settling) is `paneFiles` in `diffview.ts`.
 - **Step 17 and acceptance:** `merge.ts` + `diffview.ts` + `main.ts` went from 1,294 to 965 lines (−25 %), partly by moving code: the merge summary and side-pane character marks to `highlight.ts`, the Wails glue every window shares to `backend.ts`, the diff's comparison and navigation to their own modules. The frontend's non-test sources as a whole grew from 8,463 to 8,629 lines (module headers and doc comments on the new helpers); the duplicated save, file-edge, menu and radio-key code is gone.
 
+**Phase 4:**
+
+- **Step 21:** `dirItems` is gone too; the directory view passes `dirBase` (Show unchanged) to the panel as its `base`, and `unchangedCount` feeds the checkbox label.
+- **Step 22:** the panel takes `groupKey`, `base`, `emptyText`, `verb` ("merged" in the Conflicts window), `shown` and `selected` hooks. The Conflicts list now exists from the start (it used to appear with Git's first reply); `FileList.setSubtitle` puts the branch names on Yours / Theirs when they arrive.
+- **Step 23:** `stepKeys` is the shared F7 guard. The Log window takes `statusBar` in step 24, with its pager.
+- **Step 24:** `CommitPager` tracks the request on its way as a promise (`busy` while the newest one runs), so Load all awaits it instead of polling every 50 ms.
+- **Step 25:** `ResolveSession.res` went in Phase 2 (step 10).
+- **Step 26 (D4): dropped.** `CommitList` and `FileList` share only the render-window loop and `schedule` (~25 lines each); their selection (one index vs `Selection` with multi-select), keys, row filling and ARIA differ. A shared helper needed three callbacks and saved ~30 lines, not ~90, and both classes read worse with it.
+- **Acceptance:** the five list windows went from 1,743 to 1,337 lines (−23 %); the frontend's non-test sources from 8,629 (after Phase 3) to 8,521.
+
 ## Decisions (confirmed 2026-12-09)
 
 - **D1 (step 10):** the Git sessions move into `session/history` and `session/conflicts`; the bindings' import paths for their types change with the frontend's type imports, in the same commit.
