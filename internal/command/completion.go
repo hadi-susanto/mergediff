@@ -104,7 +104,10 @@ func newCompletion(opt cliargs.Option, args []string) (Command, error) {
 func (c Completion) Run(env Env) (int, error) {
 	name := "mergediff." + c.shell + ".tmpl"
 	tmpl, err := template.New(name).
-		Funcs(template.FuncMap{"words": func(w []string) string { return strings.Join(w, " ") }}).
+		Funcs(template.FuncMap{
+			"words": func(w []string) string { return strings.Join(w, " ") },
+			"alt":   func(w []string) string { return strings.Join(w, "|") },
+		}).
 		ParseFS(completionTemplates, "completion/"+name)
 	if err != nil {
 		return ExitError, fmt.Errorf("completion %s: %w", c.shell, err)
