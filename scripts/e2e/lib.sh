@@ -73,13 +73,13 @@ focus() {
 # geometry TITLE: prints "X Y W H" of the window.
 geometry() { wmctrl -lG | grep -F "$1" | head -1 | awk '{print $3, $4, $5, $6}'; }
 
-# app_windows: number of open mergediff windows: titles starting with
-# "mergediff — " whose process is mergediff. The title alone would also
-# count other applications showing the name, e.g. a browser tab on the
-# GitHub repository or an editor's "mergediff — <file>" project window.
+# app_windows: number of open mergediff windows: titles ending with
+# " — mergediff" whose process is mergediff. The title alone would also
+# count other applications showing the name, e.g. a browser tab or an
+# editor window whose title ends with " — mergediff".
 app_windows() {
   local n=0 pid
-  for pid in $(wmctrl -lp | awk '{ t = $0; for (i = 0; i < 4; i++) sub(/^[^ ]+ +/, "", t); if (index(t, "mergediff — ") == 1) print $3 }'); do
+  for pid in $(wmctrl -lp | awk '{ t = $0; for (i = 0; i < 4; i++) sub(/^[^ ]+ +/, "", t); s = " — mergediff"; if (length(t) >= length(s) && substr(t, length(t) - length(s) + 1) == s) print $3 }'); do
     [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = mergediff ] && n=$((n + 1))
   done
   echo "$n"

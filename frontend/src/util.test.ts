@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { baseName, errorMessage, newestWins, openWindowsText, plural } from "./util.ts";
+import {
+  baseName,
+  diffTitle,
+  errorMessage,
+  newestWins,
+  openWindowsText,
+  pairName,
+  plural,
+  windowTitle,
+} from "./util.ts";
 
 describe("util", () => {
   it("baseName takes either separator", () => {
@@ -53,5 +62,22 @@ describe("newestWins", () => {
   it("keeps the only call", async () => {
     const load = newestWins(async (n: number) => n * 2);
     assert.deepEqual(await load(2), { value: 4 });
+  });
+});
+
+// The same rule as Go's session.Title / PairName and gui.windowTitle
+// (internal/session/title_test.go, internal/gui/options_test.go).
+describe("window titles", () => {
+  it("ends every title with the app name", () => {
+    assert.equal(windowTitle("a.txt · Diff"), "a.txt · Diff — mergediff");
+    assert.equal(windowTitle("Scratch"), "Scratch — mergediff");
+  });
+  it("names a pair once when both names are equal", () => {
+    assert.equal(pairName("a.txt", "a.txt"), "a.txt");
+    assert.equal(pairName("a.txt", "b.txt"), "a.txt ↔ b.txt");
+  });
+  it("titles a diff after Load with its kind", () => {
+    assert.equal(diffTitle("main.go", "main.go"), "main.go · Diff");
+    assert.equal(diffTitle("a.txt", "b.txt"), "a.txt ↔ b.txt · Diff");
   });
 });

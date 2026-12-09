@@ -77,7 +77,7 @@ check "-n: usage error" bash -c "test $RC -eq 2 && grep -qF -- '-n is only valid
 
 section "identical revisions"
 start_app compare main main
-SAME="mergediff — Compare main ↔ main · shop"
+SAME="main ↔ main · shop · Compare — mergediff"
 check "the window opens" window_appears "$SAME"
 # The list's "No differences" is not exposed to AT-SPI: check the counts.
 check "nothing listed, no commits either way" ui find "All changes 0" find "0 commits in main not in main"
@@ -88,7 +88,7 @@ check "closing: exit 0" test $RC -eq 0
 
 section "A against HEAD"
 start_app compare main~3
-HEADW="mergediff — Compare main~3 ↔ HEAD · shop"
+HEADW="main~3 ↔ HEAD · shop · Compare — mergediff"
 check "one revision compares with HEAD" titled "$HEADW"
 check "the right side is HEAD" ui find "RIGHT · B" find "HEAD"
 focus "$HEADW"
@@ -96,7 +96,7 @@ ui key Escape
 finish_app
 
 section "the A...B window"
-LIST="mergediff — Compare main ↔ $B · shop"
+LIST="main ↔ $B · shop · Compare — mergediff"
 start_app compare "main...$B"
 ui wait find "commits in $B not in main"
 check "titled with the names" titled "$LIST"
@@ -108,24 +108,24 @@ check "every status is listed" ui find "All changes 9" find "StripeGateway.java"
 section "a file window and next file"
 focus "$LIST"
 ui key Home key Return
-FILE="mergediff — README.md · main ↔ $B"
+FILE="README.md @ main ↔ $B · Diff — mergediff"
 check "Enter opens the file" window_appears "$FILE"
 check "its panes name the merge base and B" ui find "README.md · merge-base ($BASE)" find "README.md · $B ($TIP)"
 focus "$FILE"
 ui sleep 1 key F7
 check "F7 at the last change names the next file it can open" ui find "again to go to the next file" find "CheckoutService.java"
 ui key F7
-check "a second F7 switches to it (skipping the symlink and binary)" titled "mergediff — src/main/java/shop/checkout/CheckoutService.java · main ↔ $B"
+check "a second F7 switches to it (skipping the symlink and binary)" titled "src/main/java/shop/checkout/CheckoutService.java @ main ↔ $B · Diff — mergediff"
 
 section "a count opens the log"
 focus "$LIST"
 ui click "3 commits in $B not in main ▸"
-LOG="mergediff — History · shop"
+LOG="main..$B · shop · History — mergediff"
 check "the log window opens" window_appears "$LOG"
 check "with the range and the count" ui find "main..$B" find "3 commits"
 focus "$LOG"
 ui key ctrl+Return
-SHOW="mergediff — Show $TIP · shop"
+SHOW="$TIP · shop · Commit — mergediff"
 check "the log opens a commit in a Show window" window_appears "$SHOW"
 check "four windows" test "$(app_windows)" -eq 4
 

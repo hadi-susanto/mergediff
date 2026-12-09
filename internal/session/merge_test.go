@@ -22,7 +22,7 @@ func TestLoadMergeAndSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.view.Mode != Merge || s.view.Title != "main.go" || s.view.Text.Language != "go" || s.view.Text.EOL != "CRLF" {
+	if s.view.Mode != Merge || s.view.Title != "main.go · Merge" || s.view.Text.Language != "go" || s.view.Text.EOL != "CRLF" {
 		t.Fatalf("unexpected session header: %+v", s)
 	}
 	if s.view.Merge.InitialResult != "a\nb\nc\nd\ne\n" {

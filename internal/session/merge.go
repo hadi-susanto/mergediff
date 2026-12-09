@@ -49,14 +49,14 @@ func LoadMerge(base, local, remote, output string, autoApply bool) (*MergeSessio
 		return nil, fmt.Errorf("read REMOTE: %w", err)
 	}
 	return NewMerge(b, l, r, MergeOptions{
-		Paths: []string{base, local, remote, output}, Title: filepath.Base(output), Output: output, AutoApply: autoApply,
+		Paths: []string{base, local, remote, output}, Title: Title(KindMerge, filepath.Base(output)), Output: output, AutoApply: autoApply,
 	}), nil
 }
 
 // MergeOptions describe a merge window beyond its three texts.
 type MergeOptions struct {
 	Paths     []string // BASE LOCAL REMOTE MERGED, for the view
-	Title     string   // the window title
+	Title     string   // the window title (View.Title)
 	Output    string   // the file the result is saved to (MERGED)
 	AutoApply bool     // the non-conflicting changes are applied at start
 	// LeftLabel and RightLabel name the side panes when not by file name

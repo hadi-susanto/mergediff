@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build **mergediff**: a lightweight, cross-platform, open-source **diff and merge tool for everyday code review**, inspired by the JetBrains merge tool: a **3-way merge**, editable **2-way** and **directory** diffs, and windows that read Git directly (a commit, a range of history, two branches, a merge's conflicts) without ever changing commits. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3). Windows open on their first change, and a pane's file path can be copied in several forms (Feature 4), as can the selected file's in the directory diff and the Conflicts window (Feature 5). `F7` twice at a file's last change moves a window opened from a list to the list's next file (Feature 6). `mergediff show` opens one Git commit with the files it changed, each in a read-only diff (Feature 7), `mergediff log` browses a range of history a commit at a time (Feature 8), and `mergediff compare` lists the files that differ between two revisions (Feature 9). Every 2-way diff draws a connector from each change on the left to its place on the right, in the right pane's line-number gutter (Feature 10).
+Build **mergediff**: a lightweight, cross-platform, open-source **diff and merge tool for everyday code review**, inspired by the JetBrains merge tool: a **3-way merge**, editable **2-way** and **directory** diffs, and windows that read Git directly (a commit, a range of history, two branches, a merge's conflicts) without ever changing commits. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3). Windows open on their first change, and a pane's file path can be copied in several forms (Feature 4), as can the selected file's in the directory diff and the Conflicts window (Feature 5). `F7` twice at a file's last change moves a window opened from a list to the list's next file (Feature 6). `mergediff show` opens one Git commit with the files it changed, each in a read-only diff (Feature 7), `mergediff log` browses a range of history a commit at a time (Feature 8), and `mergediff compare` lists the files that differ between two revisions (Feature 9). Every 2-way diff draws a connector from each change on the left to its place on the right, in the right pane's line-number gutter (Feature 10). Window titles start with what the window shows and end with the app name, `<subject> · <Kind> — mergediff` (Feature 11).
 
 ## Working rules
 
@@ -402,7 +402,7 @@ guard are in `docs/architecture.md`, "Bound API". The invariants:
 
 `docs/mockups/mergediff-mockup-light.png` and `docs/mockups/mergediff-mockup-dark.png` are a **visual reference** for the first version of the 3-way merge window (newer parts, such as the status-bar language picker, the search bar and the diff panes' header buttons, are not in them; the copy-path control has its own `mergediff-copy-path-*` mockups, and the 2-way diff's connectors `mergediff-diff-connectors-*`), not a pixel-exact implementation target: follow their overall layout and colour scheme, but the text in this file is authoritative wherever they differ. The mockups show:
 
-- **Title bar:** `mergediff — <file name>`.
+- **Title bar:** `<subject> · <Kind> — mergediff`, e.g. `main.go · Merge — mergediff` (the mockups still show the old `mergediff — <file name>`; `docs/architecture.md`, "Window titles").
 - **Toolbar**, left to right: "✦ Apply non-conflicting changes" with a `▾` dropdown in the same control, `↑` / `↓` previous / next change, previous / next conflict buttons (**required**, though not drawn in the mockup), a red "N conflict(s) left" pill; on the far right, `Cancel` (outlined) and `Save` (filled, primary).
 - **Pane headers:** `Local (yours) · <label>`, `Result · editable`, `Remote (theirs) · <label>`. The branch names in the mockup are illustrative: Git's mergetool does not pass branch names, so `<label>` is the file name. A merge window opened from `mergediff resolve` knows them and shows the branch names.
 - **Gutter strips** between the panes hold the chunk buttons, aligned with the chunk's first line: `× »` on the Local→Result strip, `« ×` on the Result→Remote strip. The same strips host the SVG connectors (Phase 5).
@@ -492,6 +492,7 @@ windows, navigation, polish and packaging; then, one spec each (all done;
 - Fixes 1 — Bug fixes from the 2026-12-07 review (`docs/specs/12-bug-fixes.md`)
 - Refactor 3 — Boundaries (`docs/specs/13-refactor-boundaries.md`)
 - Feature 10 — Connectors in 2-way diffs (`docs/specs/14-connectors-in-diffs.md`)
+- Feature 11 — Readable window titles (`docs/specs/15-window-titles.md`)
 
 ## Useful commands
 

@@ -36,7 +36,7 @@ import { loadSpecs } from "./docload.ts";
 import { installFileEdge, type FileEdgeBackend } from "./fileedge.ts";
 import { createEditablePane, createReadOnlyPane, searchActions, targetView, type Pane } from "./panes.ts";
 import { createDiffToolbar } from "./toolbar.ts";
-import { errorMessage } from "./util.ts";
+import { diffTitle, errorMessage } from "./util.ts";
 
 export interface DiffPaneSpec {
   title: string;
@@ -73,7 +73,7 @@ export interface DiffViewOptions {
   copyChoices?(side: DiffSide): Promise<CopyChoice[]>;
   /** Puts text on the clipboard. */
   copy?(text: string): Promise<void>;
-  /** Sets the window title, "left ↔ right" after a file diff loads a file. */
+  /** Sets the window's session title, "a.txt · Diff" or "a.txt ↔ b.txt · Diff", after a file diff loads a file. */
   setTitle?(title: string): void;
   close(): void;
   /**
@@ -210,7 +210,7 @@ export function renderDiffView(o: DiffViewOptions): Rendered {
     }
     pane.title.textContent = file.name;
     pane.title.title = file.path;
-    if (!scratch) o.setTitle?.(`${panes[0].title.textContent} ↔ ${panes[1].title.textContent}`);
+    if (!scratch) o.setTitle?.(diffTitle(panes[0].title.textContent ?? "", panes[1].title.textContent ?? ""));
     o.languageLoaded?.(file.language);
     view.focus();
     await comparison.now();

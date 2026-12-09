@@ -32,7 +32,7 @@ func TestShow(t *testing.T) {
 		t.Fatalf("exit code %d, %v", code, err)
 	}
 	s, ok := f.opened.(*history.ShowSession)
-	if !ok || !strings.HasPrefix(s.View().Title, "Show "+h.Commit["empty"][:7]+" · ") {
+	if !ok || !strings.HasPrefix(s.View().Title, h.Commit["empty"][:7]+" · ") || !strings.HasSuffix(s.View().Title, " · Commit") {
 		t.Fatalf("session = %#v", f.opened)
 	}
 

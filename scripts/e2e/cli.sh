@@ -28,9 +28,9 @@ wait_window() {
 }
 
 # open_and_close TITLE ARGS...: start mergediff with ARGS, check a window
-# called "mergediff — TITLE" opens, close it with its close button; sets RC.
+# called "TITLE — mergediff" opens, close it with its close button; sets RC.
 open_and_close() {
-  local title="mergediff — $1"
+  local title="$1 — mergediff"
   shift
   start_app "$@"
   check "window \"$title\" opens" wait_window "$title"
@@ -115,23 +115,23 @@ check "settings nope: exit 2" test $RC -eq 2
 check "settings nope: settings usage" err_has "mergediff settings get KEY"
 
 section "reserved words as file names"
-open_and_close "settings ↔ b.txt" -- settings b.txt
+open_and_close "settings ↔ b.txt · Diff" -- settings b.txt
 check "-- settings b.txt: diff closes with exit 0" test $RC -eq 0
-open_and_close "resolve ↔ b.txt" ./resolve b.txt
+open_and_close "resolve ↔ b.txt · Diff" ./resolve b.txt
 check "./resolve b.txt: diff closes with exit 0" test $RC -eq 0
-open_and_close "show ↔ b.txt" -- show b.txt
+open_and_close "show ↔ b.txt · Diff" -- show b.txt
 check "-- show b.txt: diff closes with exit 0" test $RC -eq 0
-open_and_close "log ↔ b.txt" -- log b.txt
+open_and_close "log ↔ b.txt · Diff" -- log b.txt
 check "-- log b.txt: diff closes with exit 0" test $RC -eq 0
-open_and_close "compare ↔ b.txt" ./compare b.txt
+open_and_close "compare ↔ b.txt · Diff" ./compare b.txt
 check "./compare b.txt: diff closes with exit 0" test $RC -eq 0
-open_and_close "help ↔ version" -- help version
+open_and_close "help ↔ version · Diff" -- help version
 check "-- help version: diff closes with exit 0" test $RC -eq 0
-open_and_close "b.txt ↔ settings" b.txt settings
+open_and_close "b.txt ↔ settings · Diff" b.txt settings
 check "settings not first: diff closes with exit 0" test $RC -eq 0
 
 section "options before --"
-open_and_close "m.txt" -o m.txt -- help a.txt b.txt
+open_and_close "m.txt · Merge" -o m.txt -- help a.txt b.txt
 check "-o M -- B L R: merge closed unsaved exits 1" test $RC -eq 1
 check "-o M -- B L R: nothing written" test ! -e m.txt
 

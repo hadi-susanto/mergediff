@@ -104,7 +104,7 @@ func StartRevCompare(dir, a, b string, threeDot bool, paths []string) (*RevCompa
 	s.view = session.View{
 		Mode:  session.RevCompare,
 		Paths: []string{repo.Top},
-		Title: "Compare " + middleEllipsis(a, nameMax) + " ↔ " + middleEllipsis(b, nameMax) + " · " + repo.Name(),
+		Title: session.Title(session.KindCompare, middleEllipsis(a, nameMax)+" ↔ "+middleEllipsis(b, nameMax), repo.Name()),
 	}
 	s.life, s.end = context.WithCancel(context.Background())
 	if err := s.Reload(); err != nil {

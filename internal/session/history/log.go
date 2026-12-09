@@ -120,7 +120,7 @@ func StartLog(dir, spec string, paths []string, limit int) (*LogSession, error) 
 // error here.
 func newLogSession(repo *githistory.Repo, spec string, specs []string, limit int) (*LogSession, error) {
 	s := &LogSession{
-		view:  session.View{Mode: session.Log, Paths: []string{repo.Top}, Title: "History · " + repo.Name()},
+		view:  session.View{Mode: session.Log, Paths: []string{repo.Top}, Title: logTitle(repo, spec)},
 		repo:  repo,
 		spec:  spec,
 		specs: specs,
@@ -387,4 +387,13 @@ func (s *LogSession) ShowFor(hash string) (*ShowSession, error) {
 		return nil, fmt.Errorf("commit %s: not in the list", hash)
 	}
 	return newShowSession(s.repo, s.commits[i], s.specs), nil
+}
+
+// logTitle is a Log window's title: the repository, after the range when
+// one other than HEAD (the default) was given.
+func logTitle(repo *githistory.Repo, spec string) string {
+	if spec == "" || spec == "HEAD" {
+		return session.Title(session.KindHistory, repo.Name())
+	}
+	return session.Title(session.KindHistory, middleEllipsis(spec, nameMax), repo.Name())
 }

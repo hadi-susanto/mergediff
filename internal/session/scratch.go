@@ -30,7 +30,7 @@ func NewScratch() *ScratchSession {
 		view: View{
 			Mode:  Scratch,
 			Paths: []string{},
-			Title: "scratch",
+			Title: Title(KindScratch),
 			Text: &Texts{
 				Chunks:   []merge.Chunk{},
 				EOL:      textio.LF.Name(),

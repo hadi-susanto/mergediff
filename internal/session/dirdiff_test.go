@@ -30,7 +30,7 @@ func TestStartDirDiff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.view.Mode != DirDiff || s.view.Title != "Compare directories" || !reflect.DeepEqual(s.view.Paths, []string{left, right}) {
+	if s.view.Mode != DirDiff || s.view.Title != "l ↔ r · Folders" || !reflect.DeepEqual(s.view.Paths, []string{left, right}) {
 		t.Errorf("session = %+v", s)
 	}
 	entries, err := s.DirEntries()

@@ -6,7 +6,7 @@
 set -u
 source "$(dirname "$0")/lib.sh"
 SAMPLES=$ROOT/testdata/dev/dirdiff
-LIST="mergediff — Compare directories"
+LIST="left ↔ right · Folders — mergediff"
 
 # window_appears TITLE: true once a window titled TITLE exists (5 s at most).
 window_appears() {
@@ -73,31 +73,31 @@ focus "$LIST"
 # delivered to the page yet; give it a moment.
 BEFORE=$(app_processes)
 ui sleep 0.5 dblclickin "$LIST" 300 "$(row_y 1)"
-check "double-click opens the file in its own window" window_appears "mergediff — docs/notes.txt"
+check "double-click opens the file in its own window" window_appears "docs/notes.txt · Diff — mergediff"
 check "its web view runs in processes of its own" settles_above "$BEFORE"
 
 # Closing a file's window ends its WebKit processes (Wails keeps a closed
 # window alive: see internal/gui/release_linux.go). Opened and closed twice:
 # the count is back where it started each time.
-wmctrl -c "mergediff — docs/notes.txt"
-check "closing the file's window closes it" eventually_gone "mergediff — docs/notes.txt"
+wmctrl -c "docs/notes.txt · Diff — mergediff"
+check "closing the file's window closes it" eventually_gone "docs/notes.txt · Diff — mergediff"
 check "and ends its processes" settles_at "$BEFORE"
 focus "$LIST"
 ui sleep 0.5 dblclickin "$LIST" 300 "$(row_y 1)"
-window_appears "mergediff — docs/notes.txt"
+window_appears "docs/notes.txt · Diff — mergediff"
 check "opening it again starts processes for it" settles_above "$BEFORE"
-wmctrl -c "mergediff — docs/notes.txt"
-eventually_gone "mergediff — docs/notes.txt"
+wmctrl -c "docs/notes.txt · Diff — mergediff"
+eventually_gone "docs/notes.txt · Diff — mergediff"
 check "closing it again ends them again" settles_at "$BEFORE"
 
 focus "$LIST"
 ui dblclickin "$LIST" 300 "$(row_y 0)"
 check "a file that cannot be opened says why" ui find "docs/latin1.txt cannot be opened: not valid UTF-8"
-check "and opens no window" test "$(wmctrl -l | grep -cF 'mergediff — docs/latin1.txt')" -eq 0
+check "and opens no window" test "$(wmctrl -l | grep -cF 'docs/latin1.txt · Diff — mergediff')" -eq 0
 
 focus "$LIST"
 ui key End key Return
-check "End + Enter opens the last file" window_appears "mergediff — src/test/java/com/example/shop/checkout/legacy/LegacyCartCalculatorTest.java"
+check "End + Enter opens the last file" window_appears "src/test/java/com/example/shop/checkout/legacy/LegacyCartCalculatorTest.java · Diff — mergediff"
 
 focus "$LIST"
 ui key Escape
@@ -137,7 +137,7 @@ ui wait find "All changes 3"
 check "git difftool -d opens the list (3 changes)" ui find "Modified 1" find "Added 1" find "Deleted 1"
 focus "$LIST"
 ui key End key Return
-check "opening a file from it works" window_appears "mergediff — c.txt"
+check "opening a file from it works" window_appears "c.txt · Diff — mergediff"
 focus "$LIST"
 ui key Escape
 check "closing the list asks about the open window" eventually has "Keep open"

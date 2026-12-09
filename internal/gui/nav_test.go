@@ -122,13 +122,13 @@ func TestSwitchEntry(t *testing.T) {
 	if err := w.switchFile("child-1", child, "b"); err != nil {
 		t.Fatal(err)
 	}
-	if v := child.session().View(); v.Title != "b" || v.Text.Right != "b changed\n" {
+	if v := child.session().View(); v.Title != "b · Diff" || v.Text.Right != "b changed\n" {
 		t.Errorf("after the switch the window shows %q: %q", v.Title, v.Text.Right)
 	}
 	if child.isDirty() {
 		t.Error("still dirty after the switch")
 	}
-	if titles["child-1"] != "mergediff — b" {
+	if titles["child-1"] != "b · Diff — mergediff" {
 		t.Errorf("title = %q", titles["child-1"])
 	}
 	if len(events) != 1 || events[0] != childSwitchedEvent(mainWindowName) || data[0] != "b" {
@@ -229,7 +229,7 @@ func TestSwitchMerge(t *testing.T) {
 	if err := w.switchFile("child-1", child, "sub/b.txt"); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := child.session().(*session.MergeSession); !ok || child.session().View().Title != "sub/b.txt" {
+	if _, ok := child.session().(*session.MergeSession); !ok || child.session().View().Title != "sub/b.txt · Merge" {
 		t.Errorf("after the switch: %+v", child.session().View())
 	}
 	if got := w.openMerges(mainWindowName, false); len(got) != 1 || got[0] != "sub/b.txt" {

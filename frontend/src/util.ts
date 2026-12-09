@@ -10,6 +10,27 @@ export function baseName(path: string): string {
   return path.split(/[\\/]/).pop() || path;
 }
 
+/**
+ * A window's full title: its session title ("<subject> · <Kind>", as Go's
+ * session.Title builds it), then the app name, as gui.windowTitle does.
+ */
+export function windowTitle(title: string): string {
+  return `${title} — mergediff`;
+}
+
+/**
+ * The subject of a diff's title from its panes' file names: one name when
+ * both are equal, else "left ↔ right" (Go's session.PairName).
+ */
+export function pairName(left: string, right: string): string {
+  return left === right ? left : `${left} ↔ ${right}`;
+}
+
+/** The session title of a diff of two files named left and right. */
+export function diffTitle(left: string, right: string): string {
+  return `${pairName(left, right)} · Diff`;
+}
+
 /** "1 file", "2 files". */
 export function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`;

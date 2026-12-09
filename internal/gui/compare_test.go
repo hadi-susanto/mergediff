@@ -57,7 +57,7 @@ func TestOpenRevFileAndNextFile(t *testing.T) {
 	if got := w.wins["child-1"].key; got != "compare:main.txt" {
 		t.Errorf("after SwitchFile key = %q", got)
 	}
-	if got := w.wins["child-1"].win.session().View().Title; got != "main.txt · v1 ↔ main" {
+	if got := w.wins["child-1"].win.session().View().Title; got != "main.txt @ v1 ↔ main · Diff" {
 		t.Errorf("after SwitchFile title = %q", got)
 	}
 }

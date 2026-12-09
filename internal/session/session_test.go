@@ -112,7 +112,7 @@ func TestEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if child.view.Mode != Diff || child.view.Text.Left != "a\n" || child.view.Text.Right != "" || child.view.Title != "sub/m.txt" {
+	if child.view.Mode != Diff || child.view.Text.Left != "a\n" || child.view.Text.Right != "" || child.view.Title != "sub/m.txt · Diff" {
 		t.Errorf("deleted file: %+v", child)
 	}
 	if child, err := s.Entry("sub"); err != nil || child.view.Text.Right != "now a file\n" || child.view.Text.Left != "" {

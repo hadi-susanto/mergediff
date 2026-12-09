@@ -37,7 +37,7 @@ B=$REPO/src/path-b/other-file.txt
 printf 'a\n' >"$A"
 printf 'b\n' >"$B"
 printf 'outside\n' >"$WORK/outside.txt"
-TITLE="mergediff — file-a.txt ↔ other-file.txt"
+TITLE="file-a.txt ↔ other-file.txt · Diff — mergediff"
 
 section "diff: the control, the menu and the clipboard"
 start_app "$A" "$B"
@@ -70,7 +70,7 @@ section "diff: Load switches the copied file"
 ui click "Load#0"
 window_appears "Open left file" && focus "Open left file" && ui type "$WORK/outside.txt" key Return
 window_gone "Open left file"
-focus "mergediff — outside.txt ↔ other-file.txt"
+focus "outside.txt ↔ other-file.txt · Diff — mergediff"
 ui click "Copy file name#0"
 check "the name follows the loaded file" copied "outside.txt"
 ui click "Copy path#0"
@@ -89,7 +89,7 @@ printf 'y\n' >"$WORK/local.txt"
 printf 'z\n' >"$WORK/remote.txt"
 start_app "$WORK/base.txt" "$WORK/local.txt" "$WORK/remote.txt" -o "$REPO/src/merged.txt"
 ui wait sleep 1
-focus "mergediff — merged.txt"
+focus "merged.txt · Merge — mergediff"
 check "one copy control" test "$(controls)" -eq 1
 ui key ctrl+alt+shift+c key 2
 check "its menu has no common-folder row (2nd row: the repository path)" copied "src/merged.txt"
@@ -106,10 +106,10 @@ timeout "$APP_TIMEOUT" $GIT -c difftool.mergediff.cmd="\"$BIN\" \"\$LOCAL\" \"\$
   difftool -d --tool=mergediff HEAD >"$WORK/difftool.log" 2>&1 &
 APP_PID=$!
 ui wait find "All changes 1"
-LIST="mergediff — Compare directories"
+LIST="left ↔ right · Folders — mergediff"
 focus "$LIST"
 ui key Home key Return
-CHILD="mergediff — src/path-a/file-a.txt"
+CHILD="src/path-a/file-a.txt · Diff — mergediff"
 window_appears "$CHILD"
 focus "$CHILD"
 # The list's selected row has a copy control too (same process, listed

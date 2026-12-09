@@ -23,7 +23,7 @@ window_appears() {
 
 printf 'one\ntwo\n' >"$WORK/a.txt"
 printf 'one\r\ntwo' >"$WORK/b.txt" # CRLF, no trailing newline
-TITLE="mergediff — a.txt ↔ b.txt"
+TITLE="a.txt ↔ b.txt · Diff — mergediff"
 
 section "diff of files: edit and save"
 start_app "$WORK/a.txt" "$WORK/b.txt"
@@ -105,20 +105,20 @@ rm "$REPO/c.txt"
 timeout "$APP_TIMEOUT" $GIT -c difftool.mergediff.cmd="\"$BIN\" \"\$LOCAL\" \"\$REMOTE\"" \
   difftool -d --tool=mergediff HEAD >"$WORK/difftool.log" 2>&1 &
 APP_PID=$!
-LIST="mergediff — Compare directories"
+LIST="left ↔ right · Folders — mergediff"
 ui wait find "All changes 2"
 focus "$LIST"
 ui key Home key Return
-check "a.txt opens" window_appears "mergediff — a.txt"
-focus "mergediff — a.txt"
-read -r CX CY CW CH <<<"$(geometry "mergediff — a.txt")"
+check "a.txt opens" window_appears "a.txt · Diff — mergediff"
+focus "a.txt · Diff — mergediff"
+read -r CX CY CW CH <<<"$(geometry "a.txt · Diff — mergediff")"
 ui clickat $((CX + CW * 3 / 4)) $((CY + CH / 2)) key ctrl+a type "only" key Return
 focus "$LIST"
 ui key Escape
 check "closing the list asks about the unsaved file" eventually has "Keep open"
 ui click "Keep open"
 check "Keep open keeps the file's window" kill -0 "$APP_PID"
-focus "mergediff — a.txt"
+focus "a.txt · Diff — mergediff"
 ui clickat $((CX + CW * 3 / 4)) $((CY + CH / 2)) key ctrl+s
 check "saved" ui find "Saved a.txt"
 check "into the working tree" test "$(bytes "$REPO/a.txt")" = 'only\n'

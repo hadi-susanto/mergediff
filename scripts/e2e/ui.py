@@ -133,7 +133,7 @@ def require_focus(d):
     """Refuses to send input unless a mergediff window is active, so keys
     and clicks can never land in another application (e.g. a terminal)."""
     title = active_title(d)
-    if not title.startswith("mergediff —") and title not in FILE_DIALOGS:
+    if not title.endswith(" — mergediff") and title not in FILE_DIALOGS:
         sys.exit(f"refusing to send input: the active window is {title!r}, not mergediff")
 
 
@@ -197,12 +197,12 @@ def clickat(x, y, clicks=1, mod=None):
 
 
 def window_origin(title):
-    """Screen position of the client area of the window whose title starts with title."""
+    """Screen position of the client area of the window whose title contains title (as wmctrl matches)."""
     import subprocess
 
     d = xdisplay()
     for line in subprocess.check_output(["wmctrl", "-l"], text=True).splitlines():
-        if line.split(None, 3)[3].startswith(title):
+        if title in line.split(None, 3)[3]:
             w = d.create_resource_object("window", int(line.split()[0], 16))
             pos = w.translate_coords(d.screen().root, 0, 0)
             return -pos.x, -pos.y
@@ -219,7 +219,7 @@ def pixel(x, y):
 
 
 def find_window(d, title, timeout=30):
-    """The X window whose title starts with title, polled until it exists."""
+    """The X window whose title contains title, polled until it exists."""
     root = d.screen().root
     clients = d.intern_atom("_NET_CLIENT_LIST")
     name_atom, utf8 = d.intern_atom("_NET_WM_NAME"), d.intern_atom("UTF8_STRING")
@@ -233,7 +233,7 @@ def find_window(d, title, timeout=30):
             except Exception:
                 continue
             value = name.value.decode() if name and isinstance(name.value, bytes) else ""
-            if value.startswith(title):
+            if title in value:
                 return w
         time.sleep(0.005)
     sys.exit(f"window {title!r} not found")

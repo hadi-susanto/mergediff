@@ -33,7 +33,7 @@ titled() {
 no_notice() { sleep 1; ! ui texts | grep -qF "again to go"; }
 notice() { ui find "$1"; }
 
-LIST="mergediff — Compare directories"
+LIST="left ↔ right · Folders — mergediff"
 L=$WORK/left
 R=$WORK/right
 mkdir -p "$L/z" "$R/z"
@@ -48,41 +48,41 @@ start_app "$L" "$R"
 ui wait find "All changes 4"
 focus "$LIST"
 ui key Home key Return
-window_appears "mergediff — a.txt"
-focus "mergediff — a.txt"
+window_appears "a.txt · Diff — mergediff"
+focus "a.txt · Diff — mergediff"
 ui sleep 1 key F7
 check "F7 at the last change names the next file" notice "Press F7 again to go to the next file: b.txt"
 ui key F7
-check "a second F7 loads it into the same window" titled "mergediff — b.txt"
+check "a second F7 loads it into the same window" titled "b.txt · Diff — mergediff"
 check "no new window: still one file window" test "$(app_windows)" -eq 2
-focus "mergediff — b.txt"
+focus "b.txt · Diff — mergediff"
 ui sleep 1 key shift+F7
 check "Shift+F7 at the first change names the previous file" notice "Press Shift+F7 again to go to the previous file: a.txt"
 ui key shift+F7
-check "and goes back" titled "mergediff — a.txt"
-focus "mergediff — a.txt"
+check "and goes back" titled "a.txt · Diff — mergediff"
+focus "a.txt · Diff — mergediff"
 ui sleep 1 type "X" key ctrl+s
 check "landing on the last change (typed there, saved)" eventually test "$(bytes "$A")" = 'one\nXTWO a\nthree\nfour\nfive\n'
 printf 'one\nTWO a\nthree\nfour\nfive\n' >"$A"
 
 ui key F7 sleep 4 key F7
-check "after the notice closed, F7 shows it again instead of switching" bash -c "sleep 1; wmctrl -l | grep -qF 'mergediff — a.txt'"
+check "after the notice closed, F7 shows it again instead of switching" bash -c "sleep 1; wmctrl -l | grep -qF 'a.txt · Diff — mergediff'"
 ui sleep 3.5 key F7 key Down key F7
-check "a key in between cancels the switch" bash -c "sleep 1; wmctrl -l | grep -qF 'mergediff — a.txt'"
+check "a key in between cancels the switch" bash -c "sleep 1; wmctrl -l | grep -qF 'a.txt · Diff — mergediff'"
 
 section "directory diff: unsaved edits, files open elsewhere"
-focus "mergediff — a.txt"
+focus "a.txt · Diff — mergediff"
 ui sleep 3.5 type "Y" key F7 sleep 0.3 key F7
 check "unsaved edits ask first" ui find "Save changes to a.txt?"
 ui click "Cancel"
-check "Cancel stays" titled "mergediff — a.txt"
+check "Cancel stays" titled "a.txt · Diff — mergediff"
 ui key F7 sleep 0.3 key F7 sleep 0.5 click "Discard"
-check "Discard switches" titled "mergediff — b.txt"
+check "Discard switches" titled "b.txt · Diff — mergediff"
 check "and leaves the file as it was" test "$(bytes "$A")" = 'one\nTWO a\nthree\nfour\nfive\n'
 focus "$LIST"
 ui key Home key Return
-window_appears "mergediff — a.txt"
-focus "mergediff — b.txt"
+window_appears "a.txt · Diff — mergediff"
+focus "b.txt · Diff — mergediff"
 ui sleep 1 key shift+F7
 check "a file open in another window is skipped (none before b)" notice "No previous file in the list"
 ui sleep 3.5 key F7
@@ -94,12 +94,12 @@ focus "$LIST"
 ui key ctrl+f type "b.txt" key Escape
 ui key ctrl+f type "c.txt"
 sleep 0.5
-focus "mergediff — b.txt"
+focus "b.txt · Diff — mergediff"
 ui sleep 0.5 key F7
 check "a filtered-out list: no next file" notice "No next file in the list"
 focus "$LIST"
 ui key Escape
-focus "mergediff — b.txt"
+focus "b.txt · Diff — mergediff"
 ui sleep 3.5 key F7
 check "filter cleared: the next file again" notice "next file: c.txt"
 ui sleep 3.5
@@ -108,10 +108,10 @@ focus "$LIST"
 # it. The checkbox keeps the focus: back to the list through the filter (↓).
 ui click "Group by directory" key ctrl+f key Down key End key Left key Left
 sleep 0.5
-focus "mergediff — b.txt"
+focus "b.txt · Diff — mergediff"
 ui sleep 1 key F7 sleep 0.5 key F7
-check "c (root) is next" titled "mergediff — c.txt"
-focus "mergediff — c.txt"
+check "c (root) is next" titled "c.txt · Diff — mergediff"
+focus "c.txt · Diff — mergediff"
 ui sleep 1 key F7
 check "a folded group's file is skipped: none after c" notice "No next file in the list"
 focus "$LIST"
@@ -136,22 +136,22 @@ $GIT checkout -q main
 for f in x y z; do printf 'ours %s\n' "$f" >"$REPO/$f.txt"; done
 $GIT commit -q -am ours
 $GIT merge -q other >/dev/null 2>&1
-RLIST="mergediff — Resolve conflicts"
+RLIST="· Conflicts — mergediff"
 (cd "$REPO" && exec timeout "$APP_TIMEOUT" "$BIN" resolve) >"$WORK/app.log" 2>&1 &
 APP_PID=$!
 ui wait find "3 of 3 files unresolved"
 focus "$RLIST"
 ui key Home key Return
-window_appears "mergediff — x.txt"
-focus "mergediff — x.txt"
+window_appears "x.txt · Merge — mergediff"
+focus "x.txt · Merge — mergediff"
 ui sleep 1 key F7
 check "F7 past the conflict names the next one" notice "next file: y.txt"
 ui key F7
-check "the merge window moves to it" titled "mergediff — y.txt"
-focus "mergediff — y.txt"
+check "the merge window moves to it" titled "y.txt · Merge — mergediff"
+focus "y.txt · Merge — mergediff"
 ui sleep 1 key F7 sleep 0.3 key F7
-check "and on to the last one" titled "mergediff — z.txt"
-focus "mergediff — z.txt"
+check "and on to the last one" titled "z.txt · Merge — mergediff"
+focus "z.txt · Merge — mergediff"
 ui sleep 1 key F7
 check "none after the last" notice "No next file in the list"
 ui sleep 3.5 click Cancel
@@ -162,7 +162,7 @@ check "closing with conflicts left exits 1" test $RC -eq 1
 
 section "no list: no notice"
 start_app "$L/a.txt" "$R/a.txt"
-focus "mergediff — a.txt ↔ a.txt"
+focus "a.txt · Diff — mergediff"
 ui sleep 1 key F7
 check "a plain diff shows no notice at the last change" no_notice
 ui key Escape

@@ -32,7 +32,7 @@ func TestResolve(t *testing.T) {
 		t.Fatalf("exit code %d, %v", code, err)
 	}
 	s, ok := f.opened.(*conflicts.ResolveSession)
-	if !ok || !strings.HasPrefix(s.View().Title, "Resolve conflicts · ") {
+	if !ok || !strings.HasSuffix(s.View().Title, " · Conflicts") {
 		t.Fatalf("session = %#v", f.opened)
 	}
 	list, err := s.Conflicts()

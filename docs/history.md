@@ -262,3 +262,16 @@ One commit per item, each with a test that failed first:
 5. `diffconnectors.ts`, `Comparison`'s `redraw` hook, `pane-connected`
    styles; a hidden "N connectors" status.
 6. `scripts/e2e/connectors.sh`; CLAUDE.md, architecture, this file.
+
+## Feature 11 — Readable window titles (docs/specs/15-window-titles.md, done)
+
+1. Spec, split from the connectors (spec 14).
+2. Go: `session.Title` and the `Kind*` names build every `View.Title` as
+   `<subject> · <Kind>`; `session.PairName` (was `diffTitle`) names a pair
+   of files or folders once when equal; `gui.windowTitle` appends
+   ` — mergediff`. Table tests per window kind.
+3. Frontend: `windowTitle`, `pairName`, `diffTitle` (`util.ts`) for
+   `document.title` and the title after Load.
+4. e2e: windows matched by the ` — mergediff` ending; every script's
+   titles converted.
+5. CLAUDE.md, architecture, the e2e README, this file.

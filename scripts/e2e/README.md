@@ -166,7 +166,11 @@ XWayland is unverified. The app itself is not X11-specific.
 The scripts use their own config file (`XDG_CONFIG_HOME` points into a
 temporary directory), so your settings never affect them. `ui.py` refuses
 to send keys, clicks or wheel events unless a mergediff window is active,
-so input can never land in another application.
+so input can never land in another application. mergediff's window
+titles end with ` — mergediff` (`<subject> · <Kind> — mergediff`, e.g.
+`a.txt ↔ b.txt · Diff — mergediff`); scripts match a window by its full
+title or a part of it (`wmctrl` matches substrings), and `app_windows`
+counts the titles with that ending whose process is mergediff.
 
 Every app run and UI step is time-limited (`APP_TIMEOUT`, default 60 s), so
 a step that fails reports `FAIL` instead of leaving a window open. Ctrl+C stops a script, or the whole `run.sh`, at

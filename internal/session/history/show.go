@@ -101,7 +101,7 @@ func StartShow(dir, rev string, paths []string) (*ShowSession, error) {
 // limited to specs (paths relative to the top level; nil for all).
 func newShowSession(repo *githistory.Repo, c githistory.Commit, specs []string) *ShowSession {
 	return &ShowSession{
-		view:    session.View{Mode: session.Show, Paths: []string{repo.Top}, Title: "Show " + c.Short + " · " + repo.Name()},
+		view:    session.View{Mode: session.Show, Paths: []string{repo.Top}, Title: session.Title(session.KindCommit, c.Short, repo.Name())},
 		repo:    repo,
 		commit:  c,
 		specs:   specs,
@@ -322,7 +322,7 @@ func openGitFile(repo *githistory.Repo, from, to string, raw []githistory.Change
 	return session.NewReadOnlyDiff(session.View{
 		Mode:  session.Diff,
 		Paths: []string{g.tooltip(0), g.tooltip(1)},
-		Title: c.Path + " · " + g.title(),
+		Title: session.Title(session.KindDiff, c.Path+" @ "+g.title()),
 		Text:  text,
 	}, g.choices), nil
 }

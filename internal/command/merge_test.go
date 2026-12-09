@@ -26,7 +26,7 @@ func TestMergeOpensWindow(t *testing.T) {
 	if code, err := cmd.Run(f.env); code != 7 || err != nil {
 		t.Fatalf("exit code %d, %v", code, err)
 	}
-	if s, ok := f.opened.(*session.MergeSession); !ok || s.View().Title != "out.go" || !s.View().Merge.AutoApplied {
+	if s, ok := f.opened.(*session.MergeSession); !ok || s.View().Title != "out.go · Merge" || !s.View().Merge.AutoApplied {
 		t.Fatalf("merge session = %#v", f.opened)
 	}
 	if f.cfg.Theme() != config.ThemeDark {

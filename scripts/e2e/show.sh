@@ -62,7 +62,7 @@ cli show "HEAD^{tree}"
 check "a tree is not a commit: exit 2" test $RC -eq 2
 
 section "a commit: header, files, chips"
-LIST="mergediff — Show $V1 · shop"
+LIST="$V1 · shop · Commit — mergediff"
 start_app show v1
 ui wait find "All changes 8"
 check "the window is titled with the short hash and the repository" titled "$LIST"
@@ -76,7 +76,7 @@ check "the status bar totals the lines" ui find "8 files · +7 −3"
 section "opening a file"
 focus "$LIST"
 ui key Home key Return
-FILE="mergediff — README.md · $V1"
+FILE="README.md @ $V1 · Diff — mergediff"
 check "Enter opens the file in its own window" window_appears "$FILE"
 focus "$FILE"
 check "the panes are the file before and after the commit" ui find "README.md · $BASE" find "README.md · $V1"
@@ -87,7 +87,7 @@ section "F7 twice moves to the next file"
 ui sleep 1 key F7
 check "F7 at the last change names the next file (the binary one is skipped)" ui find "again to go to the next file" find "new.txt"
 ui key F7
-check "a second F7 loads it into the same window" titled "mergediff — docs/new.txt · $V1"
+check "a second F7 loads it into the same window" titled "docs/new.txt @ $V1 · Diff — mergediff"
 check "no new window" test "$(app_windows)" -eq 2
 
 section "a file that cannot be opened"
@@ -105,7 +105,7 @@ finish_app
 check "closing the list: exit 0" test $RC -eq 0
 
 section "a merge: the parent picker"
-MLIST="mergediff — Show $MERGE · shop"
+MLIST="$MERGE · shop · Commit — mergediff"
 start_app show HEAD~1
 ui wait find "Changes against"
 check "the merge is marked and both parents are offered" ui find "Merge" find "Parent 1 · " find "Parent 2 · $FEAT feature"
@@ -116,7 +116,7 @@ check "the second parent: the file main added" ui wait find "main.txt"
 focus "$MLIST"
 # Ctrl+F then ↓ moves from the picker to the list.
 ui key ctrl+f key Down key Home key Return
-check "opening it compares with that parent" window_appears "mergediff — main.txt · $MERGE"
+check "opening it compares with that parent" window_appears "main.txt @ $MERGE · Diff — mergediff"
 focus "$MLIST"
 ui key Escape
 ui click "Close"
@@ -134,8 +134,8 @@ check "closing with no file open: exit 0 without asking" test $RC -eq 0
 
 start_app show
 ui wait find "No file changed"
-check "an empty commit: the list says so" titled "mergediff — Show $HEAD_C · shop"
-focus "mergediff — Show $HEAD_C · shop"
+check "an empty commit: the list says so" titled "$HEAD_C · shop · Commit — mergediff"
+focus "$HEAD_C · shop · Commit — mergediff"
 ui key Escape
 finish_app
 check "closing: exit 0" test $RC -eq 0

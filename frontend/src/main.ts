@@ -27,7 +27,7 @@ import { languageMenu } from "./langmenu.ts";
 import { setLanguage } from "./panes.ts";
 import { installTheme, themeFromURL } from "./theme.ts";
 import "./styles.css";
-import { baseName, errorMessage, EXIT_ERROR, EXIT_OK } from "./util.ts";
+import { baseName, errorMessage, EXIT_ERROR, EXIT_OK, windowTitle } from "./util.ts";
 
 /**
  * A diff pane for a file. An empty path is a file missing on that side
@@ -103,7 +103,7 @@ function renderDiffWindow(
     languageLoaded,
     setTitle: (title) => {
       // The native title bar follows the window, not document.title.
-      document.title = `mergediff — ${title}`;
+      document.title = windowTitle(title);
       // Only logged: a stale title bar is cosmetic.
       Window.SetTitle(document.title).catch((err) => console.error("setting the title failed", err));
     },
@@ -242,7 +242,7 @@ async function main(): Promise<void> {
     showError(`Could not load the files: ${errorMessage(err)}`, () => quit(EXIT_ERROR));
     return;
   }
-  document.title = `mergediff — ${session.title}`;
+  document.title = windowTitle(session.title);
   const list = listWindows[session.mode];
   if (list) {
     list(session, version);

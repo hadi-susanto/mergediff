@@ -108,14 +108,15 @@ func (s *DiffSession) ExitCode(code int, quit bool) int { return code }
 // LoadDiff loads LEFT and RIGHT for a two-way diff whose panes can be
 // edited and saved.
 func LoadDiff(left, right string) (*DiffSession, error) {
-	return loadPair(left, right, diffTitle(left, right), right)
+	return loadPair(left, right, Title(KindDiff, PairName(left, right)), right)
 }
 
 // LoadPair loads two files for a diff opened from a directory comparison.
 // An empty path is a file missing on that side: it shows as empty text and
-// cannot be saved. title names the window, e.g. the file's relative path.
-func LoadPair(left, right, title string) (*DiffSession, error) {
-	return loadPair(left, right, title, title)
+// cannot be saved. name names the window ("<name> · Diff"), e.g. the file's
+// relative path, and picks the language.
+func LoadPair(left, right, name string) (*DiffSession, error) {
+	return loadPair(left, right, Title(KindDiff, name), name)
 }
 
 // loadPair reads both sides (readText; "" is a missing side) into an

@@ -28,7 +28,7 @@ func TestStartRevCompare(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := s.View(); v.Mode != session.RevCompare || v.Title != "Compare v1 ↔ main · "+filepath.Base(h.Dir) {
+	if v := s.View(); v.Mode != session.RevCompare || v.Title != "v1 ↔ main · "+filepath.Base(h.Dir)+" · Compare" {
 		t.Errorf("view = %+v", v)
 	}
 	if got := strings.Join(paths(s.Changes()), " "); got != "feature.txt main.txt" {
@@ -98,7 +98,7 @@ func TestRevCompareThreeDot(t *testing.T) {
 		t.Fatal(err)
 	}
 	if v := d.View(); v.Text.LeftLabel != "absent" || v.Text.RightLabel != "b.txt · right ("+h.Commit["r2"][:7]+")" ||
-		v.Title != "b.txt · left ↔ right" {
+		v.Title != "b.txt @ left ↔ right · Diff" {
 		t.Errorf("file view: %q %q %q", v.Text.LeftLabel, v.Text.RightLabel, v.Title)
 	}
 	if _, err := StartRevCompare(h.Dir, "main", "other", true, nil); !errors.Is(err, githistory.ErrNoMergeBase) {

@@ -3,8 +3,8 @@ package history
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 
 	"github.com/hadi-susanto/mergediff/internal/gitexec"
@@ -39,7 +39,7 @@ func TestStartShowErrors(t *testing.T) {
 func TestShowView(t *testing.T) {
 	s, h := startShow(t, "")
 	v := s.View()
-	if v.Mode != session.Show || !strings.HasPrefix(v.Title, "Show "+h.Commit["empty"][:7]+" · ") || len(v.Paths) != 1 {
+	if v.Mode != session.Show || v.Title != h.Commit["empty"][:7]+" · "+filepath.Base(h.Dir)+" · Commit" || len(v.Paths) != 1 {
 		t.Errorf("View = %+v", v)
 	}
 	if code := s.ExitCode(0, false); code != 0 {
@@ -155,7 +155,7 @@ func TestShowOpenFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := d.View()
-	if v.Mode != session.Diff || v.Title != "README.md · "+h.Commit["change"][:7] {
+	if v.Mode != session.Diff || v.Title != "README.md @ "+h.Commit["change"][:7]+" · Diff" {
 		t.Errorf("view = %+v", v)
 	}
 	tx := v.Text

@@ -32,7 +32,7 @@ func TestLog(t *testing.T) {
 		t.Fatalf("exit code %d, %v", code, err)
 	}
 	s, ok := f.opened.(*history.LogSession)
-	if !ok || !strings.HasPrefix(s.View().Title, "History · ") {
+	if !ok || !strings.HasSuffix(s.View().Title, " · History") {
 		t.Fatalf("session = %#v", f.opened)
 	}
 	// PATHs are relative to the working directory: this is src/.
