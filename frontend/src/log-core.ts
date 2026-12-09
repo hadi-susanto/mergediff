@@ -5,6 +5,7 @@
 import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
 import type { CommitRow, LogInfo } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { refLabel } from "./show-core.ts";
+import { plural } from "./util.ts";
 
 /** Commits asked for at a time, and at most (Load all); session.LogPageSize, LogLoadAllCap. */
 export const PAGE_SIZE = 200;
@@ -13,11 +14,6 @@ export const LOAD_ALL_CAP = 20000;
 export const NEAR_END = 40;
 /** Pause after a selection before its commit is read (a held ↓ reads one). */
 export const SELECT_DELAY_MS = 120;
-
-/** "s" when n is not 1. */
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
-}
 
 /** The top bar: the range ("HEAD" when none was given) and "under src/, docs/". */
 export function rangeText(info: LogInfo): { range: string; under: string } {

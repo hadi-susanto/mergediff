@@ -52,11 +52,6 @@ export function countLinks(info: RevCompareInfo): CountLink[] {
   return links;
 }
 
-/** The number of a count link: "…" while it is counted. */
-export function countNumber(n: number | null): string {
-  return n === null ? "…" : n.toLocaleString("en-US");
-}
-
 /** Between the two blocks: the merge base for A...B, nothing else. */
 export function middleText(info: RevCompareInfo): {
   base: string;

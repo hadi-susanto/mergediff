@@ -11,7 +11,6 @@ import { makeChangeList, newShowFilter } from "./changelist.ts";
 import { dateText } from "./commitpanel.ts";
 import {
   countLinks,
-  countNumber,
   middleText,
   noteText,
   pathsText,
@@ -22,7 +21,7 @@ import { el } from "./dom.ts";
 import { installShortcuts } from "./keys.ts";
 import { listClose } from "./listwindow.ts";
 import { statsText } from "./show-core.ts";
-import { EXIT_ERROR, EXIT_OK, errorMessage } from "./util.ts";
+import { EXIT_ERROR, EXIT_OK, errorMessage, num } from "./util.ts";
 
 /** What the compare window needs from the backend and the window. */
 export interface CompareBackend {
@@ -118,11 +117,11 @@ export function renderCompareView(o: CompareViewOptions): void {
   const renderCounts = (info: RevCompareInfo): void => {
     counts.replaceChildren();
     for (const l of countLinks(info)) {
-      const num = el("b", "", countNumber(l.n));
+      const count = el("b", "", num(l.n));
       if (l.active) {
         const a = el("button", "cmp-link");
         a.type = "button";
-        a.append(num, ` ${l.text} ▸`);
+        a.append(count, ` ${l.text} ▸`);
         a.title = `Open the log of ${l.which === "ahead" ? info.aheadRange : info.behindRange}`;
         a.addEventListener("click", () => {
           b.openLog(l.which).catch((err) =>
@@ -132,7 +131,7 @@ export function renderCompareView(o: CompareViewOptions): void {
         counts.append(a);
       } else {
         const span = el("div", "cmp-count");
-        span.append(num, ` ${l.text}`);
+        span.append(count, ` ${l.text}`);
         counts.append(span);
       }
     }

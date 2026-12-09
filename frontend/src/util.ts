@@ -73,3 +73,8 @@ export function moveOver(enabled: readonly boolean[], from: number, key: string)
   }
   return -1;
 }
+
+/** A count with thousands separators ("12,345"); "…" while it is not known (null). */
+export function num(n: number | null): string {
+  return n === null ? "…" : n.toLocaleString("en-US");
+}

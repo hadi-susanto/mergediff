@@ -7,7 +7,8 @@
 
 import type { Adjacent } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
 import { hideNotice, showNotice } from "./notice.ts";
-import { NextFile, SECOND_PRESS_MS, type Dir } from "./nextfile.ts";
+import type { Direction } from "./nav.ts";
+import { NextFile, SECOND_PRESS_MS } from "./nextfile.ts";
 import { errorMessage } from "./util.ts";
 
 /** The URL parameter that makes the reloaded page land on the last change. */
@@ -15,7 +16,7 @@ export const LAND_PARAM = "land";
 
 export interface FileEdgeBackend {
   /** Backend.AdjacentFile. */
-  adjacent(dir: Dir): Promise<Adjacent>;
+  adjacent(dir: Direction): Promise<Adjacent>;
   /** Backend.SwitchFile. */
   switchTo(path: string): Promise<void>;
 }
@@ -24,7 +25,7 @@ export interface FileEdgeOptions extends FileEdgeBackend {
   /** Asks about unsaved edits (Save / Discard / Cancel); false: stay. */
   settle(): Promise<boolean>;
   /** The toolbar button the notice hangs from: ↓ for dir 1, ↑ for -1. */
-  anchor(dir: Dir): HTMLElement;
+  anchor(dir: Direction): HTMLElement;
   status(text: string): void;
 }
 
@@ -47,7 +48,7 @@ export function takeLandLast(): boolean {
 export function installFileEdge(
   backend: FileEdgeBackend | undefined,
   o: Omit<FileEdgeOptions, keyof FileEdgeBackend> & { setInList(inList: boolean): void },
-): ((dir: Dir) => void) | null {
+): ((dir: Direction) => void) | null {
   if (!backend) return null;
   const { setInList, ...rest } = o;
   backend
@@ -59,11 +60,11 @@ export function installFileEdge(
 }
 
 /** Returns edge(dir): call it when F7 / ↓ (1) or Shift+F7 / ↑ (-1) found no change to move to. */
-export function fileEdge(o: FileEdgeOptions): (dir: Dir) => void {
+export function fileEdge(o: FileEdgeOptions): (dir: Direction) => void {
   const nf = new NextFile();
   let switching = false;
 
-  const switchTo = async (path: string, dir: Dir) => {
+  const switchTo = async (path: string, dir: Direction) => {
     if (switching) return;
     switching = true;
     try {
@@ -84,7 +85,7 @@ export function fileEdge(o: FileEdgeOptions): (dir: Dir) => void {
     location.reload();
   };
 
-  return (dir: Dir) => {
+  return (dir: Direction) => {
     if (switching || document.querySelector("dialog[open]")) return;
     const path = nf.second(dir);
     if (path) {

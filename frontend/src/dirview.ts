@@ -23,12 +23,12 @@ import {
   type ListItem,
 } from "./filelist-core.ts";
 import { FileList, groupHeader, renderPath, type Column } from "./filelist.ts";
-import { makeFilterBar, num } from "./filterbar.ts";
+import { makeFilterBar } from "./filterbar.ts";
 import { installShortcuts } from "./keys.ts";
 import { listNav, selectPath } from "./listnav.ts";
 import { rowCopy } from "./rowcopy.ts";
 import { el } from "./dom.ts";
-import { errorMessage, EXIT_ERROR, EXIT_OK } from "./util.ts";
+import { errorMessage, EXIT_ERROR, EXIT_OK, num } from "./util.ts";
 import { filterToList, listClose, listEsc, unsavedEntriesText } from "./listwindow.ts";
 
 /** What the directory view needs from the backend and the window. */

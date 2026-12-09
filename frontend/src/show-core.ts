@@ -10,7 +10,7 @@ import {
   type Chip,
   type ListItem,
 } from "./filelist-core.ts";
-import { num } from "./filterbar.ts";
+import { num } from "./util.ts";
 
 /** A row of the list: path is the file's path in the commit (the list's key). */
 export interface ShowRow {

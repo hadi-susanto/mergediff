@@ -4,6 +4,7 @@
 // filtering itself lives in filelist-core.ts.
 
 import { radioKeys, setChecked } from "./menu.ts";
+import { num } from "./util.ts";
 import type { Chip } from "./filelist-core.ts";
 
 /** What the filter bar is set to; the bar edits it in place. */
@@ -27,11 +28,6 @@ export interface FilterBar {
   update(counts: ReadonlyMap<string, number>, active: string): void;
   /** Adds a checkbox before "Group by directory"; set runs before changed. */
   checkbox(label: string, on: boolean, set: (on: boolean) => void): FilterCheckbox;
-}
-
-/** n with thousands separators: 84,317. */
-export function num(n: number): string {
-  return n.toLocaleString("en-US");
 }
 
 /** The chip's label with its count, e.g. "Unresolved 7". */

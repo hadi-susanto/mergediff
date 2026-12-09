@@ -4,12 +4,12 @@ import type { RevCompareInfo, RevSide } from "../bindings/github.com/hadi-susant
 import type { RefKind } from "../bindings/github.com/hadi-susanto/mergediff/internal/githistory/models";
 import {
   countLinks,
-  countNumber,
   middleText,
   noteText,
   pathsText,
   sideChip,
 } from "./compare-core.ts";
+import { num } from "./util.ts";
 
 function side(name: string, more: Partial<RevSide> = {}): RevSide {
   return {
@@ -47,7 +47,7 @@ describe("countLinks", () => {
     assert.equal(l.length, 1);
     assert.equal(l[0].n, null);
     assert.equal(l[0].active, false);
-    assert.equal(countNumber(l[0].n), "…");
+    assert.equal(num(l[0].n), "…");
     assert.equal(l[0].text, "commits in feature/checkout-session not in main");
   });
   it("links both counts once known", () => {
@@ -68,7 +68,7 @@ describe("countLinks", () => {
     );
     assert.equal(l.length, 1);
     assert.equal(l[0].active, false);
-    assert.equal(countNumber(l[0].n), "0");
+    assert.equal(num(l[0].n), "0");
   });
   it("says commit for one", () => {
     const l = countLinks(
@@ -84,7 +84,7 @@ describe("countLinks", () => {
     assert.ok(!l[0].text.includes(long));
   });
   it("formats large numbers", () => {
-    assert.equal(countNumber(12345), "12,345");
+    assert.equal(num(12345), "12,345");
   });
 });
 
