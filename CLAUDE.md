@@ -364,7 +364,7 @@ and loading, resolve, directory diff, editable diffs, scratch) and the close
 guard are in `docs/architecture.md`, "Bound API". The invariants:
 
 - `Windows` (`registry.go`) is the Wails service; its exported methods are in
-  `api.go`. Each takes `ctx context.Context` first and acts on the **calling
+  `api.go` (shared) and `api_dir.go`, `api_resolve.go`, `api_history.go`. Each takes `ctx context.Context` first and acts on the **calling
   window's** session (`ctx.Value(application.WindowKey)`), never another
   window's. A window is registered before it is created.
 - The **main window** decides the exit code (`sess.ExitCode(code, quit)`) and

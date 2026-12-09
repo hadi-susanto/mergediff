@@ -36,8 +36,9 @@ mergediff/
     gui/                  # The window layer, the only internal package importing Wails:
                           #   run.go (Run, Options), options.go (window options), registry.go
                           #   (Windows: windows by name, child windows), children.go (the kinds
-                          #   of child window, openKey), nav.go (next file), api.go (every bound
-                          #   method), window.go (one window's state), events.go (event names),
+                          #   of child window, openKey), nav.go (next file), api.go (bound
+                          #   methods every window or several share; api_dir.go, api_resolve.go,
+                          #   api_history.go: one kind of window's), window.go (one window's state), events.go (event names),
                           #   release_linux.go (frees a closed window's web view: Wails leak)
     config/               # Settings registry, TOML config file, flag/file/default layering
     session/              # What a window shows: the Session interface (View, ExitCode) and one
@@ -218,7 +219,7 @@ Standard Wails v3 project layout: `package main` at the repo root, built by
 
 `Windows` (`registry.go`) is registered as the Wails v3 service
 (`application.NewService(wins)` in `application.Options.Services`). Its exported
-methods (`api.go`) are available to the frontend through the generated
+methods (`api.go`, `api_dir.go`, `api_resolve.go`, `api_history.go`) are available to the frontend through the generated
 `frontend/bindings/github.com/hadi-susanto/mergediff/internal/gui/`.
 
 ### One session per window
