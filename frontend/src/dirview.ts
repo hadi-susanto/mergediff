@@ -17,7 +17,7 @@ import { badgeColumn, linesColumn, statusColumn, statusGroup, type LinesCell } f
 import { installShortcuts } from "./keys.ts";
 import { el } from "./dom.ts";
 import { errorMessage, EXIT_ERROR, EXIT_OK, num } from "./util.ts";
-import { listClose, makeListPanel, unsavedEntriesText } from "./listwindow.ts";
+import { listClose, makeListPanel, statusBar, stepKeys, unsavedEntriesText, type StatusBar } from "./listwindow.ts";
 
 /** What the directory view needs from the backend and the window. */
 export interface DirBackend {
@@ -147,11 +147,8 @@ export function dirBase(rows: readonly DirRow[], showUnchanged: boolean): readon
 
 /** Builds the directory window into the page (index.html's toolbar, panes and status bar). */
 export function renderDirView(o: DirViewOptions): void {
-  const statusLeft = document.getElementById("status-left")!;
-  const statusRight = document.getElementById("status-right")!;
-  const setHint = (text = HINT) => (statusLeft.textContent = text);
-  setHint();
-  statusRight.textContent = `mergediff ${o.version}`;
+  const status = statusBar(o.version, HINT);
+  const setHint = status.setHint;
 
   renderPathBar(document.getElementById("toolbar-left")!, o.left, o.right);
 
@@ -202,18 +199,13 @@ export function renderDirView(o: DirViewOptions): void {
     copyDefault: panel.copyDefault,
     copyMenu: panel.copyMenu,
     // F7 opens a window: a held key opens one, not one per file.
-    next: (repeat) => {
-      if (!repeat) panel.step(1);
-    },
-    prev: (repeat) => {
-      if (!repeat) panel.step(-1);
-    },
+    ...stepKeys(panel.step),
     find: panel.find,
     // Esc clears the filter first; with an empty filter it closes the window.
     cancel: panel.cancel(() => void close()),
   });
 
-  void load(o, list, statusRight, panel.navChanged, (loaded) => {
+  void load(o, list, status, panel.navChanged, (loaded) => {
     panel.setRows(loaded);
     list.focus();
     // A file saved from its diff window: its row (status, line counts),
@@ -225,7 +217,7 @@ export function renderDirView(o: DirViewOptions): void {
           const rows = panel.rows();
           if (!rows || !applyUpdates(rows, updates)) return;
           panel.show();
-          statusRight.textContent = `${countsText(rows.map((r) => r.entry))} · mergediff ${o.version}`;
+          status.setRight(countsText(rows.map((r) => r.entry)));
         })
         .catch((err) => setHint(`Could not refresh the saved file's row: ${errorMessage(err)}`));
     });
@@ -253,7 +245,7 @@ export function applyUpdates(rows: DirRow[], updates: readonly EntryUpdate[]): b
 async function load(
   o: DirViewOptions,
   list: FileList<DirRow>,
-  statusRight: HTMLElement,
+  status: StatusBar,
   statsChanged: () => void,
   loaded: (rows: DirRow[]) => void,
 ): Promise<void> {
@@ -285,7 +277,7 @@ async function load(
     polling = undefined;
   }
 
-  statusRight.textContent = `${countsText(entries)} · mergediff ${o.version}`;
+  status.setRight(countsText(entries));
   const rows = entries.map((entry) => ({ path: entry.path, entry }));
   loaded(rows);
   await loadStats(o, list, rows, statsChanged);

@@ -20,10 +20,10 @@ export function unsavedEntriesText(paths: readonly string[]): string {
 }
 
 export interface ListCloseOptions {
-  /** The child windows with unsaved edits (Backend.UnsavedEntries / UnsavedMerges). */
-  unsaved(): Promise<string[]>;
+  /** The child windows with unsaved edits (Backend.UnsavedEntries / UnsavedMerges); none without. */
+  unsaved?(): Promise<string[]>;
   /** The question for those paths. */
-  question(paths: readonly string[]): string;
+  question?(paths: readonly string[]): string;
   /** The files open in child windows (Backend.OpenChildren). */
   open(): Promise<string[]>;
   /** Back to the list when the user keeps it open. */
@@ -44,7 +44,12 @@ export function listClose(o: ListCloseOptions): () => Promise<void> {
     if (closing || document.querySelector("dialog[open]")) return;
     closing = true;
     try {
-      const ok = await mayCloseList({ ...o, confirm: (q) => confirmDialog(q, "Close", "Keep open") });
+      const ok = await mayCloseList({
+        unsaved: o.unsaved ?? (async () => []),
+        question: o.question ?? (() => ""),
+        open: o.open,
+        confirm: (q) => confirmDialog(q, "Close", "Keep open"),
+      });
       if (ok) o.quit();
       else o.focus();
     } finally {
@@ -214,5 +219,43 @@ export function makeListPanel<T extends { path: string }>(o: ListPanelOptions<T>
     cancel: (close) => listEsc({ input: bar.input, filter, show, focus: () => list.focus(), close }),
     copyDefault: copy.copyDefault,
     copyMenu: copy.copyMenu,
+  };
+}
+
+export interface StatusBar {
+  /** The left part: text, or with none the window's hint. */
+  setHint(text?: string): void;
+  /** The right part: text (counts, a path) before "mergediff <version>"; title its tooltip. */
+  setRight(text: string, title?: string): void;
+}
+
+/** A list window's status bar: the hint on the left, the version at the right end. */
+export function statusBar(version: string, hint: string): StatusBar {
+  const left = document.getElementById("status-left")!;
+  const right = document.getElementById("status-right")!;
+  const bar: StatusBar = {
+    setHint: (text = hint) => (left.textContent = text),
+    setRight(text, title) {
+      right.textContent = text ? `${text} · mergediff ${version}` : `mergediff ${version}`;
+      if (title !== undefined) right.title = title;
+    },
+  };
+  bar.setHint();
+  bar.setRight("");
+  return bar;
+}
+
+/**
+ * F7 / Shift+F7 in a list window open the next / previous file's window:
+ * a held key opens one, not one per file.
+ */
+export function stepKeys(step: (dir: 1 | -1) => void): { next(repeat: boolean): void; prev(repeat: boolean): void } {
+  return {
+    next: (repeat) => {
+      if (!repeat) step(1);
+    },
+    prev: (repeat) => {
+      if (!repeat) step(-1);
+    },
   };
 }

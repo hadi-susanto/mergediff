@@ -12,9 +12,11 @@ import { el } from "./dom.ts";
 import type { ListFilter } from "./filelist-core.ts";
 import { renderPath, type Column } from "./filelist.ts";
 import { selectPath } from "./listnav.ts";
-import { makeListPanel, type ListPanel } from "./listwindow.ts";
+import { newListFilter } from "./filelist-core.ts";
+import { installShortcuts, type Shortcuts } from "./keys.ts";
+import { listClose, makeListPanel, statusBar, stepKeys, type ListPanel, type StatusBar } from "./listwindow.ts";
 import { badgeColumn, linesColumn, statusColumn, statusGroup } from "./statuscols.ts";
-import { errorMessage } from "./util.ts";
+import { errorMessage, EXIT_OK } from "./util.ts";
 import {
   SHOW_CHIPS,
   blockedReason,
@@ -92,4 +94,67 @@ export function makeChangeList(o: ChangeListOptions): ChangeList {
     message: (text) => panel.list.showMessage(text),
     selectPath: (path) => selectPath(panel.list, path),
   };
+}
+
+/** What a change-list window (Show, Compare) needs from the backend. */
+export interface ChangeListBackend {
+  open(path: string): Promise<void>;
+  rowCopyChoices(path: string): Promise<CopyChoice[]>;
+  copy(text: string): Promise<void>;
+  /** The files in the order the list shows them, for file windows' F7 at the ends. */
+  setNavOrder(rows: NavRow[]): Promise<void>;
+  /** Calls handler with the path a file window switched to. */
+  onChildSwitched(handler: (path: string) => void): void;
+  /** Files open in child windows. */
+  openChildren(): Promise<string[]>;
+  /** Routes the window's close button to handler. */
+  guardClose(handler: () => void): void;
+  quit(code: number): void;
+}
+
+export interface ChangeListWindowOptions {
+  version: string;
+  hint: string;
+  /** The empty list's text when nothing is listed at all. */
+  noneText?: string;
+  backend: ChangeListBackend;
+  /** Keys besides copying, F7, find and Esc (F5). */
+  extraKeys?: Partial<Shortcuts>;
+}
+
+/**
+ * A window whose body is a commit's or a comparison's files (Show,
+ * Compare): the status bar, the list in the panes, the header area in the
+ * toolbar, and closing, which asks while windows opened from it are open
+ * (nothing in it can be unsaved).
+ */
+export function changeListWindow(o: ChangeListWindowOptions): { files: ChangeList; status: StatusBar } {
+  const b = o.backend;
+  const status = statusBar(o.version, o.hint);
+  const files = makeChangeList({
+    filter: newListFilter(),
+    open: b.open,
+    rowCopyChoices: b.rowCopyChoices,
+    copy: b.copy,
+    setHint: status.setHint,
+    sendNavOrder: b.setNavOrder,
+    noneText: o.noneText,
+  });
+  b.onChildSwitched((path) => files.selectPath(path));
+  const panes = document.getElementById("panes")!;
+  panes.classList.add("panes-dir");
+  panes.append(files.bar.root, files.list.root);
+  document.getElementById("toolbar")!.classList.add("toolbar-show");
+
+  const close = listClose({ open: b.openChildren, focus: () => files.list.focus(), quit: () => b.quit(EXIT_OK) });
+  b.guardClose(() => void close());
+  installShortcuts({
+    copyDefault: files.copyDefault,
+    copyMenu: files.copyMenu,
+    ...stepKeys(files.step),
+    find: files.find,
+    cancel: files.cancel(() => void close()),
+    ...o.extraKeys,
+  });
+  return { files, status };
 }

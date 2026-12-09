@@ -36,7 +36,7 @@ import {
 import { el } from "./dom.ts";
 import { SELECT_DELAY_MS } from "./log-core.ts";
 import { errorMessage, EXIT_ERROR, EXIT_OK } from "./util.ts";
-import { listClose, makeListPanel } from "./listwindow.ts";
+import { listClose, makeListPanel, statusBar } from "./listwindow.ts";
 
 /** The rows and operation the backend reports (session.ConflictList). */
 export interface ConflictListData {
@@ -136,12 +136,8 @@ function renderOperation(host: HTMLElement, pill: HTMLElement, op: Operation, un
 
 /** Builds the conflicts window into the page (index.html's toolbar, panes and status bar). */
 export function renderResolveView(o: ResolveViewOptions): void {
-  const statusLeft = document.getElementById("status-left")!;
-  const statusRight = document.getElementById("status-right")!;
-  const setHint = (text = HINT) => (statusLeft.textContent = text);
-  setHint();
-  statusRight.textContent = `${o.repo} · mergediff ${o.version}`;
-  statusRight.title = o.repo;
+  const status = statusBar(o.version, HINT);
+  const setHint = status.setHint;
 
   const opHost = document.getElementById("toolbar-left")!;
   opHost.parentElement?.classList.add("toolbar-operation");
@@ -389,8 +385,8 @@ export function renderResolveView(o: ResolveViewOptions): void {
 
   // The repository path in the status bar, shortened in the middle when long.
   const fitRepo = () => {
-    const room = Math.max(20, Math.floor(statusRight.parentElement!.clientWidth / 2 / 7) - 20);
-    statusRight.textContent = `${middleEllipsis(o.repo, room)} · mergediff ${o.version}`;
+    const room = Math.max(20, Math.floor(document.getElementById("status-right")!.parentElement!.clientWidth / 2 / 7) - 20);
+    status.setRight(middleEllipsis(o.repo, room), o.repo);
   };
   fitRepo();
   window.addEventListener("resize", fitRepo);
