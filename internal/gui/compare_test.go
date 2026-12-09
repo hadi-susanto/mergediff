@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/history"
 	"github.com/hadi-susanto/mergediff/internal/testrepo"
 )
 
@@ -13,7 +14,7 @@ import (
 func compareWindows(t *testing.T) (*Windows, map[string]*fakeWindow, *window, *testrepo.HistoryRepo) {
 	t.Helper()
 	h := testrepo.History(t)
-	sess, err := session.StartRevCompare(h.Dir, "v1", "main", false, nil)
+	sess, err := history.StartRevCompare(h.Dir, "v1", "main", false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +93,7 @@ func TestOpenRevLogAndCloseFourLevels(t *testing.T) {
 
 	// The log opens a commit in a Show window, which opens a file.
 	main2 := h.Commit["main2"]
-	if _, err := logWin.win.session().(*session.LogSession).Commits(0, 10); err != nil {
+	if _, err := logWin.win.session().(*history.LogSession).Commits(0, 10); err != nil {
 		t.Fatal(err)
 	}
 	if err := w.openLogShow("child-1", logWin.win, main2); err != nil {

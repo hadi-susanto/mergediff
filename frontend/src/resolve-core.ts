@@ -2,7 +2,7 @@
 // which actions the selection allows and what they are called. Runs under
 // node --test, so it only imports types from the bindings.
 
-import type { MergeCounts } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { MergeCounts } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/conflicts/models";
 import {
   chipCounts,
   filterRows,

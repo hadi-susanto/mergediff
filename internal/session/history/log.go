@@ -1,4 +1,4 @@
-package session
+package history
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hadi-susanto/mergediff/internal/githistory"
+	"github.com/hadi-susanto/mergediff/internal/session"
 )
 
 // ErrNoCommits is returned by StartLog when the range has no commits (within
@@ -28,7 +29,7 @@ const (
 // a page at a time, and each listed commit's header and files. Commits never
 // change, so what is read is kept until Refresh.
 type LogSession struct {
-	view  View
+	view  session.View
 	repo  *githistory.Repo
 	spec  string   // the range as typed
 	specs []string // PATH limits, relative to the top level; nil for all
@@ -119,7 +120,7 @@ func StartLog(dir, spec string, paths []string, limit int) (*LogSession, error) 
 // error here.
 func newLogSession(repo *githistory.Repo, spec string, specs []string, limit int) (*LogSession, error) {
 	s := &LogSession{
-		view:  View{Mode: Log, Paths: []string{repo.Top}, Title: "History · " + repo.Name()},
+		view:  session.View{Mode: session.Log, Paths: []string{repo.Top}, Title: "History · " + repo.Name()},
 		repo:  repo,
 		spec:  spec,
 		specs: specs,
@@ -134,7 +135,7 @@ func newLogSession(repo *githistory.Repo, spec string, specs []string, limit int
 }
 
 // View returns what the frontend shows.
-func (s *LogSession) View() View { return s.view }
+func (s *LogSession) View() session.View { return s.view }
 
 // ExitCode: closing the window ends normally.
 func (s *LogSession) ExitCode(code int, quit bool) int { return code }
@@ -359,7 +360,7 @@ func (s *LogSession) Changes(hash string, parent int) ([]FileChange, error) {
 }
 
 // OpenFile loads a file of the listed commit hash, as ShowSession.OpenFile.
-func (s *LogSession) OpenFile(hash string, parent int, path string) (*ReadOnlyDiffSession, error) {
+func (s *LogSession) OpenFile(hash string, parent int, path string) (*session.ReadOnlyDiffSession, error) {
 	sh, err := s.show(hash)
 	if err != nil {
 		return nil, err
@@ -368,7 +369,7 @@ func (s *LogSession) OpenFile(hash string, parent int, path string) (*ReadOnlyDi
 }
 
 // RowCopyChoices lists the copy choices for a file of the listed commit hash.
-func (s *LogSession) RowCopyChoices(hash, path string) ([]CopyChoice, error) {
+func (s *LogSession) RowCopyChoices(hash, path string) ([]session.CopyChoice, error) {
 	sh, err := s.show(hash)
 	if err != nil {
 		return nil, err

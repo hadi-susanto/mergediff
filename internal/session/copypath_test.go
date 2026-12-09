@@ -233,28 +233,6 @@ func TestMergeCopyChoices(t *testing.T) {
 	}
 }
 
-func TestShowChangesCopyChoices(t *testing.T) {
-	dir := conflictRepo(t, map[string][3]string{"theirs-deleted.txt": {"base\n", "base mine\n", gone}})
-	s, err := StartResolve(dir, nil, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	d, err := s.Changes("theirs-deleted.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, side := range []string{"left", "right"} {
-		cs, err := d.CopyChoices(side)
-		if err != nil {
-			t.Fatal(err)
-		}
-		want := []string{"name=theirs-deleted.txt", "repo=theirs-deleted.txt", "full=" + realPath(filepath.Join(dir, "theirs-deleted.txt"))}
-		if got := choicesText(cs); !reflect.DeepEqual(got, want) {
-			t.Errorf("Show changes %s (no common folder):\n got %q\nwant %q", side, got, want)
-		}
-	}
-}
-
 func mkdirs(t *testing.T, dirs ...string) {
 	t.Helper()
 	for _, d := range dirs {
@@ -322,43 +300,6 @@ func TestDirDiffRowCopyChoices(t *testing.T) {
 		t.Errorf("RowCopyChoices:\n got %q\nwant %q", got, want)
 	}
 	if _, err := s.RowCopyChoices("sub/none.txt"); err == nil {
-		t.Error("an unknown path: no error")
-	}
-}
-
-func TestResolveRowCopyChoices(t *testing.T) {
-	dir := conflictRepo(t, map[string][3]string{
-		"sub/both.txt":      {"base\n", "mine\n", "theirs\n"},
-		"yours-deleted.txt": {"base\n", gone, "base theirs\n"},
-	})
-	s, err := StartResolve(dir, nil, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	top := s.View().Paths[0]
-	cs, err := s.RowCopyChoices("sub/both.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"name=both.txt", "repo=sub/both.txt", "full=" + filepath.Join(top, "sub", "both.txt")}
-	if got := choicesText(cs); !reflect.DeepEqual(got, want) {
-		t.Errorf("text conflict:\n got %q\nwant %q", got, want)
-	}
-
-	// Deleted on disk (a modify/delete file removed by hand): the
-	// working-tree path all the same.
-	if err := os.Remove(filepath.Join(top, "yours-deleted.txt")); err != nil {
-		t.Fatal(err)
-	}
-	cs, err = s.RowCopyChoices("yours-deleted.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want = []string{"name=yours-deleted.txt", "repo=yours-deleted.txt", "full=" + filepath.Join(top, "yours-deleted.txt")}
-	if got := choicesText(cs); !reflect.DeepEqual(got, want) {
-		t.Errorf("deleted on disk:\n got %q\nwant %q", got, want)
-	}
-	if _, err := s.RowCopyChoices("none.txt"); err == nil {
 		t.Error("an unknown path: no error")
 	}
 }

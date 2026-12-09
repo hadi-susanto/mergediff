@@ -8,7 +8,7 @@ import (
 
 	"github.com/hadi-susanto/mergediff/internal/gitexec"
 	"github.com/hadi-susanto/mergediff/internal/githistory"
-	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/history"
 	"github.com/hadi-susanto/mergediff/internal/testrepo"
 )
 
@@ -31,7 +31,7 @@ func TestCompare(t *testing.T) {
 	if code, err := runCompare(t, f, "v1", "main"); code != 7 || err != nil {
 		t.Fatalf("exit code %d, %v", code, err)
 	}
-	s, ok := f.opened.(*session.RevCompareSession)
+	s, ok := f.opened.(*history.RevCompareSession)
 	if !ok || !strings.HasPrefix(s.View().Title, "Compare v1 ↔ main · ") {
 		t.Fatalf("session = %#v", f.opened)
 	}
@@ -42,14 +42,14 @@ func TestCompare(t *testing.T) {
 	if _, err := runCompare(t, f, "v1", "--", "."); err != nil {
 		t.Fatal(err)
 	}
-	if info := f.opened.(*session.RevCompareSession).Info(); info.B.Name != "HEAD" || len(info.Paths) != 1 || info.Paths[0] != "src" {
+	if info := f.opened.(*history.RevCompareSession).Info(); info.B.Name != "HEAD" || len(info.Paths) != 1 || info.Paths[0] != "src" {
 		t.Errorf("info = %+v", info)
 	}
 	// Identical revisions open the window with nothing listed.
-	if code, err := runCompare(t, f, "HEAD"); code != 7 || err != nil || len(f.opened.(*session.RevCompareSession).Changes()) != 0 {
+	if code, err := runCompare(t, f, "HEAD"); code != 7 || err != nil || len(f.opened.(*history.RevCompareSession).Changes()) != 0 {
 		t.Errorf("identical: %d, %v", code, err)
 	}
-	if _, err := runCompare(t, f, "feature...main"); err != nil || f.opened.(*session.RevCompareSession).Info().Base == nil {
+	if _, err := runCompare(t, f, "feature...main"); err != nil || f.opened.(*history.RevCompareSession).Info().Base == nil {
 		t.Errorf("three dots: %v", err)
 	}
 }

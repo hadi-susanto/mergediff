@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/hadi-susanto/mergediff/internal/cliargs"
-	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/history"
 )
 
 // Log is "mergediff log": a range of the Git history of the repository
@@ -90,8 +90,8 @@ func (l Log) Run(env Env) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
-	sess, err := session.StartLog(cwd, l.spec, l.paths, l.limit)
-	if errors.Is(err, session.ErrNoCommits) {
+	sess, err := history.StartLog(cwd, l.spec, l.paths, l.limit)
+	if errors.Is(err, history.ErrNoCommits) {
 		fmt.Fprintf(env.Stdout, "mergediff: %v\n", err)
 		return ExitOK, nil
 	}

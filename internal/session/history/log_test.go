@@ -1,4 +1,4 @@
-package session
+package history
 
 import (
 	"errors"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/hadi-susanto/mergediff/internal/gitexec"
 	"github.com/hadi-susanto/mergediff/internal/githistory"
+	"github.com/hadi-susanto/mergediff/internal/session"
 	"github.com/hadi-susanto/mergediff/internal/testrepo"
 )
 
@@ -17,7 +18,7 @@ func TestStartLog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := s.View(); v.Mode != Log || v.Title != "History · "+filepath.Base(h.Dir) {
+	if v := s.View(); v.Mode != session.Log || v.Title != "History · "+filepath.Base(h.Dir) {
 		t.Errorf("view = %+v", v)
 	}
 	if info := s.Info(); info.Range != "feature..main" || len(info.Paths) != 0 || info.Limit != 0 {
@@ -152,7 +153,7 @@ func TestLogCommitAndFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sh.View().Mode != Show || sh == s.shows[change] {
+	if sh.View().Mode != session.Show || sh == s.shows[change] {
 		t.Error("ShowFor must be a new Show session")
 	}
 

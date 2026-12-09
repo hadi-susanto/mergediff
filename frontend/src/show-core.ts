@@ -1,10 +1,7 @@
 // DOM-free logic of the Show window (showview.ts, mergediff show): the rows,
 // their status labels and Lines column, the filter chips, the header's texts.
 
-import type {
-  FileChange,
-  ParentView,
-} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { FileChange, ParentView } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import {
   chipCounts,
   filterRows,

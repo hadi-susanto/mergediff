@@ -1,4 +1,4 @@
-package session
+package conflicts
 
 import (
 	"errors"
@@ -10,6 +10,7 @@ import (
 
 	"github.com/hadi-susanto/mergediff/internal/gitconflict"
 	"github.com/hadi-susanto/mergediff/internal/merge"
+	"github.com/hadi-susanto/mergediff/internal/session"
 	"github.com/hadi-susanto/mergediff/internal/textio"
 )
 
@@ -54,39 +55,34 @@ type MergeCounts struct {
 // ResolveSession is the Conflicts window (mergediff resolve): a Git
 // working tree's conflicts under the PATH limits.
 type ResolveSession struct {
-	view View
-	res  *resolveState
-}
-
-// View returns what the frontend shows.
-func (s *ResolveSession) View() View { return s.view }
-
-// ExitCode asks Git once the window closes: 0 when no conflicts are left
-// within the PATH limits, 1 when some are, 2 when Git cannot tell. An
-// error exit (Quit(2)) stays.
-func (s *ResolveSession) ExitCode(code int, quit bool) int {
-	if quit && code == exitError {
-		return exitError
-	}
-	n, err := s.Remaining()
-	switch {
-	case err != nil:
-		return exitError
-	case n > 0:
-		return exitCancel
-	default:
-		return exitOK
-	}
-}
-
-// resolveState is a resolve session's repository and rows.
-type resolveState struct {
+	view      session.View
 	repo      *gitconflict.Repo
 	specs     []string // PATH limits, relative to the top level; nil for all
 	autoApply bool
 
 	mu   sync.Mutex
 	rows map[string]*ConflictRow
+}
+
+// View returns what the frontend shows.
+func (s *ResolveSession) View() session.View { return s.view }
+
+// ExitCode asks Git once the window closes: 0 when no conflicts are left
+// within the PATH limits, 1 when some are, 2 when Git cannot tell. An
+// error exit (Quit(2)) stays.
+func (s *ResolveSession) ExitCode(code int, quit bool) int {
+	if quit && code == session.ExitError {
+		return session.ExitError
+	}
+	n, err := s.Remaining()
+	switch {
+	case err != nil:
+		return session.ExitError
+	case n > 0:
+		return session.ExitCancel
+	default:
+		return session.ExitOK
+	}
 }
 
 // StartResolve opens the Git working tree containing dir and lists its
@@ -102,37 +98,40 @@ func StartResolve(dir string, paths []string, autoApply bool) (*ResolveSession, 
 	if err != nil {
 		return nil, err
 	}
-	rs := &resolveState{repo: repo, specs: specs, autoApply: autoApply, rows: map[string]*ConflictRow{}}
-	list, err := rs.refresh()
+	s := &ResolveSession{
+		view:      session.View{Mode: session.Resolve, Paths: []string{repo.Top}, Title: "Resolve conflicts · " + repo.Name()},
+		repo:      repo,
+		specs:     specs,
+		autoApply: autoApply,
+		rows:      map[string]*ConflictRow{},
+	}
+	list, err := s.refresh()
 	if err != nil {
 		return nil, err
 	}
 	if list.Unresolved == 0 {
 		return nil, ErrNoConflicts
 	}
-	return &ResolveSession{
-		view: View{Mode: Resolve, Paths: []string{repo.Top}, Title: "Resolve conflicts · " + repo.Name()},
-		res:  rs,
-	}, nil
+	return s, nil
 }
 
 // refresh re-reads the unmerged paths. Rows listed before stay; those no
 // longer unmerged become resolved. New conflicts are added.
-func (rs *resolveState) refresh() (ConflictList, error) {
-	op := rs.repo.Operation()
-	cs, err := rs.repo.List(rs.specs, op.Sides())
+func (s *ResolveSession) refresh() (ConflictList, error) {
+	op := s.repo.Operation()
+	cs, err := s.repo.List(s.specs, op.Sides())
 	if err != nil {
 		return ConflictList{}, err
 	}
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	current := make(map[string]bool, len(cs))
 	for _, c := range cs {
 		current[c.Path] = true
-		rs.rows[c.Path] = &ConflictRow{Path: c.Path, Yours: c.Yours, Theirs: c.Theirs, Kind: c.Kind, State: c.State}
+		s.rows[c.Path] = &ConflictRow{Path: c.Path, Yours: c.Yours, Theirs: c.Theirs, Kind: c.Kind, State: c.State}
 	}
-	list := ConflictList{Operation: op, Rows: make([]ConflictRow, 0, len(rs.rows))}
-	for p, row := range rs.rows {
+	list := ConflictList{Operation: op, Rows: make([]ConflictRow, 0, len(s.rows))}
+	for p, row := range s.rows {
 		row.Resolved = !current[p]
 		if !row.Resolved {
 			list.Unresolved++
@@ -145,30 +144,27 @@ func (rs *resolveState) refresh() (ConflictList, error) {
 
 // Conflicts re-reads the conflicts and returns the window's rows.
 func (s *ResolveSession) Conflicts() (ConflictList, error) {
-	rs := s.res
-	return rs.refresh()
+	return s.refresh()
 }
 
 // Accept resolves paths by taking side's version (see gitconflict.Accept)
 // and returns the refreshed rows.
 func (s *ResolveSession) Accept(paths []string, side string) (ConflictList, error) {
-	rs := s.res
 	sd := gitconflict.Side(side)
 	if sd != gitconflict.Yours && sd != gitconflict.Theirs {
 		return ConflictList{}, fmt.Errorf("accept: unknown side %q", side)
 	}
-	op := rs.repo.Operation()
-	if err := rs.repo.Accept(paths, sd, op.Sides()); err != nil {
+	op := s.repo.Operation()
+	if err := s.repo.Accept(paths, sd, op.Sides()); err != nil {
 		return ConflictList{}, err
 	}
-	return rs.refresh()
+	return s.refresh()
 }
 
 // Remaining counts the conflicts left within the session's PATH limits,
 // read fresh from Git; it decides the exit code.
 func (s *ResolveSession) Remaining() (int, error) {
-	rs := s.res
-	cs, err := rs.repo.List(rs.specs, gitconflict.Sides{})
+	cs, err := s.repo.List(s.specs, gitconflict.Sides{})
 	if err != nil {
 		return 0, err
 	}
@@ -177,9 +173,9 @@ func (s *ResolveSession) Remaining() (int, error) {
 
 // conflict returns the current state of the unmerged path and the
 // operation in progress.
-func (rs *resolveState) conflict(path string) (*gitconflict.Conflict, gitconflict.Operation, error) {
-	op := rs.repo.Operation()
-	cs, err := rs.repo.List([]string{path}, op.Sides())
+func (s *ResolveSession) conflict(path string) (*gitconflict.Conflict, gitconflict.Operation, error) {
+	op := s.repo.Operation()
+	cs, err := s.repo.List([]string{path}, op.Sides())
 	if err != nil {
 		return nil, op, err
 	}
@@ -193,9 +189,9 @@ func (rs *resolveState) conflict(path string) (*gitconflict.Conflict, gitconflic
 
 // stages reads the base, yours and theirs text of a text conflict. A
 // missing stage is empty.
-func (rs *resolveState) stages(c *gitconflict.Conflict, sides gitconflict.Sides) (base, yours, theirs textio.File, err error) {
+func (s *ResolveSession) stages(c *gitconflict.Conflict, sides gitconflict.Sides) (base, yours, theirs textio.File, err error) {
 	read := func(stage int, what string) (textio.File, error) {
-		data, err := rs.repo.Content(c, stage)
+		data, err := s.repo.Content(c, stage)
 		if err != nil {
 			return textio.File{}, err
 		}
@@ -219,15 +215,14 @@ func (rs *resolveState) stages(c *gitconflict.Conflict, sides gitconflict.Sides)
 // MergeCounts merges the text conflict at path and counts its conflicts
 // and non-conflicting changes, for the side panel.
 func (s *ResolveSession) MergeCounts(path string) (MergeCounts, error) {
-	rs := s.res
-	c, op, err := rs.conflict(path)
+	c, op, err := s.conflict(path)
 	if err != nil {
 		return MergeCounts{}, err
 	}
 	if c.Kind != gitconflict.KindText {
 		return MergeCounts{}, nil
 	}
-	base, yours, theirs, err := rs.stages(c, op.Sides())
+	base, yours, theirs, err := s.stages(c, op.Sides())
 	if err != nil {
 		return MergeCounts{}, err
 	}
@@ -240,36 +235,31 @@ func (s *ResolveSession) MergeCounts(path string) (MergeCounts, error) {
 // the working-tree file as the output. Saving writes it and runs git add.
 // The panes are labelled with the operation's branch names. Other kinds of
 // conflict fail with ErrCannotOpen.
-func (s *ResolveSession) Merge(path string) (*MergeSession, error) {
-	rs := s.res
-	c, op, err := rs.conflict(path)
+func (s *ResolveSession) Merge(path string) (*session.MergeSession, error) {
+	c, op, err := s.conflict(path)
 	if err != nil {
 		return nil, err
 	}
 	if c.State != gitconflict.StateConflict {
-		return nil, fmt.Errorf("%s %w: not a text conflict (%s)", path, ErrCannotOpen, c.State)
+		return nil, fmt.Errorf("%s %w: not a text conflict (%s)", path, session.ErrCannotOpen, c.State)
 	}
-	base, yours, theirs, err := rs.stages(c, op.Sides())
+	base, yours, theirs, err := s.stages(c, op.Sides())
 	if err != nil {
 		return nil, err
 	}
-	abs := rs.repo.Abs(path)
+	abs := s.repo.Abs(path)
 	// Before Edited reads the file, so an edit in between is not missed.
 	disk, err := stampIfExists(abs)
 	if err != nil {
 		return nil, err
 	}
-	edited, err := rs.repo.Edited(c)
+	edited, err := s.repo.Edited(c)
 	if err != nil {
 		return nil, err
 	}
-	m := newMerge(base, yours, theirs, []string{abs, abs, abs, abs}, path, abs, rs.autoApply)
-	m.view.Text.LeftLabel = label(op.YoursLabel, "yours")
-	m.view.Text.RightLabel = label(op.TheirsLabel, "theirs")
-	m.view.Merge.EditedOnDisk = edited
-	repo := rs.repo
+	repo := s.repo
 	var mu sync.Mutex
-	m.saveTo = func(text string, eol textio.EOL, force bool) error {
+	save := func(text string, eol textio.EOL, force bool) error {
 		mu.Lock()
 		defer mu.Unlock()
 		if !force {
@@ -278,7 +268,7 @@ func (s *ResolveSession) Merge(path string) (*MergeSession, error) {
 				return fmt.Errorf("check %s: %w", abs, err)
 			}
 			if !same {
-				return fmt.Errorf("%s %w", abs, ErrChangedOnDisk)
+				return fmt.Errorf("%s %w", abs, session.ErrChangedOnDisk)
 			}
 		}
 		if err := repo.SaveMerged(path, text, eol); err != nil {
@@ -290,7 +280,11 @@ func (s *ResolveSession) Merge(path string) (*MergeSession, error) {
 		}
 		return nil
 	}
-	return m, nil
+	return session.NewMerge(base, yours, theirs, session.MergeOptions{
+		Paths: []string{abs, abs, abs, abs}, Title: path, Output: abs, AutoApply: s.autoApply,
+		LeftLabel: label(op.YoursLabel, "yours"), RightLabel: label(op.TheirsLabel, "theirs"),
+		EditedOnDisk: edited, Save: save,
+	}), nil
 }
 
 // diskStamp is a file's stamp, or that it did not exist.
@@ -328,14 +322,13 @@ func (d diskStamp) unchanged(path string) (bool, error) {
 // diff of base (empty when there is none) against the side that kept the
 // file. Other conflicts fail with ErrCannotOpen; binary content with
 // textio's errors.
-func (s *ResolveSession) Changes(path string) (*ReadOnlyDiffSession, error) {
-	rs := s.res
-	c, op, err := rs.conflict(path)
+func (s *ResolveSession) Changes(path string) (*session.ReadOnlyDiffSession, error) {
+	c, op, err := s.conflict(path)
 	if err != nil {
 		return nil, err
 	}
 	if c.State != gitconflict.StateModifyDelete {
-		return nil, fmt.Errorf("%s %w: not a modify/delete conflict", path, ErrCannotOpen)
+		return nil, fmt.Errorf("%s %w: not a modify/delete conflict", path, session.ErrCannotOpen)
 	}
 	sides := op.Sides()
 	side, name := gitconflict.Yours, label(op.YoursLabel, "yours")
@@ -343,9 +336,9 @@ func (s *ResolveSession) Changes(path string) (*ReadOnlyDiffSession, error) {
 		side, name = gitconflict.Theirs, label(op.TheirsLabel, "theirs")
 	}
 	if c.Side(side) == gitconflict.Deleted {
-		return nil, fmt.Errorf("%s %w: both sides deleted it", path, ErrCannotOpen)
+		return nil, fmt.Errorf("%s %w: both sides deleted it", path, session.ErrCannotOpen)
 	}
-	base, yours, theirs, err := rs.stages(c, sides)
+	base, yours, theirs, err := s.stages(c, sides)
 	if err != nil {
 		return nil, err
 	}
@@ -353,16 +346,14 @@ func (s *ResolveSession) Changes(path string) (*ReadOnlyDiffSession, error) {
 	if side == gitconflict.Theirs {
 		kept = theirs
 	}
-	abs := rs.repo.Abs(path)
+	abs := s.repo.Abs(path)
 	eol := textio.DetectEOL(kept, base)
-	text := diffTexts(base.Text, kept.Text, detect(path, kept.Text, base.Text), eol)
+	text := session.DiffTexts(base.Text, kept.Text, session.Detect(path, kept.Text, base.Text), eol)
 	text.LeftLabel, text.RightLabel = "Base", name
 	// Both panes are the same file: no common folder.
-	choices := copyChoices(copyPane{path: abs, hideCommon: true})
-	return &ReadOnlyDiffSession{
-		view:    View{Mode: Diff, Paths: []string{abs, abs}, Title: path + " · changes", Text: text},
-		choices: func(int) []CopyChoice { return choices },
-	}, nil
+	choices := session.PathChoices(abs)
+	view := session.View{Mode: session.Diff, Paths: []string{abs, abs}, Title: path + " · changes", Text: text}
+	return session.NewReadOnlyDiff(view, func(int) []session.CopyChoice { return choices }), nil
 }
 
 // label is a side's branch label, or its role when Git gave none.
@@ -378,12 +369,11 @@ func label(name, role string) string {
 // saving a merge would replace those edits. Paths no longer unmerged are
 // left out.
 func (s *ResolveSession) Edited(paths []string) ([]string, error) {
-	rs := s.res
 	out := []string{}
 	if len(paths) == 0 {
 		return out, nil
 	}
-	cs, err := rs.repo.List(paths, rs.repo.Operation().Sides())
+	cs, err := s.repo.List(paths, s.repo.Operation().Sides())
 	if err != nil {
 		return nil, err
 	}
@@ -395,7 +385,7 @@ func (s *ResolveSession) Edited(paths []string) ([]string, error) {
 		if !want[cs[i].Path] {
 			continue
 		}
-		e, err := rs.repo.Edited(&cs[i])
+		e, err := s.repo.Edited(&cs[i])
 		if err != nil {
 			return nil, err
 		}

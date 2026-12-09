@@ -5,13 +5,8 @@
 // merge base) against B in a read-only diff window (Backend.OpenRevFile).
 
 import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
-import type {
-  CopyChoice,
-  FileChange,
-  RevCompareInfo,
-  RevCounts,
-  RevSide,
-} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { FileChange, RevCompareInfo, RevCounts, RevSide } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { makeChangeList, newShowFilter } from "./changelist.ts";
 import { dateText } from "./commitpanel.ts";
 import {

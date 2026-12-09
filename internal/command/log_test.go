@@ -8,7 +8,7 @@ import (
 
 	"github.com/hadi-susanto/mergediff/internal/gitexec"
 	"github.com/hadi-susanto/mergediff/internal/githistory"
-	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/history"
 	"github.com/hadi-susanto/mergediff/internal/testrepo"
 )
 
@@ -31,7 +31,7 @@ func TestLog(t *testing.T) {
 	if code, err := runLog(t, f); code != 7 || err != nil {
 		t.Fatalf("exit code %d, %v", code, err)
 	}
-	s, ok := f.opened.(*session.LogSession)
+	s, ok := f.opened.(*history.LogSession)
 	if !ok || !strings.HasPrefix(s.View().Title, "History · ") {
 		t.Fatalf("session = %#v", f.opened)
 	}
@@ -39,7 +39,7 @@ func TestLog(t *testing.T) {
 	if code, err := runLog(t, f, "v1", "-n", "1", "--", "."); code != 7 || err != nil {
 		t.Fatalf("range: %d, %v", code, err)
 	}
-	if info := f.opened.(*session.LogSession).Info(); info.Range != "v1" || info.Limit != 1 || len(info.Paths) != 1 || info.Paths[0] != "src" {
+	if info := f.opened.(*history.LogSession).Info(); info.Range != "v1" || info.Limit != 1 || len(info.Paths) != 1 || info.Paths[0] != "src" {
 		t.Errorf("info = %+v", info)
 	}
 

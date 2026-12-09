@@ -26,7 +26,7 @@ func (s *MergeSession) View() View { return s.view }
 // ExitCode: closing a merge without Quit (no Save) counts as cancelled.
 func (s *MergeSession) ExitCode(code int, quit bool) int {
 	if !quit {
-		return exitCancel
+		return ExitCancel
 	}
 	return code
 }
@@ -48,11 +48,30 @@ func LoadMerge(base, local, remote, output string, autoApply bool) (*MergeSessio
 	if err != nil {
 		return nil, fmt.Errorf("read REMOTE: %w", err)
 	}
-	return newMerge(b, l, r, []string{base, local, remote, output}, filepath.Base(output), output, autoApply), nil
+	return NewMerge(b, l, r, MergeOptions{
+		Paths: []string{base, local, remote, output}, Title: filepath.Base(output), Output: output, AutoApply: autoApply,
+	}), nil
 }
 
-// newMerge builds a merge session from the three decoded texts.
-func newMerge(b, l, r textio.File, paths []string, title, output string, autoApply bool) *MergeSession {
+// MergeOptions describe a merge window beyond its three texts.
+type MergeOptions struct {
+	Paths     []string // BASE LOCAL REMOTE MERGED, for the view
+	Title     string   // the window title
+	Output    string   // the file the result is saved to (MERGED)
+	AutoApply bool     // the non-conflicting changes are applied at start
+	// LeftLabel and RightLabel name the side panes when not by file name
+	// (branches).
+	LeftLabel, RightLabel string
+	// EditedOnDisk: Output was edited since Git stopped.
+	EditedOnDisk bool
+	// Save, when set, writes the result instead of writing Output (a
+	// conflict resolved from the Conflicts window: written and added).
+	Save func(text string, eol textio.EOL, force bool) error
+}
+
+// NewMerge builds a merge session from the three decoded texts.
+func NewMerge(b, l, r textio.File, o MergeOptions) *MergeSession {
+	paths, title, output, autoApply := o.Paths, o.Title, o.Output, o.AutoApply
 	bl, ll, rl := textio.SplitLines(b.Text), textio.SplitLines(l.Text), textio.SplitLines(r.Text)
 	chunks := merge.Merge(bl, ll, rl)
 	initial := b.Text
@@ -60,7 +79,7 @@ func newMerge(b, l, r textio.File, paths []string, title, output string, autoApp
 		initial = merge.ApplyNonConflicting(bl, ll, rl, chunks, merge.FromBoth)
 	}
 	eol := textio.DetectEOL(l, b)
-	return &MergeSession{
+	m := &MergeSession{
 		view: View{
 			Mode:  Merge,
 			Paths: paths,
@@ -69,14 +88,17 @@ func newMerge(b, l, r textio.File, paths []string, title, output string, autoApp
 				Left:     l.Text,
 				Right:    r.Text,
 				Chunks:   nonNil(chunks),
-				Language: detect(output, l.Text, r.Text, b.Text),
+				Language: Detect(output, l.Text, r.Text, b.Text),
 				EOL:      eol.Name(),
 			},
-			Merge: &MergeView{Base: b.Text, InitialResult: initial, AutoApplied: autoApply},
+			Merge: &MergeView{Base: b.Text, InitialResult: initial, AutoApplied: autoApply, EditedOnDisk: o.EditedOnDisk},
 		},
 		eol:    eol,
 		output: output,
+		saveTo: o.Save,
 	}
+	m.view.Text.LeftLabel, m.view.Text.RightLabel = o.LeftLabel, o.RightLabel
+	return m
 }
 
 // Save writes the merge result (LF text, as the editor produces it) to

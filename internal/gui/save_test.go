@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/conflicts"
 )
 
 // TestSaveSideServes: diff and scratch windows serve SaveSide; any other
@@ -36,7 +37,7 @@ func TestCopyChoicesServes(t *testing.T) {
 		}
 	}
 	for name, sess := range map[string]session.Session{
-		"scratch": session.NewScratch(), "dirdiff": &session.DirDiffSession{}, "resolve": &session.ResolveSession{},
+		"scratch": session.NewScratch(), "dirdiff": &session.DirDiffSession{}, "resolve": &conflicts.ResolveSession{},
 	} {
 		_, err := as[copyChooser](newWindowState(sess), "CopyChoices")
 		if !errors.Is(err, errWrongMode) || !strings.HasPrefix(err.Error(), "CopyChoices: ") {
@@ -48,7 +49,7 @@ func TestCopyChoicesServes(t *testing.T) {
 // TestRowCopyChoicesServes: directory and Conflicts windows serve
 // RowCopyChoices; diff, merge and scratch windows get errWrongMode.
 func TestRowCopyChoicesServes(t *testing.T) {
-	for name, sess := range map[string]session.Session{"dirdiff": &session.DirDiffSession{}, "resolve": &session.ResolveSession{}} {
+	for name, sess := range map[string]session.Session{"dirdiff": &session.DirDiffSession{}, "resolve": &conflicts.ResolveSession{}} {
 		if _, err := as[rowCopyChooser](newWindowState(sess), "RowCopyChoices"); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}

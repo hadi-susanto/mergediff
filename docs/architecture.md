@@ -35,25 +35,33 @@ mergediff/
                           #   Empty, Linear (n commits) and CrissCross (two merge bases, an unrelated root)
     gui/                  # The window layer, the only internal package importing Wails:
                           #   run.go (Run, Options), options.go (window options), registry.go
-                          #   (Windows: windows by name, child windows), api.go (every bound
+                          #   (Windows: windows by name, child windows), children.go (the kinds
+                          #   of child window, openKey), nav.go (next file), api.go (every bound
                           #   method), window.go (one window's state), events.go (event names),
                           #   release_linux.go (frees a closed window's web view: Wails leak)
     config/               # Settings registry, TOML config file, flag/file/default layering
     session/              # What a window shows: the Session interface (View, ExitCode) and one
-                          #   type per file: DiffSession, ScratchSession (Compare), MergeSession,
-                          #   DirDiffSession (comparison in the background), ResolveSession,
-                          #   ShowSession (show.go: a commit's header and files),
-                          #   LogSession (log.go: a range of commits, paged; a ShowSession per commit),
-                          #   RevCompareSession (revcompare.go: two revisions, their files and counts);
-                          #   view.go: View / Texts / MergeView, the JSON the frontend gets;
-                          #   copypath.go: copy-path choices (name, common folder, repo, full)
+                          #   type per file: DiffSession and ReadOnlyDiffSession (diff.go),
+                          #   ScratchSession (Compare), MergeSession (NewMerge), DirDiffSession
+                          #   (comparison in the background); children.go: Parent (Child(key))
+                          #   and the child-window keys; view.go: View / Texts / MergeView, the
+                          #   JSON the frontend gets; copypath.go: copy-path choices (name,
+                          #   common folder, repo, full). Imports no Git package.
+      history/            # The Git history windows: ShowSession (show.go: a commit's header and
+                          #   files; gitFile, describeChanges), LogSession (log.go: a range of
+                          #   commits, paged; a ShowSession per commit), RevCompareSession
+                          #   (revcompare.go: two revisions, their files and counts), pending.go
+                          #   (a background count), children.go (their child windows)
+      conflicts/          # The Conflicts window: ResolveSession (resolve.go: rows, accept, merge
+                          #   windows through session.NewMerge with a save function), copy paths
     gitconflict/          # Git access for `resolve`: repo, unmerged list, stages, accept, operation,
                           #   labels, the rebase swap (sides.go), edited-since-stopped check
     gitexec/              # Running git for the packages below: Run (one runner, read and write alike),
                           #   errors (ErrNoGit, ErrNotWorkTree, ErrGitTooOld, ErrOutsideRepo,
-                          #   ErrUnknownRevision), Version, Repo (Open, Top, Pathspecs, Abs)
+                          #   ErrUnknownRevision), Version, Repo (Open, Top, Pathspecs, Abs, Batch,
+                          #   BatchCheck, Filtered: cat-file reads)
     githistory/           # Read-only Git history for `show` and `log`: Resolve, Message, Changes (two
-                          #   trees), RootChanges, Content (a file at a revision), Sizes; log.go:
+                          #   trees), RootChanges, Content (a file at a revision); log.go:
                           #   ParseRange (REF, A..B, A...B), Commits (a page), Count; compare.go:
                           #   ParseCompare (two sides, the merge base), Ahead (commits each way)
     textio/               # Reading/writing files, line endings, binary detection, atomic writes
@@ -309,27 +317,27 @@ DirEntries(ctx) ([]dirdiff.Entry, error)  // dirdiff: waits for the comparison
 DirProgress(ctx) (dirdiff.Snapshot, error) // dirdiff: files found / compared so far, done
 DirStats(ctx) (dirdiff.StatsBatch, error) // dirdiff: line counts computed since the last call
 OpenEntry(ctx, path string) error         // dirdiff: open a file in a child diff window
-Conflicts(ctx) (session.ConflictList, error) // resolve: re-read Git; Open = files in merge windows
-AcceptSide(ctx, paths, side string) (session.ConflictList, error) // resolve: side "yours" | "theirs"; refused for files in merge windows, open or still opening (reserve); while it runs their merge windows cannot open (errAccepting)
-MergeCounts(ctx, path) (session.MergeCounts, error) // resolve: conflicts / non-conflicting, for the panel
+Conflicts(ctx) (conflicts.ConflictList, error) // resolve: re-read Git; Open = files in merge windows
+AcceptSide(ctx, paths, side string) (conflicts.ConflictList, error) // resolve: side "yours" | "theirs"; refused for files in merge windows, open or still opening (reserve); while it runs their merge windows cannot open (errAccepting)
+MergeCounts(ctx, path) (conflicts.MergeCounts, error) // resolve: conflicts / non-conflicting, for the panel
 Edited(ctx, paths) ([]string, error)      // resolve: those edited since Git stopped
 OpenMerge(ctx, path) error                // resolve: merge window (child key "merge:"+path), or focus it
 ShowChanges(ctx, path) error              // resolve: modify/delete diff window ("changes:"+path)
-ShowCommit(ctx) (session.CommitView, error) // show: the header: message, refs, parents
-CommitChanges(ctx, parent int) ([]session.FileChange, error) // show: the files against parent (0-based)
+ShowCommit(ctx) (history.CommitView, error) // show: the header: message, refs, parents
+CommitChanges(ctx, parent int) ([]history.FileChange, error) // show: the files against parent (0-based)
 OpenCommitFile(ctx, parent int, path string) error // show: read-only diff window ("commit:<parent>:<path>")
-LogInfo(ctx) (session.LogInfo, error)     // log: the range as typed, PATH limits, -n
-Commits(ctx, offset, n int) (session.CommitPage, error) // log: a page of commits, the total when known
+LogInfo(ctx) (history.LogInfo, error)     // log: the range as typed, PATH limits, -n
+Commits(ctx, offset, n int) (history.CommitPage, error) // log: a page of commits, the total when known
 LogCount(ctx) (int, error)                // log: waits for the background count
-LogCommit(ctx, hash string) (session.CommitView, error) // log: a listed commit's header
-LogChanges(ctx, hash string, parent int) ([]session.FileChange, error) // log: its files
+LogCommit(ctx, hash string) (history.CommitView, error) // log: a listed commit's header
+LogChanges(ctx, hash string, parent int) ([]history.FileChange, error) // log: its files
 OpenLogFile(ctx, hash string, parent int, path string) error // log: read-only diff ("logfile:<hash>:<parent>:<path>")
 OpenLogShow(ctx, hash string) error       // log: the commit in a Show window ("show:<hash>")
 LogRowCopyChoices(ctx, hash, path string) ([]session.CopyChoice, error) // log: a file of a listed commit
 RefreshLog(ctx) error                     // log: F5, resolve the range again
-RevCompareInfo(ctx) (session.RevCompareInfo, error) // compare: both sides, merge base, counts so far
-RevCounts(ctx) (session.RevCounts, error) // compare: waits for the background counts
-RevChanges(ctx) ([]session.FileChange, error) // compare: the files that differ
+RevCompareInfo(ctx) (history.RevCompareInfo, error) // compare: both sides, merge base, counts so far
+RevCounts(ctx) (history.RevCounts, error) // compare: waits for the background counts
+RevChanges(ctx) ([]history.FileChange, error) // compare: the files that differ
 OpenRevFile(ctx, path string) error       // compare: read-only diff ("compare:<path>"), next file works
 OpenRevLog(ctx, which string) error       // compare: "ahead" | "behind" → log window ("log:A..B" / "log:B..A")
 ReloadRevCompare(ctx) error               // compare: F5, resolve the names again
@@ -399,7 +407,7 @@ reads text only. After a save from a child keyed `entry:<path>` (not
 untied), `Windows` emits `mergediff:entry-saved:<parent>` and the list calls
 `DirRecheck`.
 
-**Copy path in a Show window** (`gitFile` in `session/show.go`): a file
+**Copy path in a Show window** (`gitFile` in `session/history/show.go`): a file
 window of a commit has no file on disk, so its menu is `name`, `repo` (the
 path in the repository at that revision) and `revision` (`<short>:<path>`,
 the form `git show` takes), no `common` and no `full`; the old side of a
@@ -407,7 +415,7 @@ rename gives the old path and an absent side (before an add, after a
 delete) keeps the name and disables the rest ("the file does not exist on
 this side"). `RowCopyChoices` gives the same three for a listed file.
 
-**Resolve sessions** (`session.StartResolve`, `internal/session/resolve.go`):
+**Resolve sessions** (`conflicts.StartResolve`, `internal/session/conflicts/resolve.go`):
 a `ResolveSession` holds the `gitconflict.Repo`, the `PATH` limits and the
 rows. Every `Conflicts` call re-runs `ls-files --unmerged`: rows listed
 before stay (no longer unmerged = `Resolved`), new ones are added.
@@ -419,7 +427,7 @@ opens or closes, `Windows` emits `mergediff:conflicts-changed:<parent>` and
 the list refreshes (locks, resolved rows). The main window's exit code is
 asked from Git when it closes (`ResolveSession.ExitCode`).
 
-**Show sessions** (`session.StartShow`, `internal/session/show.go`): the
+**Show sessions** (`history.StartShow`, `internal/session/history/show.go`): the
 revision (default `HEAD`) is resolved once to a full hash, so the window
 never shows a moving target. A `ShowSession` computes each parent's file list
 once (`githistory.Changes`, `RootChanges` for a commit with no parent) and
@@ -435,7 +443,7 @@ missing side), titled `<path> · <short>`. A merge commit is compared with
 its first parent unless the window asks for another; there is no combined
 diff.
 
-**Log sessions** (`session.StartLog`, `internal/session/log.go`): the range
+**Log sessions** (`history.StartLog`, `internal/session/history/log.go`): the range
 is resolved to full hashes (`githistory.ParseRange`: `A..B` excludes A,
 `A...B` excludes `merge-base --all`; an unborn `HEAD` is `ErrNoCommitsYet`)
 and read a page at a time (`Commits`, `log -z --skip --max-count`), at most
@@ -450,7 +458,7 @@ panel's files change with the selected commit); its `show:` windows do,
 inside themselves. Closing the log closes both, and a Show window's own
 file windows with it (closing is transitive).
 
-**Compare sessions** (`session.StartRevCompare`, `internal/session/revcompare.go`):
+**Compare sessions** (`history.StartRevCompare`, `internal/session/history/revcompare.go`):
 the two names (an omitted side is `HEAD`) are resolved by
 `githistory.ParseCompare`; for `A...B` the left side is the first merge base
 Git gives (`MultipleBases` when there are several), none is `ErrNoMergeBase`.

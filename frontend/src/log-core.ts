@@ -2,11 +2,8 @@
 // top bar's texts, the commit filter over the commits loaded so far, the
 // rows' relative dates and the commit copy menu.
 
-import type {
-  CommitRow,
-  CopyChoice,
-  LogInfo,
-} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CommitRow, LogInfo } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { refLabel } from "./show-core.ts";
 
 /** Commits asked for at a time, and at most (Load all); session.LogPageSize, LogLoadAllCap. */

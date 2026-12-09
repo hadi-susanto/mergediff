@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { RefKind } from "../bindings/github.com/hadi-susanto/mergediff/internal/githistory/models";
-import type { CommitRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CommitRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import {
   commitCopyChoices,
   commitMatches,

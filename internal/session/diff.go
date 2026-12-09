@@ -32,6 +32,12 @@ type ReadOnlyDiffSession struct {
 	choices func(side int) []CopyChoice
 }
 
+// NewReadOnlyDiff is a read-only diff showing view; choices lists the copy
+// choices of a pane (0 left, 1 right).
+func NewReadOnlyDiff(view View, choices func(side int) []CopyChoice) *ReadOnlyDiffSession {
+	return &ReadOnlyDiffSession{view: view, choices: choices}
+}
+
 // View returns what the frontend shows.
 func (s *ReadOnlyDiffSession) View() View { return s.view }
 
@@ -137,7 +143,7 @@ func loadPair(left, right, title, name string) (*DiffSession, error) {
 			Mode:  Diff,
 			Paths: []string{left, right},
 			Title: title,
-			Text:  diffTexts(l.Text, r.Text, detect(name, r.Text, l.Text), textio.DetectEOL(r, l)),
+			Text:  DiffTexts(l.Text, r.Text, Detect(name, r.Text, l.Text), textio.DetectEOL(r, l)),
 		},
 		sides: sides,
 	}

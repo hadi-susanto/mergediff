@@ -3,7 +3,7 @@ package command
 import (
 	"github.com/hadi-susanto/mergediff/internal/cliargs"
 	"github.com/hadi-susanto/mergediff/internal/githistory"
-	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/history"
 )
 
 // Compare is "mergediff compare": the files that differ between two Git
@@ -98,7 +98,7 @@ func (c Compare) Run(env Env) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
-	sess, err := session.StartRevCompare(cwd, c.a, c.b, c.threeDot, c.paths)
+	sess, err := history.StartRevCompare(cwd, c.a, c.b, c.threeDot, c.paths)
 	if err != nil {
 		return ExitError, err
 	}

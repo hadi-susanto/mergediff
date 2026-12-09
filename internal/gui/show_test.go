@@ -6,15 +6,16 @@ import (
 	"testing"
 
 	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/history"
 	"github.com/hadi-susanto/mergediff/internal/testrepo"
 )
 
 // showWindows opens a Show window on History's "change" commit (tag v1) as
 // the main window, and gives it its files as the order to move through.
-func showWindows(t *testing.T) (w *Windows, created map[string]*fakeWindow, list *window, files []session.FileChange, h *testrepo.HistoryRepo) {
+func showWindows(t *testing.T) (w *Windows, created map[string]*fakeWindow, list *window, files []history.FileChange, h *testrepo.HistoryRepo) {
 	t.Helper()
 	h = testrepo.History(t)
-	sess, err := session.StartShow(h.Dir, "v1", nil)
+	sess, err := history.StartShow(h.Dir, "v1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

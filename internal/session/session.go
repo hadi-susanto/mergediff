@@ -53,9 +53,9 @@ type Session interface {
 // The process exit codes ExitCode returns (as in internal/command, which
 // imports this package).
 const (
-	exitOK     = 0
-	exitCancel = 1
-	exitError  = 2
+	ExitOK     = 0
+	ExitCancel = 1
+	ExitError  = 2
 )
 
 // ErrCannotOpen is returned for a file that cannot be shown as a text diff
@@ -85,8 +85,8 @@ func diffChunks(left, right string) []merge.Chunk {
 	return nonNil(merge.Merge(ll, ll, rl))
 }
 
-// diffTexts are the panes of a diff of LEFT and RIGHT (LF text).
-func diffTexts(left, right, language string, eol textio.EOL) *Texts {
+// DiffTexts are the panes of a diff of LEFT and RIGHT (LF text).
+func DiffTexts(left, right, language string, eol textio.EOL) *Texts {
 	return &Texts{Left: left, Right: right, Chunks: diffChunks(left, right), Language: language, EOL: eol.Name()}
 }
 
@@ -180,8 +180,8 @@ func DetectLanguage(path, text string) string {
 	return ""
 }
 
-// detect is DetectLanguage on path with the first text that tells.
-func detect(path string, texts ...string) string {
+// Detect is DetectLanguage on path with the first text that tells.
+func Detect(path string, texts ...string) string {
 	if lang := Language(path); lang != "" {
 		return lang
 	}

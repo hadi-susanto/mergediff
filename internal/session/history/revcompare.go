@@ -1,4 +1,4 @@
-package session
+package history
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hadi-susanto/mergediff/internal/githistory"
+	"github.com/hadi-susanto/mergediff/internal/session"
 )
 
 // nameMax is the longest revision name shown whole; longer ones are
@@ -18,7 +19,7 @@ const nameMax = 40
 // files that differ between them, and how many commits each has that the
 // other has not. F5 (Reload) resolves the names again.
 type RevCompareSession struct {
-	view     View
+	view     session.View
 	repo     *githistory.Repo
 	a, b     string // as typed ("HEAD" for an omitted side)
 	threeDot bool
@@ -100,8 +101,8 @@ func StartRevCompare(dir, a, b string, threeDot bool, paths []string) (*RevCompa
 		b = "HEAD"
 	}
 	s := &RevCompareSession{repo: repo, a: a, b: b, threeDot: threeDot, specs: specs}
-	s.view = View{
-		Mode:  RevCompare,
+	s.view = session.View{
+		Mode:  session.RevCompare,
 		Paths: []string{repo.Top},
 		Title: "Compare " + middleEllipsis(a, nameMax) + " ↔ " + middleEllipsis(b, nameMax) + " · " + repo.Name(),
 	}
@@ -114,7 +115,7 @@ func StartRevCompare(dir, a, b string, threeDot bool, paths []string) (*RevCompa
 }
 
 // View returns what the frontend shows.
-func (s *RevCompareSession) View() View { return s.view }
+func (s *RevCompareSession) View() session.View { return s.view }
 
 // ExitCode: closing the window ends normally.
 func (s *RevCompareSession) ExitCode(code int, quit bool) int { return code }
@@ -247,7 +248,7 @@ func (s *RevCompareSession) Changes() []FileChange {
 
 // OpenFile loads the listed file at path on both sides as a read-only diff,
 // as ShowSession.OpenFile.
-func (s *RevCompareSession) OpenFile(path string) (*ReadOnlyDiffSession, error) {
+func (s *RevCompareSession) OpenFile(path string) (*session.ReadOnlyDiffSession, error) {
 	s.mu.Lock()
 	c, raw, files := s.c, s.raw, s.files
 	s.mu.Unlock()
@@ -266,7 +267,7 @@ func (s *RevCompareSession) OpenFile(path string) (*ReadOnlyDiffSession, error) 
 
 // RowCopyChoices lists the copy choices for the listed file at path: its
 // name, its path in the repository and its path at B (by its short hash).
-func (s *RevCompareSession) RowCopyChoices(p string) ([]CopyChoice, error) {
+func (s *RevCompareSession) RowCopyChoices(p string) ([]session.CopyChoice, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, f := range s.files {

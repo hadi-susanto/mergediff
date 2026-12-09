@@ -3,7 +3,7 @@ package command
 import (
 	"github.com/hadi-susanto/mergediff/internal/cliargs"
 	"github.com/hadi-susanto/mergediff/internal/githistory"
-	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/history"
 )
 
 // Show is "mergediff show": one Git commit of the repository containing the
@@ -80,7 +80,7 @@ func (s Show) Run(env Env) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
-	sess, err := session.StartShow(cwd, s.rev, s.paths)
+	sess, err := history.StartShow(cwd, s.rev, s.paths)
 	if err != nil {
 		return ExitError, err
 	}

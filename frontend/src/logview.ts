@@ -5,14 +5,8 @@
 // a commit in a Show window of its own (Backend.OpenLogShow). Next file does
 // not apply to the log's file windows: their list changes with the commit.
 
-import type {
-  CommitPage,
-  CommitRow,
-  CommitView,
-  CopyChoice,
-  FileChange,
-  LogInfo,
-} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CommitPage, CommitRow, CommitView, FileChange, LogInfo } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { makeChangeList, newShowFilter } from "./changelist.ts";
 import { CommitList } from "./commitlist.ts";
 import { renderCommitHeader } from "./commitpanel.ts";

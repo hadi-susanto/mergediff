@@ -4,11 +4,8 @@
 // before and after the commit in a read-only diff window (Backend.OpenCommitFile).
 
 import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
-import type {
-  CommitView,
-  CopyChoice,
-  FileChange,
-} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CommitView, FileChange } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { makeChangeList, newShowFilter } from "./changelist.ts";
 import { renderCommitHeader } from "./commitpanel.ts";
 import { showError } from "./dialogs.ts";

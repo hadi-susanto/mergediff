@@ -6,7 +6,8 @@
 
 import type { Operation } from "../bindings/github.com/hadi-susanto/mergediff/internal/gitconflict/models";
 import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
-import type { CopyChoice, MergeCounts } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { MergeCounts } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/conflicts/models";
 import { confirmDialog, showError } from "./dialogs.ts";
 import { foldGroup, middleEllipsis, type GroupItem } from "./filelist-core.ts";
 import { FileList, groupHeader, renderPath, type Column } from "./filelist.ts";

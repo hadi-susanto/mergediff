@@ -11,6 +11,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/conflicts"
 )
 
 // windowHandle is the part of a Wails window the registry uses. Tests fake it.
@@ -281,17 +282,17 @@ var errMergeOpen = errors.New("its merge window is open; save or cancel it first
 // acceptSide resolves paths from window parent's resolve session, unless
 // one of them is open (or opening) in a merge window.
 // While it runs, those files' merge windows cannot open (errAccepting).
-func (w *Windows) acceptSide(parent string, win *window, paths []string, side string) (session.ConflictList, error) {
+func (w *Windows) acceptSide(parent string, win *window, paths []string, side string) (conflicts.ConflictList, error) {
 	w.mu.Lock()
 	for _, p := range paths {
 		k := childKey{parent, mergeKey(p)}
 		if w.childLocked(parent, k.key) != nil || w.opening[k] > 0 {
 			w.mu.Unlock()
-			return session.ConflictList{}, fmt.Errorf("%s: %w", p, errMergeOpen)
+			return conflicts.ConflictList{}, fmt.Errorf("%s: %w", p, errMergeOpen)
 		}
 		if w.accepting[k] {
 			w.mu.Unlock()
-			return session.ConflictList{}, fmt.Errorf("%s: %w", p, errAccepting)
+			return conflicts.ConflictList{}, fmt.Errorf("%s: %w", p, errAccepting)
 		}
 	}
 	for _, p := range paths {
@@ -305,9 +306,9 @@ func (w *Windows) acceptSide(parent string, win *window, paths []string, side st
 		}
 		w.mu.Unlock()
 	}()
-	res, err := as[*session.ResolveSession](win, "AcceptSide")
+	res, err := as[*conflicts.ResolveSession](win, "AcceptSide")
 	if err != nil {
-		return session.ConflictList{}, err
+		return conflicts.ConflictList{}, err
 	}
 	return res.Accept(paths, side)
 }

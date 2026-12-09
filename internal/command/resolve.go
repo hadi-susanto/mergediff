@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/hadi-susanto/mergediff/internal/cliargs"
-	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/conflicts"
 )
 
 // Resolve is "mergediff resolve": the Conflicts window for the Git working
@@ -69,8 +69,8 @@ func (r Resolve) Run(env Env) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
-	sess, err := session.StartResolve(cwd, r.paths, r.autoApply)
-	if errors.Is(err, session.ErrNoConflicts) {
+	sess, err := conflicts.StartResolve(cwd, r.paths, r.autoApply)
+	if errors.Is(err, conflicts.ErrNoConflicts) {
 		fmt.Fprintf(env.Stdout, "mergediff: %v\n", err)
 		return ExitOK, nil
 	}

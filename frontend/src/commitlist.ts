@@ -4,7 +4,7 @@
 // The focus stays on the list; the selected row is announced through
 // aria-activedescendant, as in filelist.ts.
 
-import type { CommitRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CommitRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { el } from "./dom.ts";
 import { scrollToShow, visibleWindow } from "./filelist-core.ts";
 import { isDoubleClick } from "./filelist.ts";

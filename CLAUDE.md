@@ -57,7 +57,9 @@ internal/
   gitexec/      # running git (one runner, errors, version, the working tree), shared by gitconflict and githistory
   gitconflict/  # Git access for `resolve`
   githistory/   # read-only Git history for `show`, `log` and `compare`: a commit, a range, two revisions, two trees' changes, a file at a revision
-  session/      # what a window shows: Session interface, one type per kind of window
+  session/      # what a window shows: Session interface, one type per kind of window (no Git imports)
+    history/    # the Git history windows (show, log, compare)
+    conflicts/  # the Conflicts window (resolve)
   gui/          # the window layer, the only internal package importing Wails
   testrepo/     # tests only: a Git repository stopped by a conflicted merge
 frontend/src/   # vanilla TS views + DOM-free logic modules (*.test.ts next to them), styles.css

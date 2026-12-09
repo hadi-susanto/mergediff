@@ -3,7 +3,7 @@
 // merge, the parent picker. Shared by the Show window (in its toolbar) and
 // the Log window (above its file list).
 
-import type { CommitView } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CommitView } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { showError } from "./dialogs.ts";
 import { el } from "./dom.ts";
 import { showNotice } from "./notice.ts";

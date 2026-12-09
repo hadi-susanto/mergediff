@@ -1,4 +1,4 @@
-package session
+package conflicts
 
 import (
 	"errors"
@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/hadi-susanto/mergediff/internal/gitexec"
+	"github.com/hadi-susanto/mergediff/internal/session"
 
 	"github.com/hadi-susanto/mergediff/internal/gitconflict"
 )
@@ -100,7 +101,7 @@ func TestStartResolveListsAndRefreshes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.view.Mode != Resolve || s.view.Title != "Resolve conflicts · "+filepath.Base(dir) || len(s.view.Paths) != 1 {
+	if s.view.Mode != session.Resolve || s.view.Title != "Resolve conflicts · "+filepath.Base(dir) || len(s.view.Paths) != 1 {
 		t.Fatalf("session = %+v", s)
 	}
 	list, err := s.Conflicts()
@@ -245,17 +246,17 @@ func TestMerge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.view.Mode != Merge || m.view.Merge.Base != "one\ntwo\nthree\n" || m.view.Text.Left != "one\nTWO main\nthree\nfour\n" || m.view.Text.Right != "one\nTWO feature\nthree\n" {
+	if m.View().Mode != session.Merge || m.View().Merge.Base != "one\ntwo\nthree\n" || m.View().Text.Left != "one\nTWO main\nthree\nfour\n" || m.View().Text.Right != "one\nTWO feature\nthree\n" {
 		t.Fatalf("texts: %+v", m)
 	}
-	if m.view.Merge.InitialResult != m.view.Merge.Base || m.view.Merge.AutoApplied {
+	if m.View().Merge.InitialResult != m.View().Merge.Base || m.View().Merge.AutoApplied {
 		t.Errorf("initial result should be base without --auto-apply")
 	}
-	if m.view.Text.LeftLabel != "main" || m.view.Text.RightLabel != "feature" {
-		t.Errorf("labels = %q, %q; want main, feature", m.view.Text.LeftLabel, m.view.Text.RightLabel)
+	if m.View().Text.LeftLabel != "main" || m.View().Text.RightLabel != "feature" {
+		t.Errorf("labels = %q, %q; want main, feature", m.View().Text.LeftLabel, m.View().Text.RightLabel)
 	}
-	if m.view.Title != "a.txt" || m.view.Text.Language != "" {
-		t.Errorf("title %q language %q", m.view.Title, m.view.Text.Language)
+	if m.View().Title != "a.txt" || m.View().Text.Language != "" {
+		t.Errorf("title %q language %q", m.View().Title, m.View().Text.Language)
 	}
 	if err := m.Save("one\nmerged\nthree\n", false); err != nil {
 		t.Fatal(err)
@@ -269,7 +270,7 @@ func TestMerge(t *testing.T) {
 	if _, err := s.Merge("a.txt"); !errors.Is(err, ErrNotConflicted) {
 		t.Errorf("merge of a resolved file: %v, want ErrNotConflicted", err)
 	}
-	if _, err := s.Merge("b.txt"); !errors.Is(err, ErrCannotOpen) {
+	if _, err := s.Merge("b.txt"); !errors.Is(err, session.ErrCannotOpen) {
 		t.Errorf("merge of modify/delete: %v, want ErrCannotOpen", err)
 	}
 
@@ -278,8 +279,8 @@ func TestMerge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.view.Text.EOL != "CRLF" || strings.Contains(c.view.Text.Left, "\r") {
-		t.Errorf("EOL %s, local %q", c.view.Text.EOL, c.view.Text.Left)
+	if c.View().Text.EOL != "CRLF" || strings.Contains(c.View().Text.Left, "\r") {
+		t.Errorf("EOL %s, local %q", c.View().Text.EOL, c.View().Text.Left)
 	}
 	if err := c.Save("a merged\nb\n", false); err != nil {
 		t.Fatal(err)
@@ -300,8 +301,8 @@ func TestMerge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !m2.view.Merge.AutoApplied || m2.view.Merge.InitialResult != "one\ntwo\nthree\nfour\n" {
-		t.Errorf("auto-applied initial result = %q", m2.view.Merge.InitialResult)
+	if !m2.View().Merge.AutoApplied || m2.View().Merge.InitialResult != "one\ntwo\nthree\nfour\n" {
+		t.Errorf("auto-applied initial result = %q", m2.View().Merge.InitialResult)
 	}
 }
 
@@ -323,20 +324,20 @@ func TestChanges(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", tc.path, err)
 		}
-		if d.view.Mode != Diff || d.view.Text.Left != "base\n" || d.view.Text.Right != tc.remote {
-			t.Errorf("%s: local %q remote %q", tc.path, d.view.Text.Left, d.view.Text.Right)
+		if d.View().Mode != session.Diff || d.View().Text.Left != "base\n" || d.View().Text.Right != tc.remote {
+			t.Errorf("%s: local %q remote %q", tc.path, d.View().Text.Left, d.View().Text.Right)
 		}
-		if d.view.Text.LeftLabel != "Base" || d.view.Text.RightLabel != tc.label {
-			t.Errorf("%s: labels %q, %q", tc.path, d.view.Text.LeftLabel, d.view.Text.RightLabel)
+		if d.View().Text.LeftLabel != "Base" || d.View().Text.RightLabel != tc.label {
+			t.Errorf("%s: labels %q, %q", tc.path, d.View().Text.LeftLabel, d.View().Text.RightLabel)
 		}
-		if len(d.view.Text.Chunks) == 0 {
+		if len(d.View().Text.Chunks) == 0 {
 			t.Errorf("%s: no chunks", tc.path)
 		}
-		if d.view.Text.Editable || d.view.Text.LeftSaveable || d.view.Text.RightSaveable {
-			t.Errorf("%s: Show changes must be read-only: %+v", tc.path, d.view.Text)
+		if d.View().Text.Editable || d.View().Text.LeftSaveable || d.View().Text.RightSaveable {
+			t.Errorf("%s: Show changes must be read-only: %+v", tc.path, d.View().Text)
 		}
 	}
-	if _, err := s.Changes("both.txt"); !errors.Is(err, ErrCannotOpen) {
+	if _, err := s.Changes("both.txt"); !errors.Is(err, session.ErrCannotOpen) {
 		t.Errorf("changes of a text conflict: %v, want ErrCannotOpen", err)
 	}
 	if out := gitIn(t, dir, "status", "--porcelain"); !strings.Contains(out, "UD theirs-deleted.txt") {
@@ -362,10 +363,10 @@ func TestEdited(t *testing.T) {
 	if got, err := s.Edited([]string{"a.txt", "b.txt"}); err != nil || len(got) != 1 || got[0] != "b.txt" {
 		t.Errorf("after editing b.txt: %v, %v", got, err)
 	}
-	if m, err := s.Merge("b.txt"); err != nil || !m.view.Merge.EditedOnDisk {
+	if m, err := s.Merge("b.txt"); err != nil || !m.View().Merge.EditedOnDisk {
 		t.Errorf("merge of an edited file: EditedOnDisk false (%v)", err)
 	}
-	if m, err := s.Merge("a.txt"); err != nil || m.view.Merge.EditedOnDisk {
+	if m, err := s.Merge("a.txt"); err != nil || m.View().Merge.EditedOnDisk {
 		t.Errorf("merge of an untouched file: EditedOnDisk true (%v)", err)
 	}
 }
@@ -414,7 +415,7 @@ func TestResolveMergeChangedOnDisk(t *testing.T) {
 	if err := os.WriteFile(file, []byte("edited in an IDE\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Save("merged\n", false); !errors.Is(err, ErrChangedOnDisk) {
+	if err := m.Save("merged\n", false); !errors.Is(err, session.ErrChangedOnDisk) {
 		t.Fatalf("save over an edit = %v, want ErrChangedOnDisk", err)
 	}
 	if got, _ := os.ReadFile(file); string(got) != "edited in an IDE\n" {

@@ -1,10 +1,7 @@
 // DOM-free logic of the compare window (compareview.ts): the texts of its
 // header, its count links and its revision chips.
 
-import type {
-  RevCompareInfo,
-  RevSide,
-} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { RevCompareInfo, RevSide } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { middleEllipsis } from "./filelist-core.ts";
 
 /** The longest revision name shown whole (as the backend's nameMax). */

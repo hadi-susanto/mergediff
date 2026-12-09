@@ -10,6 +10,8 @@ import (
 	"github.com/hadi-susanto/mergediff/internal/dirdiff"
 	"github.com/hadi-susanto/mergediff/internal/merge"
 	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/conflicts"
+	"github.com/hadi-susanto/mergediff/internal/session/history"
 )
 
 // errWrongMode is returned for a bound call the calling window's kind of
@@ -98,14 +100,14 @@ func (w *Windows) OpenEntry(ctx context.Context, path string) error {
 
 // Conflicts re-reads the calling window's conflicts (mergediff resolve).
 // Open lists the files it has open in merge windows.
-func (w *Windows) Conflicts(ctx context.Context) (session.ConflictList, error) {
+func (w *Windows) Conflicts(ctx context.Context) (conflicts.ConflictList, error) {
 	name, win, err := w.callerName(ctx)
 	if err != nil {
-		return session.ConflictList{}, err
+		return conflicts.ConflictList{}, err
 	}
-	res, err := as[*session.ResolveSession](win, "Conflicts")
+	res, err := as[*conflicts.ResolveSession](win, "Conflicts")
 	if err != nil {
-		return session.ConflictList{}, err
+		return conflicts.ConflictList{}, err
 	}
 	list, err := res.Conflicts()
 	list.Open = w.openMerges(name, false)
@@ -124,10 +126,10 @@ func (w *Windows) OpenMerge(ctx context.Context, path string) error {
 
 // ShowCommit returns the header of the commit the calling Show window lists:
 // its message, refs and parents.
-func (w *Windows) ShowCommit(ctx context.Context) (session.CommitView, error) {
-	show, err := callerAs[*session.ShowSession](w, ctx, "ShowCommit")
+func (w *Windows) ShowCommit(ctx context.Context) (history.CommitView, error) {
+	show, err := callerAs[*history.ShowSession](w, ctx, "ShowCommit")
 	if err != nil {
-		return session.CommitView{}, err
+		return history.CommitView{}, err
 	}
 	return show.Commit()
 }
@@ -135,8 +137,8 @@ func (w *Windows) ShowCommit(ctx context.Context) (session.CommitView, error) {
 // CommitChanges returns the files the calling Show window's commit changed
 // against its parent number parent (0-based; a root commit has one, the
 // empty tree).
-func (w *Windows) CommitChanges(ctx context.Context, parent int) ([]session.FileChange, error) {
-	show, err := callerAs[*session.ShowSession](w, ctx, "CommitChanges")
+func (w *Windows) CommitChanges(ctx context.Context, parent int) ([]history.FileChange, error) {
+	show, err := callerAs[*history.ShowSession](w, ctx, "CommitChanges")
 	if err != nil {
 		return nil, err
 	}
@@ -156,20 +158,20 @@ func (w *Windows) OpenCommitFile(ctx context.Context, parent int, path string) e
 
 // LogInfo returns the calling Log window's range as typed, its PATH limits
 // and its -n limit.
-func (w *Windows) LogInfo(ctx context.Context) (session.LogInfo, error) {
-	log, err := callerAs[*session.LogSession](w, ctx, "LogInfo")
+func (w *Windows) LogInfo(ctx context.Context) (history.LogInfo, error) {
+	log, err := callerAs[*history.LogSession](w, ctx, "LogInfo")
 	if err != nil {
-		return session.LogInfo{}, err
+		return history.LogInfo{}, err
 	}
 	return log.Info(), nil
 }
 
 // Commits returns up to n commits of the calling Log window's list from
 // offset, with the total when it is known.
-func (w *Windows) Commits(ctx context.Context, offset, n int) (session.CommitPage, error) {
-	log, err := callerAs[*session.LogSession](w, ctx, "Commits")
+func (w *Windows) Commits(ctx context.Context, offset, n int) (history.CommitPage, error) {
+	log, err := callerAs[*history.LogSession](w, ctx, "Commits")
 	if err != nil {
-		return session.CommitPage{}, err
+		return history.CommitPage{}, err
 	}
 	return log.Commits(offset, n)
 }
@@ -177,7 +179,7 @@ func (w *Windows) Commits(ctx context.Context, offset, n int) (session.CommitPag
 // LogCount waits for the number of commits in the calling Log window's range
 // (counted in the background) and returns it.
 func (w *Windows) LogCount(ctx context.Context) (int, error) {
-	log, err := callerAs[*session.LogSession](w, ctx, "LogCount")
+	log, err := callerAs[*history.LogSession](w, ctx, "LogCount")
 	if err != nil {
 		return 0, err
 	}
@@ -185,18 +187,18 @@ func (w *Windows) LogCount(ctx context.Context) (int, error) {
 }
 
 // LogCommit returns the header of a commit the calling Log window lists.
-func (w *Windows) LogCommit(ctx context.Context, hash string) (session.CommitView, error) {
-	log, err := callerAs[*session.LogSession](w, ctx, "LogCommit")
+func (w *Windows) LogCommit(ctx context.Context, hash string) (history.CommitView, error) {
+	log, err := callerAs[*history.LogSession](w, ctx, "LogCommit")
 	if err != nil {
-		return session.CommitView{}, err
+		return history.CommitView{}, err
 	}
 	return log.Commit(hash)
 }
 
 // LogChanges returns the files a commit the calling Log window lists changed
 // against its parent number parent (0-based).
-func (w *Windows) LogChanges(ctx context.Context, hash string, parent int) ([]session.FileChange, error) {
-	log, err := callerAs[*session.LogSession](w, ctx, "LogChanges")
+func (w *Windows) LogChanges(ctx context.Context, hash string, parent int) ([]history.FileChange, error) {
+	log, err := callerAs[*history.LogSession](w, ctx, "LogChanges")
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +228,7 @@ func (w *Windows) OpenLogShow(ctx context.Context, hash string) error {
 // LogRowCopyChoices lists the ways to copy the path of a file of a commit
 // the calling Log window lists.
 func (w *Windows) LogRowCopyChoices(ctx context.Context, hash, path string) ([]session.CopyChoice, error) {
-	log, err := callerAs[*session.LogSession](w, ctx, "LogRowCopyChoices")
+	log, err := callerAs[*history.LogSession](w, ctx, "LogRowCopyChoices")
 	if err != nil {
 		return nil, err
 	}
@@ -236,7 +238,7 @@ func (w *Windows) LogRowCopyChoices(ctx context.Context, hash, path string) ([]s
 // RefreshLog resolves the calling Log window's range again and drops what it
 // read (F5): new commits show.
 func (w *Windows) RefreshLog(ctx context.Context) error {
-	log, err := callerAs[*session.LogSession](w, ctx, "RefreshLog")
+	log, err := callerAs[*history.LogSession](w, ctx, "RefreshLog")
 	if err != nil {
 		return err
 	}
@@ -245,27 +247,27 @@ func (w *Windows) RefreshLog(ctx context.Context) error {
 
 // RevCompareInfo returns the calling compare window's header: both
 // revisions, the merge base and the commit counts so far.
-func (w *Windows) RevCompareInfo(ctx context.Context) (session.RevCompareInfo, error) {
-	cmp, err := callerAs[*session.RevCompareSession](w, ctx, "RevCompareInfo")
+func (w *Windows) RevCompareInfo(ctx context.Context) (history.RevCompareInfo, error) {
+	cmp, err := callerAs[*history.RevCompareSession](w, ctx, "RevCompareInfo")
 	if err != nil {
-		return session.RevCompareInfo{}, err
+		return history.RevCompareInfo{}, err
 	}
 	return cmp.Info(), nil
 }
 
 // RevCounts waits for the calling compare window's commit counts.
-func (w *Windows) RevCounts(ctx context.Context) (session.RevCounts, error) {
-	cmp, err := callerAs[*session.RevCompareSession](w, ctx, "RevCounts")
+func (w *Windows) RevCounts(ctx context.Context) (history.RevCounts, error) {
+	cmp, err := callerAs[*history.RevCompareSession](w, ctx, "RevCounts")
 	if err != nil {
-		return session.RevCounts{}, err
+		return history.RevCounts{}, err
 	}
 	return cmp.Counts()
 }
 
 // RevChanges returns the files that differ between the calling compare
 // window's revisions.
-func (w *Windows) RevChanges(ctx context.Context) ([]session.FileChange, error) {
-	cmp, err := callerAs[*session.RevCompareSession](w, ctx, "RevChanges")
+func (w *Windows) RevChanges(ctx context.Context) ([]history.FileChange, error) {
+	cmp, err := callerAs[*history.RevCompareSession](w, ctx, "RevChanges")
 	if err != nil {
 		return nil, err
 	}
@@ -295,7 +297,7 @@ func (w *Windows) OpenRevLog(ctx context.Context, which string) error {
 // ReloadRevCompare resolves the calling compare window's names again and
 // reads its list and counts again (F5).
 func (w *Windows) ReloadRevCompare(ctx context.Context) error {
-	cmp, err := callerAs[*session.RevCompareSession](w, ctx, "ReloadRevCompare")
+	cmp, err := callerAs[*history.RevCompareSession](w, ctx, "ReloadRevCompare")
 	if err != nil {
 		return err
 	}
@@ -357,10 +359,10 @@ func (w *Windows) SetDirty(ctx context.Context, dirty bool) error {
 // AcceptSide resolves the calling window's conflicts at paths by taking
 // side ("yours" or "theirs"; others are refused), and returns the
 // refreshed list. Files open in a merge window are refused.
-func (w *Windows) AcceptSide(ctx context.Context, paths []string, side string) (session.ConflictList, error) {
+func (w *Windows) AcceptSide(ctx context.Context, paths []string, side string) (conflicts.ConflictList, error) {
 	name, win, err := w.callerName(ctx)
 	if err != nil {
-		return session.ConflictList{}, err
+		return conflicts.ConflictList{}, err
 	}
 	list, err := w.acceptSide(name, win, paths, side)
 	list.Open = w.openMerges(name, false)
@@ -369,10 +371,10 @@ func (w *Windows) AcceptSide(ctx context.Context, paths []string, side string) (
 
 // MergeCounts counts the conflicts and non-conflicting changes of a text
 // conflict of the calling window, for its side panel.
-func (w *Windows) MergeCounts(ctx context.Context, path string) (session.MergeCounts, error) {
-	res, err := callerAs[*session.ResolveSession](w, ctx, "MergeCounts")
+func (w *Windows) MergeCounts(ctx context.Context, path string) (conflicts.MergeCounts, error) {
+	res, err := callerAs[*conflicts.ResolveSession](w, ctx, "MergeCounts")
 	if err != nil {
-		return session.MergeCounts{}, err
+		return conflicts.MergeCounts{}, err
 	}
 	return res.MergeCounts(path)
 }
@@ -380,7 +382,7 @@ func (w *Windows) MergeCounts(ctx context.Context, path string) (session.MergeCo
 // Edited returns those of paths (conflicts of the calling window) whose
 // working-tree file was edited since Git stopped.
 func (w *Windows) Edited(ctx context.Context, paths []string) ([]string, error) {
-	res, err := callerAs[*session.ResolveSession](w, ctx, "Edited")
+	res, err := callerAs[*conflicts.ResolveSession](w, ctx, "Edited")
 	if err != nil {
 		return nil, err
 	}

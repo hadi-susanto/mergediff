@@ -1,4 +1,4 @@
-package session
+package history
 
 import (
 	"errors"
@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/hadi-susanto/mergediff/internal/githistory"
+	"github.com/hadi-susanto/mergediff/internal/session"
 	"github.com/hadi-susanto/mergediff/internal/textio"
 )
 
@@ -16,7 +17,7 @@ import (
 // it changed against each parent. Everything is read from commits, which
 // never change, so the lists are computed once.
 type ShowSession struct {
-	view   View
+	view   session.View
 	repo   *githistory.Repo
 	commit githistory.Commit
 	specs  []string // PATH limits, relative to the top level; nil for all
@@ -100,7 +101,7 @@ func StartShow(dir, rev string, paths []string) (*ShowSession, error) {
 // limited to specs (paths relative to the top level; nil for all).
 func newShowSession(repo *githistory.Repo, c githistory.Commit, specs []string) *ShowSession {
 	return &ShowSession{
-		view:    View{Mode: Show, Paths: []string{repo.Top}, Title: "Show " + c.Short + " · " + repo.Name()},
+		view:    session.View{Mode: session.Show, Paths: []string{repo.Top}, Title: "Show " + c.Short + " · " + repo.Name()},
 		repo:    repo,
 		commit:  c,
 		specs:   specs,
@@ -109,7 +110,7 @@ func newShowSession(repo *githistory.Repo, c githistory.Commit, specs []string) 
 }
 
 // View returns what the frontend shows.
-func (s *ShowSession) View() View { return s.view }
+func (s *ShowSession) View() session.View { return s.view }
 
 // ExitCode: closing the window ends normally.
 func (s *ShowSession) ExitCode(code int, quit bool) int { return code }
@@ -256,7 +257,7 @@ func oldPath(c githistory.Change) string {
 // OpenFile loads the file at path (as listed by Changes(parent)) before and
 // after the commit as a read-only diff. A file that is blocked fails with
 // ErrCannotOpen; binary and invalid UTF-8 content with textio's errors.
-func (s *ShowSession) OpenFile(parent int, path string) (*ReadOnlyDiffSession, error) {
+func (s *ShowSession) OpenFile(parent int, path string) (*session.ReadOnlyDiffSession, error) {
 	pc, err := s.change(parent)
 	if err != nil {
 		return nil, err
@@ -273,7 +274,7 @@ func (s *ShowSession) OpenFile(parent int, path string) (*ReadOnlyDiffSession, e
 // read-only diff. g carries the sides' revisions and names; its path fields
 // are filled in here. what names the change in errors ("not changed by
 // <what>"). A blocked file fails with ErrCannotOpen.
-func openGitFile(repo *githistory.Repo, from, to string, raw []githistory.Change, files []FileChange, path string, g *gitFile, what string) (*ReadOnlyDiffSession, error) {
+func openGitFile(repo *githistory.Repo, from, to string, raw []githistory.Change, files []FileChange, path string, g *gitFile, what string) (*session.ReadOnlyDiffSession, error) {
 	var c githistory.Change
 	var f FileChange
 	found := false
@@ -287,7 +288,7 @@ func openGitFile(repo *githistory.Repo, from, to string, raw []githistory.Change
 		return nil, fmt.Errorf("%s: not changed by %s", path, what)
 	}
 	if f.Blocked != "" {
-		return nil, fmt.Errorf("%s %w: %s", path, ErrCannotOpen, f.Blocked)
+		return nil, fmt.Errorf("%s %w: %s", path, session.ErrCannotOpen, f.Blocked)
 	}
 	old := oldPath(c)
 	var sides [2]textio.File
@@ -316,22 +317,19 @@ func openGitFile(repo *githistory.Repo, from, to string, raw []githistory.Change
 	l, r := sides[0], sides[1]
 	g.path, g.oldPath = c.Path, old
 	g.deleted, g.added = c.Status == "D", c.Status == "A" || from == ""
-	text := diffTexts(l.Text, r.Text, detect(c.Path, r.Text, l.Text), textio.DetectEOL(r, l))
+	text := session.DiffTexts(l.Text, r.Text, session.Detect(c.Path, r.Text, l.Text), textio.DetectEOL(r, l))
 	text.LeftLabel, text.RightLabel = g.label(0), g.label(1)
-	return &ReadOnlyDiffSession{
-		view: View{
-			Mode:  Diff,
-			Paths: []string{g.tooltip(0), g.tooltip(1)},
-			Title: c.Path + " · " + g.title(),
-			Text:  text,
-		},
-		choices: g.choices,
-	}, nil
+	return session.NewReadOnlyDiff(session.View{
+		Mode:  session.Diff,
+		Paths: []string{g.tooltip(0), g.tooltip(1)},
+		Title: c.Path + " · " + g.title(),
+		Text:  text,
+	}, g.choices), nil
 }
 
 // RowCopyChoices lists the copy choices for the listed file at path: its
 // name, its path in the repository and its path at the commit.
-func (s *ShowSession) RowCopyChoices(p string) ([]CopyChoice, error) {
+func (s *ShowSession) RowCopyChoices(p string) ([]session.CopyChoice, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, pc := range s.changes {
@@ -408,17 +406,17 @@ func (g *gitFile) tooltip(side int) string {
 }
 
 // choices lists the copy choices for a pane (0 left, 1 right).
-func (g *gitFile) choices(side int) []CopyChoice {
+func (g *gitFile) choices(side int) []session.CopyChoice {
 	p, rev := g.path, g.rev
 	if side == 0 {
 		p, rev = g.oldPath, g.oldRev
 	}
 	if g.absent(side) {
 		// Nothing to copy but the name the file has on the other side.
-		return []CopyChoice{
-			{Kind: CopyName, Label: labelName, Text: path.Base(g.path)},
-			{Kind: CopyRepo, Label: labelRepo, Reason: reasonMissing},
-			{Kind: CopyRevision, Label: labelRevision, Reason: reasonMissing},
+		return []session.CopyChoice{
+			session.NewChoice(session.CopyName, path.Base(g.path)),
+			session.MissingChoice(session.CopyRepo),
+			session.MissingChoice(session.CopyRevision),
 		}
 	}
 	return gitChoices(p, rev)
@@ -427,10 +425,10 @@ func (g *gitFile) choices(side int) []CopyChoice {
 // gitChoices lists the copy choices for the file p at the revision rev: name,
 // the path from the top of the repository, and "<rev>:<path>" (the form
 // "git show" takes). None is a path on disk.
-func gitChoices(p, rev string) []CopyChoice {
-	return []CopyChoice{
-		{Kind: CopyName, Label: labelName, Text: path.Base(p)},
-		{Kind: CopyRepo, Label: labelRepo, Text: strings.TrimPrefix(p, "/")},
-		{Kind: CopyRevision, Label: labelRevision, Text: rev + ":" + p},
+func gitChoices(p, rev string) []session.CopyChoice {
+	return []session.CopyChoice{
+		session.NewChoice(session.CopyName, path.Base(p)),
+		session.NewChoice(session.CopyRepo, strings.TrimPrefix(p, "/")),
+		session.NewChoice(session.CopyRevision, rev+":"+p),
 	}
 }

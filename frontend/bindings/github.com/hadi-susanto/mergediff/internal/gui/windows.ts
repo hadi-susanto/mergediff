@@ -28,6 +28,12 @@ import * as merge$0 from "../merge/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as session$0 from "../session/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as conflicts$0 from "../session/conflicts/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as history$0 from "../session/history/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -38,7 +44,7 @@ import * as $models from "./models.js";
  * side ("yours" or "theirs"; others are refused), and returns the
  * refreshed list. Files open in a merge window are refused.
  */
-export function AcceptSide(paths: string[] | null, side: string): $CancellablePromise<session$0.ConflictList> {
+export function AcceptSide(paths: string[] | null, side: string): $CancellablePromise<conflicts$0.ConflictList> {
     return $Call.ByID(3822929128, paths, side);
 }
 
@@ -71,7 +77,7 @@ export function CloseRequestSeen(): $CancellablePromise<void> {
  * against its parent number parent (0-based; a root commit has one, the
  * empty tree).
  */
-export function CommitChanges(parent: number): $CancellablePromise<session$0.FileChange[] | null> {
+export function CommitChanges(parent: number): $CancellablePromise<history$0.FileChange[] | null> {
     return $Call.ByID(1159651379, parent);
 }
 
@@ -79,7 +85,7 @@ export function CommitChanges(parent: number): $CancellablePromise<session$0.Fil
  * Commits returns up to n commits of the calling Log window's list from
  * offset, with the total when it is known.
  */
-export function Commits(offset: number, n: number): $CancellablePromise<session$0.CommitPage> {
+export function Commits(offset: number, n: number): $CancellablePromise<history$0.CommitPage> {
     return $Call.ByID(806332463, offset, n);
 }
 
@@ -94,7 +100,7 @@ export function Compare(left: string, right: string): $CancellablePromise<merge$
  * Conflicts re-reads the calling window's conflicts (mergediff resolve).
  * Open lists the files it has open in merge windows.
  */
-export function Conflicts(): $CancellablePromise<session$0.ConflictList> {
+export function Conflicts(): $CancellablePromise<conflicts$0.ConflictList> {
     return $Call.ByID(101299834);
 }
 
@@ -164,14 +170,14 @@ export function LoadSession(): $CancellablePromise<session$0.View> {
  * LogChanges returns the files a commit the calling Log window lists changed
  * against its parent number parent (0-based).
  */
-export function LogChanges(hash: string, parent: number): $CancellablePromise<session$0.FileChange[] | null> {
+export function LogChanges(hash: string, parent: number): $CancellablePromise<history$0.FileChange[] | null> {
     return $Call.ByID(958119128, hash, parent);
 }
 
 /**
  * LogCommit returns the header of a commit the calling Log window lists.
  */
-export function LogCommit(hash: string): $CancellablePromise<session$0.CommitView> {
+export function LogCommit(hash: string): $CancellablePromise<history$0.CommitView> {
     return $Call.ByID(274472950, hash);
 }
 
@@ -187,7 +193,7 @@ export function LogCount(): $CancellablePromise<number> {
  * LogInfo returns the calling Log window's range as typed, its PATH limits
  * and its -n limit.
  */
-export function LogInfo(): $CancellablePromise<session$0.LogInfo> {
+export function LogInfo(): $CancellablePromise<history$0.LogInfo> {
     return $Call.ByID(2523867147);
 }
 
@@ -203,7 +209,7 @@ export function LogRowCopyChoices(hash: string, path: string): $CancellablePromi
  * MergeCounts counts the conflicts and non-conflicting changes of a text
  * conflict of the calling window, for its side panel.
  */
-export function MergeCounts(path: string): $CancellablePromise<session$0.MergeCounts> {
+export function MergeCounts(path: string): $CancellablePromise<conflicts$0.MergeCounts> {
     return $Call.ByID(1114799013, path);
 }
 
@@ -314,7 +320,7 @@ export function ReloadRevCompare(): $CancellablePromise<void> {
  * RevChanges returns the files that differ between the calling compare
  * window's revisions.
  */
-export function RevChanges(): $CancellablePromise<session$0.FileChange[] | null> {
+export function RevChanges(): $CancellablePromise<history$0.FileChange[] | null> {
     return $Call.ByID(3904385505);
 }
 
@@ -322,14 +328,14 @@ export function RevChanges(): $CancellablePromise<session$0.FileChange[] | null>
  * RevCompareInfo returns the calling compare window's header: both
  * revisions, the merge base and the commit counts so far.
  */
-export function RevCompareInfo(): $CancellablePromise<session$0.RevCompareInfo> {
+export function RevCompareInfo(): $CancellablePromise<history$0.RevCompareInfo> {
     return $Call.ByID(667149291);
 }
 
 /**
  * RevCounts waits for the calling compare window's commit counts.
  */
-export function RevCounts(): $CancellablePromise<session$0.RevCounts> {
+export function RevCounts(): $CancellablePromise<history$0.RevCounts> {
     return $Call.ByID(4111498948);
 }
 
@@ -399,7 +405,7 @@ export function ShowChanges(path: string): $CancellablePromise<void> {
  * ShowCommit returns the header of the commit the calling Show window lists:
  * its message, refs and parents.
  */
-export function ShowCommit(): $CancellablePromise<session$0.CommitView> {
+export function ShowCommit(): $CancellablePromise<history$0.CommitView> {
     return $Call.ByID(1509082815);
 }
 

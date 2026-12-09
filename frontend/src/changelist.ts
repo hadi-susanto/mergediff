@@ -5,10 +5,8 @@
 // says where opening goes.
 
 import type { NavRow } from "../bindings/github.com/hadi-susanto/mergediff/internal/gui/models";
-import type {
-  CopyChoice,
-  FileChange,
-} from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { CopyChoice } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/models";
+import type { FileChange } from "../bindings/github.com/hadi-susanto/mergediff/internal/session/history/models";
 import { showError } from "./dialogs.ts";
 import { el } from "./dom.ts";
 import { foldGroup, type GroupItem } from "./filelist-core.ts";

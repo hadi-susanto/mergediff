@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/history"
 	"github.com/hadi-susanto/mergediff/internal/testrepo"
 )
 
@@ -13,7 +14,7 @@ import (
 func logWindows(t *testing.T) (*Windows, map[string]*fakeWindow, *window, *testrepo.HistoryRepo) {
 	t.Helper()
 	h := testrepo.History(t)
-	sess, err := session.StartLog(h.Dir, "", nil, 0)
+	sess, err := history.StartLog(h.Dir, "", nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +74,7 @@ func TestOpenLogShowAndClose(t *testing.T) {
 	}
 	// The Show window opens a file of its own, and next file works there.
 	sh := show.win
-	files, err := sh.session().(*session.ShowSession).Changes(0)
+	files, err := sh.session().(*history.ShowSession).Changes(0)
 	if err != nil {
 		t.Fatal(err)
 	}

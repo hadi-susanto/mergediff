@@ -7,6 +7,7 @@ import (
 
 	"github.com/hadi-susanto/mergediff/internal/command"
 	"github.com/hadi-susanto/mergediff/internal/session"
+	"github.com/hadi-susanto/mergediff/internal/session/conflicts"
 	"github.com/hadi-susanto/mergediff/internal/testrepo"
 )
 
@@ -14,7 +15,7 @@ import (
 // Git when it closes.
 func TestResolveExitCode(t *testing.T) {
 	dir := testrepo.Conflicted(t)
-	s, err := session.StartResolve(dir, nil, false)
+	s, err := conflicts.StartResolve(dir, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +54,7 @@ func TestWindowsAcceptSideRefusesOpenMergeWindows(t *testing.T) {
 
 func TestWindowsOpenMerge(t *testing.T) {
 	dir := testrepo.Conflicted(t)
-	s, err := session.StartResolve(dir, nil, false)
+	s, err := conflicts.StartResolve(dir, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +116,7 @@ func TestWindowsOpenMerge(t *testing.T) {
 	}
 
 	// A resolved file cannot be opened.
-	if err := w.openMerge(mainWindowName, win, "a.txt"); !errors.Is(err, session.ErrNotConflicted) {
+	if err := w.openMerge(mainWindowName, win, "a.txt"); !errors.Is(err, conflicts.ErrNotConflicted) {
 		t.Errorf("opening a resolved file = %v, want ErrNotConflicted", err)
 	}
 	if len(w.opening) != 0 {
