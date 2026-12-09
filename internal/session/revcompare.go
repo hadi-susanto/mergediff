@@ -7,7 +7,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hadi-susanto/mergediff/internal/crash"
 	"github.com/hadi-susanto/mergediff/internal/githistory"
 )
 
@@ -29,26 +28,17 @@ type RevCompareSession struct {
 	c      githistory.Compared
 	raw    []githistory.Change
 	files  []FileChange
-	counts *revCounts
+	counts *pending[RevCounts] // counted in the background; a reload stops it
 
-	// life ends when the window closes (Close); stopCounts stops the
-	// running background count (a reload starts another).
-	life       context.Context
-	end        context.CancelFunc
-	stopCounts context.CancelFunc
+	// life ends when the window closes (Close), and with it any count.
+	life context.Context
+	end  context.CancelFunc
 }
 
 // countAhead counts both sides in the background (a variable so tests can
 // hold a count until it is stopped).
 var countAhead = func(ctx context.Context, repo *githistory.Repo, c githistory.Compared, specs []string) (int, int, error) {
 	return repo.Ahead(ctx, c, specs)
-}
-
-// revCounts is one background count; ready is closed when it is done.
-type revCounts struct {
-	ready         chan struct{}
-	ahead, behind int
-	err           error
 }
 
 // RevSide is one revision of the comparison, for the header.
@@ -144,24 +134,24 @@ func (s *RevCompareSession) Reload() error {
 	if err != nil {
 		return err
 	}
-	counts := &revCounts{ready: make(chan struct{})}
-	ctx, stop := context.WithCancel(s.life)
 	repo, specs := s.repo, s.specs
 	s.mu.Lock()
-	if s.stopCounts != nil {
-		s.stopCounts()
+	defer s.mu.Unlock()
+	if s.counts != nil {
+		s.counts.Cancel()
 	}
-	s.c, s.raw, s.files, s.counts, s.stopCounts = c, raw, files, counts, stop
-	s.mu.Unlock()
-	crash.Go(func() {
-		defer close(counts.ready)
-		defer stop()
-		counts.ahead, counts.behind, counts.err = countAhead(ctx, repo, c, specs)
+	s.c, s.raw, s.files = c, raw, files
+	s.counts = startPending(s.life, func(ctx context.Context) (RevCounts, error) {
+		ahead, behind, err := countAhead(ctx, repo, c, specs)
+		if err != nil {
+			return RevCounts{}, err
+		}
+		return RevCounts{Ahead: ahead, Behind: behind, Known: true}, nil
 	})
 	return nil
 }
 
-// Close stops the background count and waits for it to end (waitStopped);
+// Close stops the background count and waits for it to end (pending.Stop);
 // the window has closed.
 func (s *RevCompareSession) Close() {
 	s.end()
@@ -169,21 +159,7 @@ func (s *RevCompareSession) Close() {
 	c := s.counts
 	s.mu.Unlock()
 	if c != nil {
-		waitStopped(c.ready)
-	}
-}
-
-// closeWait bounds how long Close waits for a stopped count to end.
-const closeWait = 3 * time.Second
-
-// waitStopped waits, at most closeWait, until ready is closed (the count
-// returned). exec.CommandContext kills git from a goroutine, and closing
-// the main window exits the process right after Close: without the wait,
-// git would be left running.
-func waitStopped(ready <-chan struct{}) {
-	select {
-	case <-ready:
-	case <-time.After(closeWait):
+		c.Stop()
 	}
 }
 
@@ -207,12 +183,8 @@ func (s *RevCompareSession) Info() RevCompareInfo {
 		base.Label = "merge-base (" + c.Base.Short + ")"
 		info.Base = &base
 	}
-	select {
-	case <-counts.ready:
-		if counts.err == nil {
-			info.Counts = RevCounts{Ahead: counts.ahead, Behind: counts.behind, Known: true}
-		}
-	default:
+	if n, err, done := counts.Peek(); done && err == nil {
+		info.Counts = n
 	}
 	return info
 }
@@ -263,11 +235,7 @@ func (s *RevCompareSession) Counts() (RevCounts, error) {
 	s.mu.Lock()
 	counts := s.counts
 	s.mu.Unlock()
-	<-counts.ready
-	if counts.err != nil {
-		return RevCounts{}, counts.err
-	}
-	return RevCounts{Ahead: counts.ahead, Behind: counts.behind, Known: true}, nil
+	return counts.Wait()
 }
 
 // Changes returns the files that differ.

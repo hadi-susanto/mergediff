@@ -7,7 +7,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hadi-susanto/mergediff/internal/crash"
 	"github.com/hadi-susanto/mergediff/internal/githistory"
 )
 
@@ -41,28 +40,20 @@ type LogSession struct {
 	listed  map[string]int      // hash → index in commits
 	done    bool                // every commit is loaded
 	gen     int                 // counts reloads: a read from before one is dropped
-	count   *logCount           // the range's size, counted in the background
+	count   *pending[int]       // the range's size, counted in the background
 	shows   map[string]*ShowSession
 	recent  []string // hashes in shows, least recently used first
 
-	// life ends when the window closes (Close); stopCount stops the
-	// running background count (a reload starts another).
-	life      context.Context
-	end       context.CancelFunc
-	stopCount context.CancelFunc
+	// life ends when the window closes (Close), and with it any count; a
+	// reload stops the count it replaces.
+	life context.Context
+	end  context.CancelFunc
 }
 
 // countCommits counts a range in the background (a variable so tests can
 // hold a count until it is stopped).
 var countCommits = func(ctx context.Context, repo *githistory.Repo, rg githistory.Range, specs []string) (int, error) {
 	return repo.Count(ctx, rg, specs)
-}
-
-// logCount is one background count; ready is closed when n or err is set.
-type logCount struct {
-	ready chan struct{}
-	n     int
-	err   error
 }
 
 // LogInfo is what the window's top bar shows.
@@ -172,25 +163,19 @@ func (s *LogSession) reload() error {
 	s.listed = map[string]int{}
 	s.appendLocked(commits)
 	s.shows, s.recent = map[string]*ShowSession{}, nil
-	c := &logCount{ready: make(chan struct{})}
-	s.count = c
-	if s.stopCount != nil {
-		s.stopCount()
+	if s.count != nil {
+		s.count.Cancel()
 	}
-	ctx, stop := context.WithCancel(s.life)
-	s.stopCount = stop
 	repo, specs, limit, n := s.repo, s.specs, s.limit, len(s.commits)
-	crash.Go(func() {
-		defer close(c.ready)
-		defer stop()
+	s.count = startPending(s.life, func(ctx context.Context) (int, error) {
 		if done { // the first page was all of it
-			c.n = n
-			return
+			return n, nil
 		}
-		c.n, c.err = countCommits(ctx, repo, rg, specs)
-		if limit > 0 && c.n > limit {
-			c.n = limit
+		n, err := countCommits(ctx, repo, rg, specs)
+		if limit > 0 && n > limit {
+			n = limit
 		}
+		return n, err
 	})
 	return nil
 }
@@ -278,14 +263,8 @@ func (s *LogSession) Commits(offset, n int) (CommitPage, error) {
 	page.Done = s.done && end >= len(s.commits)
 	if s.done {
 		page.Total = len(s.commits)
-	} else if c := s.count; c != nil {
-		select {
-		case <-c.ready:
-			if c.err == nil {
-				page.Total = c.n
-			}
-		default:
-		}
+	} else if n, err, done := s.count.Peek(); done && err == nil {
+		page.Total = n
 	}
 	return page, nil
 }
@@ -305,17 +284,17 @@ func (s *LogSession) Count() (int, error) {
 		s.mu.Lock()
 		c := s.count
 		s.mu.Unlock()
-		<-c.ready
+		n, err := c.Wait()
 		s.mu.Lock()
 		current := c == s.count
 		s.mu.Unlock()
 		if current {
-			return c.n, c.err
+			return n, err
 		}
 	}
 }
 
-// Close stops the background count and waits for it to end (waitStopped);
+// Close stops the background count and waits for it to end (pending.Stop);
 // the window has closed.
 func (s *LogSession) Close() {
 	s.end()
@@ -323,7 +302,7 @@ func (s *LogSession) Close() {
 	c := s.count
 	s.mu.Unlock()
 	if c != nil {
-		waitStopped(c.ready)
+		c.Stop()
 	}
 }
 
