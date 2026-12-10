@@ -149,7 +149,7 @@ check "help log: log's own usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'A
 cli help compare
 check "help compare: compare's own usage, exit 0" bash -c "test $RC -eq 0 && grep -qF 'mergediff compare A [B]' '$WORK/out' && ! grep -qF 'mergediff LEFT RIGHT' '$WORK/out'"
 cli help
-check "help lists compare" bash -c "grep -qF 'mergediff compare A [B]' '$WORK/out' && grep -qF 'resolve, show, log, compare or settings' '$WORK/out'"
+check "help lists compare and completion" bash -c "grep -qF 'mergediff compare A [B]' '$WORK/out' && grep -qF 'mergediff completion bash|zsh' '$WORK/out' && grep -qF 'resolve, show, log, compare, settings or completion' '$WORK/out'"
 cli version
 check "version: exit 0" test $RC -eq 0
 check "version: 'mergediff DATE (COMMIT)'" grep -qE '^mergediff [^ ]+ \([^)]+\)$' "$WORK/out"
