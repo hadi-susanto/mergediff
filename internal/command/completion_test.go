@@ -97,6 +97,9 @@ func TestCompletionScriptsHaveEveryWord(t *testing.T) {
 				t.Errorf("%s script is missing %q", shell, w)
 			}
 		}
+		if strings.Contains(s, "\r") {
+			t.Errorf("%s script has a carriage return", shell) // the shells reject CRLF
+		}
 		if strings.Contains(s, "<no value>") {
 			t.Errorf("%s script uses a missing template field", shell)
 		}

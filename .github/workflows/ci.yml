@@ -58,3 +58,17 @@ jobs:
         env:
           MERGEDIFF_TEST_BASH: /bin/bash
           MERGEDIFF_TEST_ZSH: /bin/zsh
+
+  # Shell completion with Git for Windows' bash (Git Bash), which the README
+  # recommends on Windows (Feature 12). Not a required check.
+  completion-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Completion tests
+        run: go test -count=1 -v -run Completion ./internal/command
+        env:
+          MERGEDIFF_TEST_BASH: C:\Program Files\Git\bin\bash.exe

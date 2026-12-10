@@ -59,19 +59,20 @@ EOF
 # _mergediff_conflicts: adds the conflicted paths under the current
 # directory that start with $cur, relative to it.
 _mergediff_conflicts() {
-  local p
+  local p last=""
   if type compopt >/dev/null 2>&1; then
     compopt -o filenames 2>/dev/null
   fi
   while IFS= read -r p; do
-    [ -n "$p" ] || continue
+    [ -n "$p" ] && [ "$p" != "$last" ] || continue # git lists a path once per stage
+    last=$p
     case "$p" in "$cur"*) ;; *) continue ;; esac
     if ! type compopt >/dev/null 2>&1; then
       p=$(printf '%q' "$p")
     fi
     COMPREPLY[${#COMPREPLY[@]}]=$p
   done <<EOF
-$(git -c core.quotepath=off diff --name-only --diff-filter=U --relative 2>/dev/null | sort -u)
+$(git -c core.quotepath=off diff --name-only --diff-filter=U --relative 2>/dev/null)
 EOF
 }
 

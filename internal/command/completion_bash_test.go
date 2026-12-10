@@ -64,7 +64,7 @@ func (r bashRun) complete(t *testing.T, dir string, env []string, words ...strin
 	log := filepath.Join(t.TempDir(), "compopt.log")
 	cmd := exec.Command(r.bash, append([]string{"--norc", "--noprofile", "-c", bashDriver, "x", "mergediff"}, words...)...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "HOME="+r.home, "LC_ALL=C", "SCRIPT="+r.script, "MODE="+r.mode, "COMPOPT_LOG="+log)
+	cmd.Env = append(os.Environ(), "HOME="+r.home, "LC_ALL=C", "SCRIPT="+filepath.ToSlash(r.script), "MODE="+r.mode, "COMPOPT_LOG="+filepath.ToSlash(log))
 	cmd.Env = append(cmd.Env, env...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -104,10 +104,10 @@ func TestCompletionBash(t *testing.T) {
 	if err := os.WriteFile(scriptPath, []byte(script(t, "bash")), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.Command(bash, "-n", scriptPath).CombinedOutput(); err != nil {
+	if out, err := exec.Command(bash, "-n", filepath.ToSlash(scriptPath)).CombinedOutput(); err != nil {
 		t.Fatalf("bash -n: %v\n%s", err, out)
 	}
-	reg, err := exec.Command(bash, "--norc", "--noprofile", "-c", `source "$1" && complete -p mergediff`, "x", scriptPath).Output()
+	reg, err := exec.Command(bash, "--norc", "--noprofile", "-c", `source "$1" && complete -p mergediff`, "x", filepath.ToSlash(scriptPath)).Output()
 	if err != nil || strings.TrimSpace(string(reg)) != "complete -o bashdefault -o default -F _mergediff mergediff" {
 		t.Errorf("registration %q, %v", reg, err)
 	}
