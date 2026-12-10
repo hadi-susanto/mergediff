@@ -113,8 +113,9 @@ func (s *DirDiffSession) MarkSaved(path string) {
 
 // Rechecks compares again every entry saved since the previous call
 // (MarkSaved), updates them in the list and returns them with fresh line
-// counts. It waits for the comparison and line counting to finish first,
-// so they never see an entry change under them.
+// counts, dropping their old counts still waiting for DirStats. It waits
+// for the comparison and line counting to finish first, so they never see
+// an entry change under them.
 func (s *DirDiffSession) Rechecks() ([]EntryUpdate, error) {
 	c := s.dir
 	<-c.done
@@ -138,6 +139,9 @@ func (s *DirDiffSession) Rechecks() ([]EntryUpdate, error) {
 		}
 		updates = append(updates, u)
 	}
+	// Counts taken before the save and not yet delivered (DirStats) are
+	// stale: the update carries the fresh ones.
+	c.stats = slices.DeleteFunc(c.stats, func(ps dirdiff.PathStat) bool { return c.saved[ps.Path] })
 	clear(c.saved)
 	slices.SortFunc(updates, func(a, b EntryUpdate) int { return strings.Compare(a.Entry.Path, b.Entry.Path) })
 	return updates, nil
