@@ -318,11 +318,9 @@ func (w *Windows) byName(name string) (*window, error) {
 	return e.win, nil
 }
 
-// children returns the windows parent opened. Each of them closes its own
-// children in turn when it closes.
-func (w *Windows) children(parent string) []windowHandle {
-	w.mu.Lock()
-	defer w.mu.Unlock()
+// childrenLocked returns the windows parent opened (w.mu held). Each of
+// them closes its own children in turn when it closes.
+func (w *Windows) childrenLocked(parent string) []windowHandle {
 	var out []windowHandle
 	for _, e := range w.wins {
 		if e.parent == parent && e.handle != nil {
@@ -336,8 +334,11 @@ func (w *Windows) children(parent string) []windowHandle {
 // closes the windows it opened. When the main window closes, the
 // application ends.
 func (w *Windows) closed(name string) {
-	kids := w.children(name)
+	// One critical section: a child whose create() runs after it either
+	// is listed here (handle set) or finds its parent gone and closes
+	// itself (create's orphan check), never neither.
 	w.mu.Lock()
+	kids := w.childrenLocked(name)
 	e := w.wins[name]
 	delete(w.wins, name)
 	delete(w.navOrder, name)
