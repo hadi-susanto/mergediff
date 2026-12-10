@@ -1,5 +1,5 @@
 // Package cliargs splits mergediff's command line into flags and positional
-// arguments. It knows the flags (one table, including the settings flags of
+// arguments. It knows the flags (one table, plus the settings flags of
 // config.Registry) but nothing about commands: which command runs and which
 // arguments it accepts is decided by internal/command.
 package cliargs

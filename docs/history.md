@@ -196,7 +196,7 @@ any child window is open.
 3. `dirdiff.sh`, `nextfile.sh`; this file, docs/architecture.md, README,
    GIT.md.
 
-## Fixes 1 — Bug fixes from the 2026-12-07 review (docs/specs/12-bug-fixes.md)
+## Fixes 1 — Bug fixes from the 2026-12-07 review (docs/specs/12-bug-fixes.md, done)
 
 One commit per item, each with a test that failed first:
 
@@ -293,3 +293,21 @@ One commit per item, each with a test that failed first:
    and macOS's `/bin/zsh`.
 7. README "Shell completion", the Git aliases' completion hint (D2) in
    README and GIT.md, CLAUDE.md, architecture, docs/release.md, this file.
+
+## Fixes 2 — Pre-release review (2026-12-10, no spec)
+
+A read-only review of docs vs code, redundancy, complexity and data
+structures before the first release; its bugs and doc gaps fixed here, the
+refactoring suggestions left for later.
+
+1. An IME Enter in a list filter stays in the filter (`filterToList`
+   checks `isComposing`; the Log window uses it instead of its own copy).
+2. `Windows.closed` lists a window's children and forgets it in one
+   critical section, so a child created meanwhile is never left open.
+3. `DirDiffSession.Rechecks` drops a saved file's line counts still
+   waiting for `DirStats`, which overwrote the fresh ones in the list.
+4. A failed commit count in the Log window is logged; CLAUDE.md names the
+   three failures shown in the status bar instead of a dialog.
+5. Docs match the code: CLAUDE.md, architecture.md (file map, bound API,
+   close guard, next file, list windows), README and usage exit codes,
+   release.md (`UNIVERSAL=1`), spec status lines, code comments.

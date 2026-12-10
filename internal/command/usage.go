@@ -43,11 +43,13 @@ Options:
 
 ` + settingsFlagsUsage() + `
 Exit codes:
-  0  merge saved with all conflicts resolved, diff, directory, show, log or
-     compare window closed, or no conflicts left when resolve closes
+  0  merge saved with all conflicts resolved, diff, directory, scratch, show,
+     log or compare window closed, settings command done, no conflicts left
+     when resolve closes (or none to resolve), log with no commits to show
   1  cancelled, or closed with unresolved conflicts or unsaved changes
-  2  usage or I/O error; show, log, compare: not in a Git working tree, unknown
-     revision
+  2  usage or I/O error; resolve, show, log, compare: not in a Git working
+     tree, Git missing or older than 2.11; show, log, compare: unknown
+     revision; log, compare: no commits yet; compare: no merge base
 `
 
 // windowSettingsNote is the line a command's own help has in place of the

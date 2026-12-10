@@ -1,6 +1,6 @@
 # Feature 4 — Jump to the first change, copy the file path
 
-> **Status: DRAFT (revision 2).** Every review answer (2026-12-03) is folded
+> **Status: DONE (revision 2).** Every review answer (2026-12-03) is folded
 > in; no decisions are left to the maintainer. Two details are checked during
 > implementation, with a fallback given here: whether `Ctrl+Alt+Shift+C`
 > reaches the window on Linux desktops, and whether WebKitGTK takes

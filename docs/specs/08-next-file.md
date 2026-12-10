@@ -1,6 +1,6 @@
 # Feature 6 — Next / previous file with F7 / Shift+F7
 
-> **Status: DRAFT (revision 2, 2026-12-03).** Revision 2: the maintainer
+> **Status: DONE (revision 2, 2026-12-03).** Revision 2: the maintainer
 > confirmed the open decisions (Show changes stays out, the notice lasts
 > 3 s, files open elsewhere are skipped, switching reloads the page).
 > Builds on Feature 4 (docs/specs/06-first-change-and-copy-path.md, #9:

@@ -239,8 +239,8 @@ Every diff and merge window opens on its **first change**: a merge on its
 first unresolved conflict (or its first change when none is left), a diff
 with the cursor in the right pane. `F7` then goes on to the next one.
 
-**Next file:** in a file opened from a directory diff, or a merge opened
-from the Conflicts window, `F7` (or `↓`) at the last change shows
+**Next file:** in a file opened from a directory diff, a Show or Compare
+window, or a merge opened from the Conflicts window, `F7` (or `↓`) at the last change shows
 "Press F7 again to go to the next file: …" for 3 seconds. Pressing it again
 while that is shown loads the next file of the list into the same window,
 on its first change; `Shift+F7` at the first change goes back, landing on
@@ -286,11 +286,14 @@ Exit codes:
 
 | Code | Meaning                                                                                                                  |
 |------|--------------------------------------------------------------------------------------------------------------------------|
-| `0`  | merge saved with all conflicts resolved, the diff, directory, show or scratch window closed, or a `settings` command succeeded |
+| `0`  | merge saved with all conflicts resolved, the diff, directory, scratch, show, log or compare window closed, or a `settings` command succeeded |
 |      | `resolve`: no conflicts left within its paths when the window closed, or none to begin with ("no conflicts to resolve")  |
+|      | `log`: no commits in its range ("no commits to show")                                                                    |
 | `1`  | cancelled, or closed with unresolved conflicts or unsaved changes                                                        |
 |      | `resolve`: closed with conflicts left                                                                                    |
-| `2`  | usage, I/O or config file error (message on stderr); `resolve` or `show` outside a Git working tree, or Git missing or too old; `show` of an unknown revision |
+| `2`  | usage, I/O or config file error (message on stderr)                                                                      |
+|      | `resolve`, `show`, `log`, `compare`: outside a Git working tree, or Git missing or older than 2.11                       |
+|      | `show`, `log`, `compare`: unknown revision; `log`, `compare`: a repository with no commits yet; `compare`: no merge base |
 
 Keyboard shortcuts (Cmd instead of Ctrl on macOS):
 
