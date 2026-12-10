@@ -71,14 +71,17 @@ for f in /usr/share/bash-completion/completions/git \
   /Applications/Xcode.app/Contents/Developer/usr/share/git-core/git-completion.bash \
   /mingw64/share/git/completion/git-completion.bash \
   /clangarm64/share/git/completion/git-completion.bash \
-  /usr/share/git/completion/git-completion.bash; do
-  [ -f "$f" ] && { echo "$f"; exit 0; }
-done`
-	out, err := exec.Command(bash, "--norc", "--noprofile", "-c", find).Output()
-	if p := strings.TrimSpace(string(out)); err == nil && p != "" {
+  /usr/share/git/completion/git-completion.bash \
+  "$(git --exec-path)/../../share/git/completion/git-completion.bash" \
+  "$(git --exec-path)/../../share/bash-completion/completions/git"; do
+  [ -f "$f" ] && { echo "FOUND $f"; exit 0; }
+done
+echo "git --exec-path: $(git --exec-path 2>&1)"`
+	out, _ := exec.Command(bash, "--norc", "--noprofile", "-c", find).CombinedOutput()
+	if p, ok := strings.CutPrefix(strings.TrimSpace(string(out)), "FOUND "); ok {
 		return p
 	}
-	t.Skip("Git's bash completion not found (set MERGEDIFF_TEST_GIT_COMPLETION)")
+	t.Skipf("Git's bash completion not found (set MERGEDIFF_TEST_GIT_COMPLETION); %s", strings.TrimSpace(string(out)))
 	return ""
 }
 
