@@ -275,3 +275,21 @@ One commit per item, each with a test that failed first:
 4. e2e: windows matched by the ` — mergediff` ending; every script's
    titles converted.
 5. CLAUDE.md, architecture, the e2e README, this file.
+
+## Feature 12 — Shell completion (docs/specs/16-shell-completion.md, done)
+
+1. Spec (revision 3, decisions D1–D10; D10 revised: no `-o nospace`).
+2. `cliargs`: one flag table, `Flags()` lists it.
+3. `command`: each subcommand's `flags` is a package variable and also says
+   what `--help` / `--version` do (`checkFlags`, `accepts`);
+   `help --version` became a usage error.
+4. `mergediff completion bash`: reserved word, help topic, embedded
+   template filled from the commands' own data; bash script (bash 3.2+,
+   no bash-completion needed, unsafe ref names quoted).
+5. bash behaviour tests (93 cases, bash 4+ and 3.2 paths); CI job
+   `completion-macos` with macOS's `/bin/bash` 3.2.
+6. zsh script (`#compdef`, `$fpath` or sourced after compinit) and its
+   tests through a pseudo-terminal (`zsh/zpty`), in CI with Ubuntu's zsh
+   and macOS's `/bin/zsh`.
+7. README "Shell completion", the Git aliases' completion hint (D2) in
+   README and GIT.md, CLAUDE.md, architecture, docs/release.md, this file.

@@ -1,6 +1,6 @@
 # Feature 12 — Shell completion: `mergediff completion bash|zsh|fish`
 
-> **Status: DRAFT (revision 4, 2026-12-10).** All decisions (D1–D10) confirmed 2026-12-08 / 2026-12-09 (D10 revised 2026-12-10). bash and zsh are required; fish (Phase 3) is optional.
+> **Status: DONE (revision 4, 2026-12-10; As built at the end).** All decisions (D1–D10) confirmed 2026-12-08 / 2026-12-09 (D10 revised 2026-12-10). bash and zsh are required; fish (Phase 3) is optional.
 
 Instructions for Claude Code. Read this file together with `CLAUDE.md`, `docs/architecture.md` and (for the CI changes) `docs/release.md`; everything in them (working rules, error handling, tests, versioning) still applies. Where this file and they disagree, this file wins, and you update them to match as part of the work (Phase 4).
 
@@ -220,3 +220,30 @@ A nice addition, not required for the feature: done after Phases 1, 2 and 4 if t
 ## Out of scope
 
 PowerShell (Windows users of `cmd` / PowerShell get no completion; Git Bash works), Nushell, Elvish; installing scripts automatically (`completion install`) or shipping them in the release archives; completing file paths at a revision (`rev:path`) or paths limited to those a commit or range changed; descriptions shown next to revisions (subjects, dates).
+
+## As built
+
+- Phases 1, 2 and 4 done; Phase 3 (fish) not done (optional, on request).
+- `cliargs.Flags()` and the `flags` variables as in D7 / D9; `windowFlags`
+  is checked against `Select` (`TestFlagsMatchSelect`). `--help` is valid
+  with every command, if only to be ignored (`help`), and is not offered
+  where it is ignored.
+- bash: `complete -o bashdefault -o default` (D10 revised). Where the script
+  has nothing to offer (`version`, `-n`, a revision outside a working tree,
+  a value no word matches), readline's default file completion applies, as
+  with Git's own completion. Ref names with characters outside
+  `[A-Za-z0-9._/@+,=-]`, and file names on bash 3.2, are inserted quoted
+  (`printf %q`): `x$(cmd)` is a valid branch name and can arrive by
+  fetching. `resolve` completes `git diff --name-only --diff-filter=U
+  --relative`, so only the conflicts under the current directory.
+- zsh: hand-written scan like bash's, with `compadd` (through `_wanted`),
+  `_alternative` for the first word and `_files`, rather than `_arguments`,
+  so both scripts follow the same rules. Nothing is offered where the
+  script has nothing (no file fallback). `compadd` quotes what it inserts.
+  The script runs itself when autoloaded from `$fpath` and calls `compdef`
+  when sourced (so it must be sourced after `compinit`).
+- Tests: bash through `COMP_WORDS` (93 cases, compopt stubbed and disabled);
+  zsh through `zsh/zpty` (step 3's pseudo-terminal test held up, so no
+  manual check was needed): 35 cases with the script in `$fpath`, two
+  sourced. CI: `check` (Ubuntu, bash 5.2, zsh 5.9) and `completion-macos`
+  (macOS `/bin/bash` 3.2.57, `/bin/zsh` 5.9), all green.

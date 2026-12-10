@@ -26,10 +26,12 @@ mergediff/
   build/                  # Wails build assets (user-owned): config.yml, icons, per-OS Taskfiles,
                           #   Info.plist, Windows manifest. Local edits listed in "Wails v3 setup".
   internal/
-    cliargs/              # Command-line tokenizer: flags (one table) and positionals → immutable Option
+    cliargs/              # Command-line tokenizer: flags (one table, listed by Flags()) and positionals → immutable Option
     command/              # The commands: Select (reserved words, --), one file per command
-                          #   (help, version, settings, diff, scratch, merge, resolve, show, log, compare), Env, usage texts,
-                          #   exit codes, one usage text per command; window.go loads settings and opens the window via Env
+                          #   (help, version, settings, diff, scratch, merge, resolve, show, log, compare, completion), Env,
+                          #   usage texts, exit codes, one usage text per command; each subcommand's flags value
+                          #   (command.go: checkFlags, rejectFlags, accepts); window.go loads settings and opens the window via Env
+      completion/         # Embedded text/templates of the completion scripts: mergediff.bash.tmpl, mergediff.zsh.tmpl
     testrepo/             # Tests only: Conflicted (a Git repository stopped by a conflicted merge),
                           #   History (commits to read: renames, a merge, binary, symlink, submodule, ...),
                           #   Empty, Linear (n commits) and CrissCross (two merge bases, an unrelated root)
@@ -187,6 +189,43 @@ mergediff/
   SCREENSHOT.md           # All screenshots (README shows one and links here)
   GIT.md                  # Git integration: mergetool, difftool, difftool -d, resolve (linked from README)
 ```
+
+### Command-line flags and shell completion
+
+- `cliargs` keeps every flag but the settings flags in one table (`table`);
+  `lookup` parses from it and from `config.Registry`, and `Flags()` lists
+  both (`FlagInfo`: names, takes a value, a setting's values). It knows no
+  commands.
+- In `command`, each subcommand has a package-level `flags` value
+  (`resolveFlags`, `showFlags`, …, `completionFlags`; `windowFlags` for the
+  command line without a subcommand, read only by completion), listed by
+  word in `subcommandFlags`. It says which options the command takes and
+  what `--help` (its usage) and `--version` (the version) do: constructors
+  call `checkFlags`, which returns the help or version command or
+  `rejectFlags`' usage error. `accepts(FlagInfo)` answers the same question
+  for completion and panics on a flag it does not know, so a new flag needs
+  a case there and in `rejectFlags` (`TestFlagsAcceptsEveryFlag`,
+  `TestFlagsMatchSelect`).
+- `mergediff completion SHELL` (`completion.go`) executes
+  `completion/mergediff.SHELL.tmpl`; the shells are the templates present
+  (`completionShells`), so a new template adds a shell to the command, its
+  usage and the general usage. The data (`completionData`) is built in
+  `Run` from `subcommands`, `helpTopics`, `settingsArgs`, `cliargs.Flags()`
+  filtered by each `flags.accepts`, and `config.Registry`; `newCompletion`
+  must not read `subcommands` (initialization cycle). The scripts call Git
+  only for refs (`git for-each-ref`, the `*_HEAD` files) and `resolve`'s
+  conflicted paths, and print nothing on error. bash: `complete -o
+  bashdefault -o default` (readline's file completion when the script
+  offers nothing), bash 3.2-compatible, `compopt` guarded, unsafe ref names
+  quoted with `printf %q`. zsh: a `#compdef` function that runs itself when
+  autoloaded from `$fpath` and calls `compdef` when sourced.
+- Tests: `completion_bash_test.go` drives `_mergediff` with `COMP_WORDS`
+  (compopt stubbed and disabled); `completion_zsh_test.go` types into an
+  interactive zsh on a pseudo-terminal (`zsh/zpty`) with `compadd` replaced
+  by a printer. The shells come from `MERGEDIFF_TEST_BASH` /
+  `MERGEDIFF_TEST_ZSH` (a set but missing shell fails) or `PATH` (skipped
+  without). CI runs them with Ubuntu's bash 5 and zsh (`check`) and macOS's
+  `/bin/bash` 3.2 and `/bin/zsh` (`completion-macos`, docs/release.md).
 
 ## Wails v3 setup
 
