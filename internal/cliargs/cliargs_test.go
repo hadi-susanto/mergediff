@@ -3,6 +3,7 @@ package cliargs
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -164,5 +165,61 @@ func TestParseBadSettingWrapsCause(t *testing.T) {
 	}
 	if !strings.HasPrefix(ue.Msg, "--theme: ") || strings.Contains(ue.Msg, "%!") {
 		t.Errorf("message = %q", ue.Msg)
+	}
+}
+
+// TestFlags checks that every listed flag parses under each of its names,
+// and that the list covers the registry's settings flags.
+func TestFlags(t *testing.T) {
+	fs := Flags()
+	seen := map[string]bool{}
+	for _, f := range fs {
+		if seen[f.Long] {
+			t.Errorf("%s listed twice", f.Long)
+		}
+		seen[f.Long] = true
+		value := "1"
+		if len(f.Values) > 0 {
+			value = f.Values[0]
+		}
+		for _, name := range []string{f.Long, f.Short} {
+			if name == "" {
+				continue
+			}
+			args := []string{name}
+			if f.TakesValue {
+				args = append(args, value)
+			}
+			if _, err := Parse(args); err != nil {
+				t.Errorf("Parse(%q): %v", args, err)
+			}
+		}
+		if f.Setting != (len(f.Values) > 0) {
+			t.Errorf("%s: Setting %v with values %q", f.Long, f.Setting, f.Values)
+		}
+	}
+	for _, s := range config.Registry {
+		if s.Flag && !seen["--"+s.Key] {
+			t.Errorf("settings flag --%s not listed", s.Key)
+		}
+	}
+	for _, name := range []string{"-o", "-n", "--auto-apply", "-h", "-v"} {
+		if !slices.ContainsFunc(fs, func(f FlagInfo) bool { return f.Long == name || f.Short == name }) {
+			t.Errorf("%s not listed", name)
+		}
+	}
+}
+
+// TestFlagsReturnsCopies checks a caller cannot change the registry's values.
+func TestFlagsReturnsCopies(t *testing.T) {
+	for _, f := range Flags() {
+		if len(f.Values) > 0 {
+			f.Values[0] = "changed"
+		}
+	}
+	for _, f := range Flags() {
+		if slices.Contains(f.Values, "changed") {
+			t.Fatalf("%s: Flags shares its Values with the registry", f.Long)
+		}
 	}
 }

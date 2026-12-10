@@ -1,0 +1,168 @@
+#compdef mergediff
+# zsh completion for mergediff, printed by "mergediff completion zsh".
+# Save it as _mergediff in a directory of $fpath (before compinit runs), or
+# load it after compinit with:  source <(mergediff completion zsh)
+# Generate it again after upgrading mergediff (new commands, options or
+# settings).
+
+# _mergediff_add TAG DESCRIPTION WORD...: offers the words.
+_mergediff_add() {
+  local tag=$1 descr=$2 expl
+  shift 2
+  _wanted $tag expl $descr compadd -- "$@"
+}
+
+# _mergediff_refs: the revisions of the repository containing the current
+# directory, one per line; nothing outside a working tree or without git.
+_mergediff_refs() {
+  local dir h
+  dir=$(git rev-parse --git-dir 2>/dev/null) || return 0
+  for h in HEAD FETCH_HEAD ORIG_HEAD MERGE_HEAD; do
+    [[ -f $dir/$h ]] && print -r -- $h
+  done
+  git for-each-ref --format='%(refname:short)' refs/heads refs/remotes refs/tags 2>/dev/null
+}
+
+# _mergediff_revs [range]: offers the revisions that complete the word;
+# with "range", the part after ".." or "..." of A..B / A...B. compadd
+# quotes what it inserts, so a ref name the shell would interpret is safe.
+_mergediff_revs() {
+  if [[ $PREFIX == \^* || $PREFIX == *:* || $PREFIX == *@\{* ]]; then
+    return 1
+  fi
+  [[ $1 == range ]] && compset -P '*..'
+  local -a refs
+  refs=(${(f)"$(_mergediff_refs)"})
+  _mergediff_add revisions revision $refs
+}
+
+# _mergediff_conflicts: offers the conflicted paths under the current
+# directory, relative to it.
+_mergediff_conflicts() {
+  local -a paths
+  local expl
+  paths=(${(f)"$(git -c core.quotepath=off diff --name-only --diff-filter=U --relative 2>/dev/null)"})
+  _wanted files expl 'conflicted file' compadd -f -- ${(u)paths}
+}
+
+_mergediff() {
+  local -a value_flags subcommands
+  value_flags=({{words .ValueFlags}})
+  subcommands=({{words .Subcommands}})
+  local cur=$words[CURRENT] prev=$words[CURRENT-1] w sub= pos1= pos2= flag=
+  integer i=2 npos=0
+
+  # The words before the cursor: the subcommand (the first positional, if
+  # it is a reserved word), the positionals after it, and "--".
+  while (( i < CURRENT )); do
+    w=$words[i]
+    case $w in
+      --)
+        _files # after "--" only file names
+        return
+        ;;
+      -*)
+        if [[ $w != *=* ]] && (( $value_flags[(Ie)$w] )); then
+          (( i += 2 ))
+          continue
+        fi
+        ;;
+      *)
+        if [[ -z $sub ]] && (( npos == 0 )) && (( $subcommands[(Ie)$w] )); then
+          sub=$w
+        else
+          (( npos += 1 ))
+          (( npos == 1 )) && pos1=$w
+          (( npos == 2 )) && pos2=$w
+        fi
+        ;;
+    esac
+    (( i += 1 ))
+  done
+
+  # The value of a flag: --KEY VALUE or --KEY=VALUE.
+  if [[ $cur == -*=* ]] && (( $value_flags[(Ie)${cur%%=*}] )); then
+    flag=${cur%%=*}
+    compset -P '*='
+  elif (( CURRENT > 2 )) && (( $value_flags[(Ie)$prev] )); then
+    flag=$prev
+  fi
+  if [[ -n $flag ]]; then
+    case $flag in
+{{- range .SettingFlags}}
+      --{{.Key}}) _mergediff_add values {{.Key}} {{words .Values}} ;;
+{{- end}}
+{{- if .FileFlags}}
+      {{alt .FileFlags}}) _files ;;
+{{- end}}
+    esac
+    return # a number takes no completion
+  fi
+
+  if [[ $cur == -* ]]; then
+    case $sub in
+      '') _mergediff_add options option {{words .TopFlags}} ;;
+{{- range .Commands}}
+      {{.Name}}) _mergediff_add options option {{words .Flags}} ;;
+{{- end}}
+    esac
+    return
+  fi
+
+  case $sub in
+    '')
+      # The first word: a command, or a file. A path is only a file, and so
+      # is every later word.
+      if (( npos == 0 )) && [[ $cur != */* && $cur != \~* ]]; then
+        _alternative "commands:mergediff command:(${subcommands[*]})" 'files:file:_files'
+      else
+        _files
+      fi
+      ;;
+    help)
+      (( npos == 0 )) && _mergediff_add topics 'help topic' {{words .HelpTopics}}
+      ;;
+    completion)
+      (( npos == 0 )) && _mergediff_add shells shell {{words .Shells}}
+      ;;
+    settings)
+      case $npos in
+        0) _mergediff_add commands 'settings command' {{words .SettingsCommands}} ;;
+        1) [[ $pos1 == (get|set|unset) ]] && _mergediff_add keys setting {{range .Settings}}{{.Key}} {{end}};;
+        2)
+          if [[ $pos1 == set ]]; then
+            case $pos2 in
+{{- range .Settings}}
+              {{.Key}}) _mergediff_add values {{.Key}} {{words .Values}} ;;
+{{- end}}
+            esac
+          fi
+          ;;
+      esac
+      ;;
+    show)
+      (( npos == 0 )) && _mergediff_revs
+      ;;
+    log)
+      (( npos == 0 )) && _mergediff_revs range
+      ;;
+    compare)
+      if (( npos == 0 )); then
+        _mergediff_revs range
+      elif (( npos == 1 )) && [[ $pos1 != *..* ]]; then
+        _mergediff_revs
+      fi
+      ;;
+    resolve)
+      _mergediff_conflicts
+      ;;
+  esac
+}
+
+# Autoloaded from $fpath, this file is _mergediff's body: run the function
+# it just defined. Sourced, register it.
+if [[ $funcstack[1] == _mergediff ]]; then
+  _mergediff "$@"
+else
+  compdef _mergediff mergediff
+fi

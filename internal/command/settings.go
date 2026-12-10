@@ -21,17 +21,13 @@ type Settings struct {
 // settingsArgs is the number of arguments each settings command takes.
 var settingsArgs = map[string]int{"list": 0, "path": 0, "get": 1, "unset": 1, "set": 2, "help": 0}
 
+var settingsFlags = flags{cmd: "settings", usage: settingsUsage, help: true, settingsHint: true}
+
 // newSettings checks "mergediff settings ..."; args are the positionals
 // after "settings". --help shows the settings usage whatever the args.
 func newSettings(opt cliargs.Option, args []string) (Command, error) {
-	if opt.Help() {
-		return Help{text: settingsUsage}, nil
-	}
-	if err := rejectFlags(opt, flags{cmd: "settings", usage: settingsUsage, settingsHint: true}); err != nil {
-		return nil, err
-	}
-	if opt.Version() {
-		return nil, usageFor(settingsUsage, "--version is not valid with settings")
+	if cmd, err := checkFlags(opt, settingsFlags); cmd != nil || err != nil {
+		return cmd, err
 	}
 	sub := "list"
 	if len(args) > 0 {

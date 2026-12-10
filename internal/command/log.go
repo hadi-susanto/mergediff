@@ -56,18 +56,14 @@ Exit codes:
      than 2.11
 `
 
+var logFlags = flags{cmd: "log", usage: logUsage, outputWhy: readOnly, help: true, version: true, maxCount: true, settings: true}
+
 // newLog checks "mergediff log [RANGE] [-n N] [-- PATH...]"; args are the
 // positionals after "log". Without "--" the only argument is the range.
 // --help shows the log usage and --version the version.
 func newLog(opt cliargs.Option, args []string) (Command, error) {
-	switch {
-	case opt.Help():
-		return Help{text: logUsage}, nil
-	case opt.Version():
-		return Version{}, nil
-	}
-	if err := rejectFlags(opt, flags{cmd: "log", usage: logUsage, outputWhy: readOnly, maxCount: true, settings: true}); err != nil {
-		return nil, err
+	if cmd, err := checkFlags(opt, logFlags); cmd != nil || err != nil {
+		return cmd, err
 	}
 	ranges, paths := splitPaths(opt, args)
 	if len(ranges) > 1 {

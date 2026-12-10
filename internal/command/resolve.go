@@ -45,19 +45,15 @@ Exit codes:
   2  usage or I/O error, not in a Git working tree, git missing or older than 2.11
 `
 
+var resolveFlags = flags{cmd: "resolve", usage: resolveUsage, outputWhy: ": each file is written where it is",
+	help: true, version: true, autoApply: true, settings: true}
+
 // newResolve checks "mergediff resolve ..."; args are the positionals
 // after "resolve" (PATH limits). --help shows the resolve usage and
 // --version the version.
 func newResolve(opt cliargs.Option, args []string) (Command, error) {
-	switch {
-	case opt.Help():
-		return Help{text: resolveUsage}, nil
-	case opt.Version():
-		return Version{}, nil
-	}
-	f := flags{cmd: "resolve", usage: resolveUsage, outputWhy: ": each file is written where it is", autoApply: true, settings: true}
-	if err := rejectFlags(opt, f); err != nil {
-		return nil, err
+	if cmd, err := checkFlags(opt, resolveFlags); cmd != nil || err != nil {
+		return cmd, err
 	}
 	return Resolve{paths: args, autoApply: opt.AutoApply(), settings: opt.Settings()}, nil
 }

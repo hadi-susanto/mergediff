@@ -24,17 +24,22 @@ func (h Help) Run(env Env) (int, error) {
 
 // helpTopics are the topics "mergediff help TOPIC" knows.
 var helpTopics = map[string]string{
-	"settings": settingsUsage,
-	"resolve":  resolveUsage,
-	"show":     showUsage,
-	"log":      logUsage,
-	"compare":  compareUsage,
+	"settings":   settingsUsage,
+	"resolve":    resolveUsage,
+	"show":       showUsage,
+	"log":        logUsage,
+	"compare":    compareUsage,
+	"completion": completionUsage,
 }
+
+// helpFlags: help prints its topic whatever --help says, and takes no
+// other option.
+var helpFlags = flags{cmd: "help"}
 
 // newHelp checks "mergediff help [TOPIC]"; args are the positionals after
 // "help".
 func newHelp(opt cliargs.Option, args []string) (Command, error) {
-	if err := rejectFlags(opt, flags{cmd: "help"}); err != nil {
+	if err := rejectFlags(opt, helpFlags); err != nil {
 		return nil, err
 	}
 	switch len(args) {

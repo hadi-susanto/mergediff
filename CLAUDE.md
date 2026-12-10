@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build **mergediff**: a lightweight, cross-platform, open-source **diff and merge tool for everyday code review**, inspired by the JetBrains merge tool: a **3-way merge**, editable **2-way** and **directory** diffs, and windows that read Git directly (a commit, a range of history, two branches, a merge's conflicts) without ever changing commits. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3). Windows open on their first change, and a pane's file path can be copied in several forms (Feature 4), as can the selected file's in the directory diff and the Conflicts window (Feature 5). `F7` twice at a file's last change moves a window opened from a list to the list's next file (Feature 6). `mergediff show` opens one Git commit with the files it changed, each in a read-only diff (Feature 7), `mergediff log` browses a range of history a commit at a time (Feature 8), and `mergediff compare` lists the files that differ between two revisions (Feature 9). Every 2-way diff draws a connector from each change on the left to its place on the right, in the right pane's line-number gutter (Feature 10). Window titles start with what the window shows and end with the app name, `<subject> · <Kind> — mergediff` (Feature 11).
+Build **mergediff**: a lightweight, cross-platform, open-source **diff and merge tool for everyday code review**, inspired by the JetBrains merge tool: a **3-way merge**, editable **2-way** and **directory** diffs, and windows that read Git directly (a commit, a range of history, two branches, a merge's conflicts) without ever changing commits. It must ship as a small native binary for Windows, macOS and Linux, and work as a Git `mergetool` / `difftool`, including `git difftool -d` (directory diff). `mergediff resolve` lists a stopped merge's conflicts in one window (Feature 2). 2-way diffs are editable, with Load / Save per pane, find / replace and a language picker (Feature 3). Windows open on their first change, and a pane's file path can be copied in several forms (Feature 4), as can the selected file's in the directory diff and the Conflicts window (Feature 5). `F7` twice at a file's last change moves a window opened from a list to the list's next file (Feature 6). `mergediff show` opens one Git commit with the files it changed, each in a read-only diff (Feature 7), `mergediff log` browses a range of history a commit at a time (Feature 8), and `mergediff compare` lists the files that differ between two revisions (Feature 9). Every 2-way diff draws a connector from each change on the left to its place on the right, in the right pane's line-number gutter (Feature 10). Window titles start with what the window shows and end with the app name, `<subject> · <Kind> — mergediff` (Feature 11). `mergediff completion bash|zsh` prints a shell completion script for its commands, options, settings and Git revisions (Feature 12).
 
 ## Working rules
 
@@ -47,7 +47,8 @@ current when adding, moving or removing a file.
 main.go, version.go, crash.go, devargs.go, console_windows.go   # package main: wiring only (below)
 internal/
   cliargs/      # command-line tokenizer → immutable Option
-  command/      # Select + one file per command (help, version, settings, diff, scratch, merge, resolve), Env
+  command/      # Select + one file per command (help, version, settings, diff, scratch, merge, resolve, show, log, compare, completion), Env;
+                #   completion/: the shell completion script templates
   config/       # settings registry, TOML config file, flag/file/default layering
   textio/       # reading/writing files, line endings, binary detection, atomic writes
   crash/        # panics in background goroutines → main's crash report
@@ -110,8 +111,9 @@ mergediff log [RANGE] [-n N] [-- PATH...]
 mergediff compare A [B] [-- PATH...]     # files differing between two revisions (A..B, A...B too; read-only)
 mergediff settings [list | get KEY | set KEY VALUE | unset KEY | path]
                                        # view or change the config file (no window)
+mergediff completion bash|zsh            # print a shell completion script (no window)
 mergediff help [COMMAND]                 # general usage, or one command's own usage
-                                       # (resolve, show, log, compare, settings)
+                                       # (resolve, show, log, compare, settings, completion)
 mergediff version                        # same as --version
 mergediff --help | --version            # --version prints e.g. "mergediff 2026-11-19 (a1b2c3d)"
 ```
@@ -120,15 +122,16 @@ Every setting with `Flag: true` in the registry is also a flag, valid with any
 window mode: `--theme system|light|dark`, `--window-state normal|maximized`
 (`--KEY VALUE` or `--KEY=VALUE`).
 
-**Reserved words** — `help`, `version`, `settings`, `resolve`, `show`, `log`, `compare` — are
+**Reserved words** — `help`, `version`, `settings`, `resolve`, `show`, `log`, `compare`, `completion` — are
 subcommands when they are the first positional argument **before `--`**
 (options may come first: `--theme dark settings list` is the settings
 command). For a file with such a name, put `--` before the paths (preferred,
 options go before it: `mergediff -o M -- help L R`) or write `./help`. A
-subcommand handles `--help` / `--version` itself: `settings --help`,
-`resolve --help`, `show --help`, `log --help` and `compare --help` print that command's own usage
-(the same text as `help settings`, `help resolve`, `help show`, `help log`, `help compare`), `resolve --version` the
-version. A usage error of one of these commands prints its usage. Without a subcommand `--help` wins, then `--version`, then the
+subcommand handles `--help` / `--version` itself, as its `flags` value
+says (`checkFlags`): `settings --help`, `resolve --help`, `show --help`,
+`log --help`, `compare --help` and `completion --help` print that command's own usage
+(the same text as `help settings`, `help resolve`, …), `version --help` the general one;
+`resolve`, `show`, `log`, `compare` and `version` take `--version` (the version), the others reject it. A usage error of one of these commands prints its usage. Without a subcommand `--help` wins, then `--version`, then the
 number of paths (3 merge, 2 diff, 0 scratch).
 
 - `resolve` takes `--auto-apply` (passed to every merge window it opens),
@@ -146,8 +149,11 @@ number of paths (3 merge, 2 diff, 0 scratch).
   after `--` and settings flags; no revision, three, a range plus a
   revision, `^REV`, `-o`, `--auto-apply` and `-n` are usage errors.
 - `settings` rejects `-o`, `--auto-apply`, `--version` and settings flags
-  (pointing at `settings set`). `help` takes one topic at most and no window
-  flags; `version` takes no arguments.
+  (pointing at `settings set`). `help` takes one topic at most and no
+  options (it ignores `--help`; `help --version` is a usage error);
+  `version` takes no arguments.
+- `completion` takes exactly one shell (`bash`, `zsh`: one per embedded
+  template) and rejects every option but `--help`.
 
 Arguments are parsed in two steps, both **before** starting Wails, so bad
 arguments print usage and exit without opening a window:
@@ -493,6 +499,7 @@ windows, navigation, polish and packaging; then, one spec each (all done;
 - Refactor 3 — Boundaries (`docs/specs/13-refactor-boundaries.md`)
 - Feature 10 — Connectors in 2-way diffs (`docs/specs/14-connectors-in-diffs.md`)
 - Feature 11 — Readable window titles (`docs/specs/15-window-titles.md`)
+- Feature 12 — Shell completion (`docs/specs/16-shell-completion.md`)
 
 ## Useful commands
 
