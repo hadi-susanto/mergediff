@@ -268,8 +268,12 @@ libraries; adding one needs approval like any other dependency.
   user can retry or cancel. A failure may be only logged when its effect
   is cosmetic (character highlights, the language, the title, the file
   order or next-file notice, the side panel's extra details); the
-  `.catch` then says why in a comment. When the frontend cannot tell
-  whether something is unsaved or edited (a failed `UnsavedEntries`,
+  `.catch` then says why in a comment. Three failures show in place,
+  in the status bar, instead of a dialog: comparing the texts again
+  (while typing, `F5`), refreshing a saved file's row in the directory
+  diff (`DirRecheck`) and switching to the next file (`SwitchFile`, also
+  in its notice; spec 08). When the frontend cannot tell whether
+  something is unsaved or edited (a failed `UnsavedEntries`,
   `OpenChildren`, `Edited`), it asks, as if it were.
 
 ### Panics

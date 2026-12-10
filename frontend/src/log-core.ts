@@ -255,6 +255,7 @@ export class CommitPager {
         this.total = n;
         this.events.changed();
       })
-      .catch(() => {}); // the pill keeps "N loaded"
+      // Cosmetic: the pill keeps "N loaded".
+      .catch((err) => console.error("counting the commits failed", err));
   }
 }
