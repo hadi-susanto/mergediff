@@ -52,6 +52,7 @@ KEYSYMS = {
     "Left": 0xFF51,
     "Right": 0xFF53,
     "Tab": 0xFF09,
+    "BackSpace": 0xFF08,
     "Page_Up": 0xFF55,
     "Page_Down": 0xFF56,
     **{str(n): 0x30 + n for n in range(10)},

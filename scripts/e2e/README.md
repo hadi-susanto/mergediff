@@ -141,7 +141,7 @@ XWayland is unverified. The app itself is not X11-specific.
   a commit in its own Show window where F7 twice moves to the next file,
   closing the log closes them all, `-n 5`, a range, a path limit, paging to
   the end, and a generated 5,000-commit history opened and scrolled to its
-  end within 10 s each
+  end within 10 s each; Enter in its filter moving to the commits
 - `compare.sh` — `mergediff compare` on `scripts/dev/log-repo.sh`'s
   repository: exit codes and usage errors (outside a repository, an unborn
   HEAD, no merge base, an unknown revision, no or three revisions, `-n`),

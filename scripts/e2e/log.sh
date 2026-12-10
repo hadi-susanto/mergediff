@@ -187,6 +187,16 @@ ui key End sleep 0.5 find "Commit 1"
 T1=$(date +%s.%N)
 check "End reaches the first commit within 10 s" awk "BEGIN { exit !($T1 - $T0 < 10) }"
 check "and the panel shows it" ui find "n.txt"
+# Enter in the filter moves to the commits (the shared filterToList, which
+# also leaves an IME's Enter in the filter): typed text then no longer
+# reaches the filter. The footer proves first that it would show.
+focus "big · History — mergediff"
+ui key Home sleep 0.3 key ctrl+f type "Commit 4900zz" sleep 0.5
+check "a filter matching nothing says so" ui find "No commit matches the filter"
+ui key BackSpace key BackSpace sleep 0.3 key Return type "zz" sleep 0.5
+check "Enter in the filter moves to the commits (typing no longer filters)" \
+  bash -c "! python3 '$E2E_DIR/ui.py' texts 2>/dev/null | grep -qF 'No commit matches the filter'"
+ui key Escape sleep 0.5
 # Spec 12 B26: clearing the filter brings the kept selection into view.
 # "Commit 4900" is loaded but far down; once selected, its subject shows in
 # the header and, only when its row is in view, in the list too.
