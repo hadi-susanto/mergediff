@@ -18,6 +18,8 @@ mergediff/
   crash.go                # Crash report to stderr + crash log (CLAUDE.md, "Panics")
   console_windows.go      # Windows GUI binary: attach to the parent console for CLI output
   release_test.go         # Release workflow tag filter + scripts/ci checks
+  cli_test.go             # The command line as a user sees it (help texts, usage errors, exit codes),
+                          #   through run(); scripts/e2e/cli.sh keeps the real-binary checks
   devargs.go              # Dev builds only (!production): sample file args for wails3 dev,
                           #   MERGEDIFF_DEV_DIR to run in a directory (make dev-resolve)
   devargs_production.go   # Production builds: devArgs returns the arguments unchanged
