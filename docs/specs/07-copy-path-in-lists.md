@@ -1,6 +1,6 @@
 # Feature 5 — Copy path in the directory diff and the Conflicts window
 
-> **Status: DRAFT (revision 2, 2026-12-03).** Revision 2: one file at a
+> **Status: DONE (revision 2, 2026-12-03).** Revision 2: one file at a
 > time (no copying several paths), the control on the
 > selected row in both windows (not the toolbar or the side panel), mockups, `make dev-dirdiff` /
 > `make dev-difftool`. Builds on Feature 4

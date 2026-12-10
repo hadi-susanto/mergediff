@@ -55,7 +55,7 @@ Required targets (each with a one-line `## description` shown by `make help`):
 - `help` (default) — list targets
 - `deps` — `go mod download`, `npm ci` in `frontend/`, `wails3 doctor`
 - `dev` — `wails3 dev`
-- `build` — `wails3 build EXTRA_LDFLAGS="$(LDFLAGS)"` (output `bin/mergediff`), then fail if `frontend/dist/index.html` is missing (the binary would have no UI)
+- `build` — `wails3 build EXTRA_LDFLAGS="$(LDFLAGS)"` (output `bin/mergediff`; with `UNIVERSAL=1`, `wails3 task darwin:build:universal`: one macOS binary for arm64 and amd64), then fail if `frontend/dist/index.html` is missing (the binary would have no UI)
 - `test` — full test from scratch: `clean`, then `check` with uncached Go tests (`GOTESTFLAGS=-count=1`), then `e2e`. Needs the e2e prerequisites; where there is no display (CI), use `check`.
 - `test-backend` — `go test $(GOTESTFLAGS) ./...`
 - `vet` — `go vet ./...` and `gofmt -l` (fail if any file listed)
@@ -100,7 +100,7 @@ Required targets (each with a one-line `## description` shown by `make help`):
   - `windows-latest` → `windows/amd64`
   - `macos-latest` → `darwin/universal`
   - `ubuntu-latest` → `linux/amd64` (install `libgtk-4-dev libwebkitgtk-6.0-dev` first)
-  - Each runs `make build VERSION_DATE=$VERSION_DATE` (so builds use the same Makefile logic as local), then packages the binary as `mergediff_<YYYY-MM-DD>_<os>_<arch>.zip` (`.tar.gz` on Linux) and uploads it as an artifact. The macOS zip holds `mergediff.app` (`wails3 task darwin:create:app:bundle`, `CFBundleShortVersionString`/`CFBundleVersion` set to `YYYY.MM.DD`, ad-hoc signed) instead of the bare binary. Linux also builds `mergediff_<YYYY-MM-DD>_linux_amd64.deb` with `wails3 tool package -format deb` from `build/linux/nfpm/nfpm.yaml` (version `<YYYY-MM-DD>-1`, `/usr/bin/mergediff`, `build/linux/nfpm/mergediff.desktop`, `build/appicon.svg`; `depends` lists the runtime libraries the binary links and must change with them).
+  - Each runs `make build VERSION_DATE=$VERSION_DATE` (macOS adds `UNIVERSAL=1`; so builds use the same Makefile logic as local), then packages the binary as `mergediff_<YYYY-MM-DD>_<os>_<arch>.zip` (`.tar.gz` on Linux) and uploads it as an artifact. The macOS zip holds `mergediff.app` (`wails3 task darwin:create:app:bundle`, `CFBundleShortVersionString`/`CFBundleVersion` set to `YYYY.MM.DD`, ad-hoc signed) instead of the bare binary. Linux also builds `mergediff_<YYYY-MM-DD>_linux_amd64.deb` with `wails3 tool package -format deb` from `build/linux/nfpm/nfpm.yaml` (version `<YYYY-MM-DD>-1`, `/usr/bin/mergediff`, `build/linux/nfpm/mergediff.desktop`, `build/appicon.svg`; `depends` lists the runtime libraries the binary links and must change with them).
 - **release** job, needs `build`: downloads all artifacts, generates `SHA256SUMS.txt`, and creates a GitHub Release named `mergediff YYYY-MM-DD (a1b2c3d)` with tag-derived notes (commits since the previous `v*` tag) and all archives attached.
 - Pin every third-party action to a specific major version (e.g. `actions/checkout@v4`); verify the current versions before use.
 - Code signing / notarization is out of scope for now; mention in the README that macOS users may need to allow the app in Privacy & Security.

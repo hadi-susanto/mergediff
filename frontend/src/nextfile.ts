@@ -1,5 +1,6 @@
 // Moving to the next / previous file of the list a file window was opened
-// from (a directory comparison, the Conflicts window), as in JetBrains:
+// from (a directory comparison, the Conflicts window, a Show or Compare
+// window), as in JetBrains:
 // F7 at the last change shows a notice naming the next file; F7 again
 // while the notice is shown switches to it. Shift+F7 at the first change
 // does the same backwards. DOM-free; the clock is injected for tests.

@@ -10,7 +10,8 @@ Build **mergediff**: a lightweight, cross-platform, open-source **diff and merge
 - New work comes as a spec, `docs/specs/NN-name.md` (next free number), split into phases or steps. Work **one phase at a time**: do not start the next until the current one's acceptance criteria are met and all tests pass. At the end of each phase, stop and give a short summary of what was done and anything left open. When a feature is done, add it to `docs/history.md` and to "Features" below.
 - **Read before you change it:** `docs/architecture.md` (file map, Wails setup, every bound method, sessions, the list windows) before touching `internal/gui`, `internal/session`, a window's frontend or the repository layout; `docs/release.md` before touching `version.go`, the Makefile, `scripts/ci/` or the release workflow; the feature's spec in `docs/specs/` before changing its behaviour. Update those files in the same commit as the change. They are as authoritative as this file. (Specs 01–08 predate them: where one says to update a CLAUDE.md section such as Bound API, the list windows, the file layout or Phases, update `docs/architecture.md` or `docs/history.md` instead.)
 - Ask before adding any dependency not listed under "Stack".
-- Adding tests is pre-approved and expected: when behaviour changes, add or extend Go tests, frontend `node --test` tests and `scripts/e2e` checks without asking, so dependency upgrades that change behaviour are caught. (New test *dependencies* still need approval.)
+- Adding tests is pre-approved and expected: when behaviour changes, add or extend Go tests, frontend `node --test` tests and `scripts/e2e` checks without asking, so dependency upgrades that change behaviour are caught. (New test *dependencies* still need approval.) A check that needs no window belongs in Go or `node --test`, where `make check` and CI run it, not only in `scripts/e2e`.
+- `make check` and CI do not run `scripts/e2e` (no display). A phase that changes what a user sees (command-line output, UI text, window behaviour) also runs the e2e scripts covering it (`grep -l` the changed text in `scripts/e2e/` to find them) before its last commit, and updates the stale checks. E2E opens windows and takes the keyboard and mouse: ask the user before each run, and if they defer it, say in the phase summary which scripts are still to run.
 - Before using a third-party library, check its current API (docs or source) rather than guessing.
 - Never edit generated files (`frontend/bindings/`, `frontend/dist/`, `bin/`).
 - Keep code formatted and free of vet / type errors: `gofmt` for Go; Prettier (pinned exactly in `frontend/package.json`, `.prettierrc`: 120 columns, defaults otherwise) for the frontend's `*.ts`, `styles.css` and `index.html`. `make check` checks both; `make format` writes the frontend.
@@ -100,7 +101,7 @@ Rules for the root `main` package:
 mergediff BASE LOCAL REMOTE -o MERGED    # 3-way merge mode
 mergediff BASE LOCAL REMOTE -o MERGED --auto-apply
                                        # same, but non-conflicting changes are applied at startup
-mergediff LEFT RIGHT                     # 2-way diff mode (read-only)
+mergediff LEFT RIGHT                     # 2-way diff mode (editable)
 mergediff LEFTDIR RIGHTDIR               # directory diff (both directories; git difftool -d)
 mergediff                                # scratch mode: editable 2-way diff of pasted text
 mergediff resolve [--auto-apply] [--] [PATH...]
@@ -159,8 +160,8 @@ Arguments are parsed in two steps, both **before** starting Wails, so bad
 arguments print usage and exit without opening a window:
 
 - `internal/cliargs` tokenizes: one flag table (`-o`/`--output`,
-  `--auto-apply`, `-h`/`--help`, `-v`/`--version`, the registry's settings
-  flags; unknown flags are errors, a new flag is a new table entry), the
+  `--auto-apply`, `-n`/`--max-count`, `-h`/`--help`, `-v`/`--version`, the
+  registry's settings flags; unknown flags are errors, a new flag is a new table entry), the
   positionals in order, and where `--` was. `Option` is immutable
   (unexported fields, getters return copies). It knows nothing about
   commands.
@@ -268,8 +269,12 @@ libraries; adding one needs approval like any other dependency.
   user can retry or cancel. A failure may be only logged when its effect
   is cosmetic (character highlights, the language, the title, the file
   order or next-file notice, the side panel's extra details); the
-  `.catch` then says why in a comment. When the frontend cannot tell
-  whether something is unsaved or edited (a failed `UnsavedEntries`,
+  `.catch` then says why in a comment. Three failures show in place,
+  in the status bar, instead of a dialog: comparing the texts again
+  (while typing, `F5`), refreshing a saved file's row in the directory
+  diff (`DirRecheck`) and switching to the next file (`SwitchFile`, also
+  in its notice; spec 08). When the frontend cannot tell whether
+  something is unsaved or edited (a failed `UnsavedEntries`,
   `OpenChildren`, `Edited`), it asks, as if it were.
 
 ### Panics
@@ -370,9 +375,11 @@ and loading, resolve, directory diff, editable diffs, scratch) and the close
 guard are in `docs/architecture.md`, "Bound API". The invariants:
 
 - `Windows` (`registry.go`) is the Wails service; its exported methods are in
-  `api.go` (shared) and `api_dir.go`, `api_resolve.go`, `api_history.go`. Each takes `ctx context.Context` first and acts on the **calling
-  window's** session (`ctx.Value(application.WindowKey)`), never another
-  window's. A window is registered before it is created.
+  `api.go` (shared), `api_dir.go`, `api_resolve.go`, `api_history.go` and
+  `nav.go` (next file). Each one that acts on a window takes
+  `ctx context.Context` first and acts on the **calling window's** session
+  (`ctx.Value(application.WindowKey)`), never another window's (only
+  `CharDiffs`, `Compare` and `Version` take none). A window is registered before it is created.
 - `internal/gui` imports no Git package (`gitexec`, `gitconflict`,
   `githistory`): the Git windows' sessions live in `session/history` and
   `session/conflicts`, and the generic layer (registry, nav, children,
@@ -397,8 +404,8 @@ guard are in `docs/architecture.md`, "Bound API". The invariants:
   `internal/gitconflict`'s only writes:
   `checkout --ours|--theirs`, `add`, `rm`, and writing a merged file. `Sides`
   is the only place that knows the rebase swap.
-- Close guard: merge, file diff, directory diff and Conflicts windows call
-  `GuardClose(true)` and run their own close flow; an unacknowledged close
+- Close guard: merge, file diff and every list window (directory diff,
+  Conflicts, Show, Log, Compare) call `GuardClose(true)` and run their own close flow; an unacknowledged close
   request lets the next close through after 2 s, so a window never gets
   stuck behind a broken frontend.
 
@@ -453,9 +460,9 @@ Keyboard shortcuts:
 - `F7` / `Shift+F7` next / previous change; at the last / first change of a file opened from a list, a notice names the list's next / previous file for 3 s, and pressing again while it is shown switches the window to it (below). A held key's repeats move through changes and search matches only: they never offer or switch to the next file, open list files, or repeat other shortcuts
 - `Ctrl/Cmd+Shift+A` apply all non-conflicting changes
 - `Esc` cancel (with confirmation if there are unsaved edits); not in scratch mode; yields to an open search bar, go-to-line dialog, language menu or copy-path menu
-- `F5` / `Ctrl/Cmd+Enter` compare again (diff, scratch)
+- `F5` compare again (diff, scratch) or read the list again (Conflicts, Log, Compare); `Ctrl/Cmd+Enter` does the same where it has no action of its own (the Log window opens the selected commit)
 - `Ctrl+Shift+C` / `Cmd+Shift+C` copy the target pane's file name (merge: Result); `Ctrl+Alt+Shift+C` / `Cmd+Option+Shift+C` open its copy-path menu (`↑` / `↓` / `Home` / `End` over enabled rows, `Enter` or `1`–`9` copy, `Esc` closes). `Ctrl/Cmd+C` stays the editor's copy.
-- Search, by OS (`keys.ts` `keyAction`, the platform injected): find `Ctrl+F` / `Cmd+F`; replace `Ctrl+H`, `Ctrl+R` / `Cmd+R`, `Cmd+Option+F`; next / previous `F3` / `Shift+F3` / `Cmd+G` / `Cmd+Shift+G`; go to line `Ctrl+G` / `Cmd+L`. They act on the focused pane, or the last one clicked. In dirview / resolveview `Ctrl/Cmd+F` focuses the filter.
+- Search, by OS (`keys.ts` `keyAction`, the platform injected): find `Ctrl+F` / `Cmd+F`; replace `Ctrl+H`, `Ctrl+R` / `Cmd+R`, `Cmd+Option+F`; next / previous `F3` / `Shift+F3` / `Cmd+G` / `Cmd+Shift+G`; go to line `Ctrl+G` / `Cmd+L`. They act on the focused pane, or the last one clicked. In the list windows `Ctrl/Cmd+F` focuses the filter (Log: the focused side's).
 
 Behavior:
 
@@ -465,16 +472,19 @@ Behavior:
 - Saving with unresolved conflicts asks for confirmation. Closing with unsaved changes asks for confirmation.
 - Syntax highlighting chosen by `session.DetectLanguage` (file name, names without extension such as `Dockerfile`, then the first line: shebang, `<?xml`, `<?php`, `<!DOCTYPE html`); plain text if unknown. The status bar's language picker overrides it for the window.
 - **Opening lands on the first change:** a diff (files, directory-diff child, Show changes) puts the caret and focus in the right pane at the first change, scrolled to the centre (also after Load, where focus stays in the loaded pane; never after comparing again); a merge puts the caret in Result at the first unresolved conflict, else the first change (`nav.ts` `landing`). `F7` continues with the next change.
-- **Next / previous file** (`fileedge.ts`, `nextfile.ts`, `listnav.ts`): in a directory-diff child or a merge from the Conflicts window, `F7` / `↓` with no change left (`Shift+F7` / `↑` before the first) shows "Press F7 again to go to the next file: <name>" under the button (`notice.ts`, 3 s; any other key, click or edit closes it, a modifier alone does not). A second press while it is shown settles unsaved edits (Save / Discard / Cancel; a merge's Save keeps its confirmations), calls `SwitchFile` and reloads the page, landing on the first change (the last with `?land=last`, `nav.ts` `landingLast`). The ↑ / ↓ buttons stay enabled without changes in such a window.
+- **Next / previous file** (`fileedge.ts`, `nextfile.ts`, `listnav.ts`): in a file window opened from a list (a directory-diff child, a merge from the Conflicts window, a Show or Compare file window), `F7` / `↓` with no change left (`Shift+F7` / `↑` before the first) shows "Press F7 again to go to the next file: <name>" under the button (`notice.ts`, 3 s; any other key, click or edit closes it, a modifier alone does not). A second press while it is shown settles unsaved edits (Save / Discard / Cancel; a merge's Save keeps its confirmations), calls `SwitchFile` and reloads the page, landing on the first change (the last with `?land=last`: `diffnav.ts` `land`, a merge's `nav.ts` `landingLast`). The ↑ / ↓ buttons stay enabled without changes in such a window.
 - **Copy path:** a `⧉` / `▾` control right after the title of both diff panes (not scratch) and of a merge's Result (`copymenu.ts`): `⧉` copies the file name, `▾` opens the menu of `CopyChoices`, each row with its label and the text it copies (shortened in the middle) or its reason. A copy shows a `Copied: …` notice for 1.5 s (`notice.ts`). Every pane header is at least 31 px tall (as one with buttons), so a merge's Result lines stay aligned with its sides.
 - Must stay responsive for files up to ~10,000 lines.
 
 ### List windows
 
-The directory diff (`dirview.ts`) and the Conflicts window
-(`resolveview.ts`) share `filelist.ts` / `filelist-core.ts` (virtual rows,
-grouping, keys) and `filterbar.ts`; their behaviour is in
-`docs/architecture.md`, "List windows", and specs 01 / 02, with the mockups
+The directory diff (`dirview.ts`), the Conflicts window (`resolveview.ts`)
+and the Show, Log and Compare windows (`changelist.ts`, `logview.ts`) build
+their file list with `listwindow.ts` (`makeListPanel`: `filelist.ts` /
+`filelist-core.ts` for virtual rows, grouping and keys, `filterbar.ts`, the
+filter keys, Esc and closing); the Log window's commits are a
+`commitlist.ts`. Their behaviour is in `docs/architecture.md`, "List
+windows", and specs 01 / 02 / 09–11, with the mockups
 `docs/mockups/mergediff-dir-{diff,merge}{,-grouped}-*.png` as visual
 reference (colours follow the theme tokens).
 

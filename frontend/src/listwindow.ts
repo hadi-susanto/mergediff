@@ -66,10 +66,10 @@ export function listClose(o: ListCloseOptions): () => Promise<void> {
   };
 }
 
-/** ↓ or Enter in the filter box moves to the list. */
-export function filterToList(input: HTMLInputElement, focus: () => void): void {
+/** ↓ or Enter in the filter box moves to the list (not an Enter that ends an IME composition). */
+export function filterToList(input: Pick<HTMLInputElement, "addEventListener">, focus: () => void): void {
   input.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown" || e.key === "Enter") {
+    if ((e.key === "ArrowDown" || e.key === "Enter") && !e.isComposing) {
       e.preventDefault();
       focus();
     }

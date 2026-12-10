@@ -167,6 +167,15 @@ func TestRechecks(t *testing.T) {
 			t.Errorf("the list keeps the old size: %+v", e)
 		}
 	}
+	// The counts not yet taken keep b.txt's but not a.txt's old ones,
+	// which would overwrite the update's fresh counts in the list.
+	b, err := s.DirStats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b.Stats) != 1 || b.Stats[0].Path != "b.txt" || !b.Done {
+		t.Errorf("stats after the recheck = %+v, want only b.txt's, done", b)
+	}
 	if again, _ := s.Rechecks(); len(again) != 0 {
 		t.Errorf("rechecked twice: %+v", again)
 	}

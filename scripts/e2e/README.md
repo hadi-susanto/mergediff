@@ -40,12 +40,12 @@ XWayland is unverified. The app itself is not X11-specific.
 ## Files
 
 - `run.sh` — preflight checks, runs every script, overall status
-- `cli.sh` — the command line: `--help` / `--version` and the `help` /
-  `version` subcommands, usage errors (exit 2, message, usage on stderr,
-  nothing on stdout), `settings --help` and the window flags `settings`
-  rejects, one directory and one file, reserved words as file names
-  (`-- help version`, `./resolve`, not first) opening a diff, and
-  `-o M -- help L R` opening a merge
+- `cli.sh` — the command line through the real binary: the version its
+  build embeds, a usage error's exit code and streams, the real config
+  path, reserved words as file names (`-- help version`, `./resolve`, not
+  first) opening a diff, and `-o M -- help L R` opening a merge. Every help
+  text and usage error is checked in Go instead (`TestCommandLine` in
+  `cli_test.go`), so `make check` and CI catch a changed message
 - `mergetool.sh` — `git mergetool` on a real conflicting merge (LF and CRLF
   files): resolve and save (exit 0, file staged), "From Remote only",
   cancel and save-with-conflicts (Git keeps the conflict), `--auto-apply`
@@ -141,7 +141,7 @@ XWayland is unverified. The app itself is not X11-specific.
   a commit in its own Show window where F7 twice moves to the next file,
   closing the log closes them all, `-n 5`, a range, a path limit, paging to
   the end, and a generated 5,000-commit history opened and scrolled to its
-  end within 10 s each
+  end within 10 s each; Enter in its filter moving to the commits
 - `compare.sh` — `mergediff compare` on `scripts/dev/log-repo.sh`'s
   repository: exit codes and usage errors (outside a repository, an unborn
   HEAD, no merge base, an unknown revision, no or three revisions, `-n`),

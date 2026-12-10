@@ -1,6 +1,6 @@
 # Feature 3 — Search, editable diff panes, language picker and Open file
 
-> **Status: DRAFT (revision 4).** Every review answer is folded in; no
+> **Status: DONE (revision 4).** Every review answer is folded in; no
 > decisions are left to the user. One detail is settled during
 > implementation: how the frontend tells `ErrNotSaveable` apart (step 11).
 

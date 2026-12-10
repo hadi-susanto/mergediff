@@ -1,6 +1,6 @@
 # Refactor 3 — Boundaries and duplication
 
-> **Status: READY (revision 2, 2026-12-09; decisions confirmed, see the end).** Second of two specs from the code review of 2026-12-07. `docs/specs/12-bug-fixes.md` is merged (PR #22): several steps here move code that spec 12 fixed, and the refactor must carry the fixes, not the bugs. Line numbers and counts are as of the review (`714eea7`); spec 12 moved some, so find each target by name. Comes before specs 14 (connectors and titles) and 15 (shell completion), which are updated afterwards to the new structure.
+> **Status: DONE (revision 2, 2026-12-09; decisions confirmed, see the end).** Second of two specs from the code review of 2026-12-07. `docs/specs/12-bug-fixes.md` is merged (PR #22): several steps here move code that spec 12 fixed, and the refactor must carry the fixes, not the bugs. Line numbers and counts are as of the review (`714eea7`); spec 12 moved some, so find each target by name. Came before specs 14 (connectors), 15 (window titles) and 16 (shell completion), which were updated afterwards to the new structure.
 
 Instructions for Claude Code. Read this file together with `CLAUDE.md` and `docs/architecture.md`; everything in `CLAUDE.md` still applies. Where this file and `CLAUDE.md` disagree, this file wins, and you update `CLAUDE.md` to match (Phase 6).
 
