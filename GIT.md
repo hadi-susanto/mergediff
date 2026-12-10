@@ -245,7 +245,7 @@ cannot resolve to a commit and with a `git` older than 2.11. To run it as a
 Git command (Git ignores an alias named `show`, which is built in):
 
 ```sh
-git config --global alias.showgui '!f() { cd "${GIT_PREFIX:-.}" && mergediff show "$@"; }; f'
+git config --global alias.showgui '!f() { : git show ; cd "${GIT_PREFIX:-.}" && mergediff show "$@"; }; f'
 git showgui v1.2
 ```
 
@@ -283,7 +283,7 @@ exits `2` outside a working tree, in a repository with no commits yet and for
 a name Git cannot resolve. As a Git command:
 
 ```sh
-git config --global alias.loggui '!f() { cd "${GIT_PREFIX:-.}" && mergediff log "$@"; }; f'
+git config --global alias.loggui '!f() { : git log ; cd "${GIT_PREFIX:-.}" && mergediff log "$@"; }; f'
 git loggui main..feature/checkout
 ```
 
@@ -328,9 +328,16 @@ no common ancestor`) and in a repository with no commits yet. As a Git
 command:
 
 ```sh
-git config --global alias.comparegui '!f() { cd "${GIT_PREFIX:-.}" && mergediff compare "$@"; }; f'
+git config --global alias.comparegui '!f() { : git diff ; cd "${GIT_PREFIX:-.}" && mergediff compare "$@"; }; f'
 git comparegui main...feature/checkout
 ```
+
+The `: git show ;`, `: git log ;` and `: git diff ;` at the start of these
+aliases do nothing when they run; they make Git's shell completion complete
+`git showgui`, `git loggui` and `git comparegui` like the Git command named,
+so `git loggui main..fe<Tab>` completes revisions and ranges. If you set the
+aliases before, run the lines again. For completing `mergediff` itself, see
+[Shell completion](README.md#shell-completion) in the README.
 
 ## Comparing two directories without Git
 

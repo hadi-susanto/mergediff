@@ -117,6 +117,7 @@ mergediff log [RANGE] [-n N] [-- PATH...]               Git history, a commit at
 mergediff compare A [B] [-- PATH...]                    the files that differ between two Git revisions
 mergediff                                               scratch diff of pasted text
 mergediff settings [list | get KEY | set KEY VALUE | unset KEY | path]
+mergediff completion bash|zsh                           print a shell completion script
 mergediff help [COMMAND]                                this help, or one command's help
 mergediff version                                       same as --version
 mergediff --help | --version
@@ -125,8 +126,8 @@ mergediff --help | --version
 Any window can also take `--theme system|light|dark` and
 `--window-state normal|maximized` (see [Settings](#settings)).
 
-`help`, `version`, `settings`, `resolve`, `show`, `log` and `compare` are
-**reserved words**: as the first path they name a command, not a file. To use a file with one of these
+`help`, `version`, `settings`, `resolve`, `show`, `log`, `compare` and
+`completion` are **reserved words**: as the first path they name a command, not a file. To use a file with one of these
 names, put `--` before the paths (preferred) or write `./help`:
 
 ```sh
@@ -409,13 +410,63 @@ run them as `git resolve`, `git showgui`, `git loggui` and `git comparegui`:
 
 ```sh
 git config --global alias.resolve '!f() { cd "${GIT_PREFIX:-.}" && mergediff resolve "$@"; }; f'
-git config --global alias.showgui '!f() { cd "${GIT_PREFIX:-.}" && mergediff show "$@"; }; f'
-git config --global alias.loggui '!f() { cd "${GIT_PREFIX:-.}" && mergediff log "$@"; }; f'
-git config --global alias.comparegui '!f() { cd "${GIT_PREFIX:-.}" && mergediff compare "$@"; }; f'
+git config --global alias.showgui '!f() { : git show ; cd "${GIT_PREFIX:-.}" && mergediff show "$@"; }; f'
+git config --global alias.loggui '!f() { : git log ; cd "${GIT_PREFIX:-.}" && mergediff log "$@"; }; f'
+git config --global alias.comparegui '!f() { : git diff ; cd "${GIT_PREFIX:-.}" && mergediff compare "$@"; }; f'
 ```
+
+The `: git log ;` at the start does nothing when the alias runs; it tells
+Git's own shell completion to complete the alias like `git log`, so
+`git loggui ma<Tab>` completes `main` and `git loggui main..fe<Tab>` a range,
+with no mergediff completion script. If you set these aliases before, run
+the lines again. Git's completion then also offers `git log`'s options
+(`--graph`, …), which mergediff does not take.
 
 [GIT.md](GIT.md) explains each of them, the exit codes Git sees, useful
 options and troubleshooting.
+
+## Shell completion
+
+`mergediff completion bash` or `mergediff completion zsh` prints a
+completion script. Once it is loaded, `Tab` completes mergediff's commands,
+options and setting values, and Git revisions and ranges for `show`, `log`
+and `compare`:
+
+```
+mergediff co<Tab>                         → compare
+mergediff compare main...feat<Tab>        → main...feature/checkout
+mergediff log v1..<Tab>                   → v1..HEAD  v1..main  v1..v2 …
+mergediff --theme <Tab>                   → system  light  dark
+mergediff settings set window-state <Tab> → normal  maximized
+```
+
+Revisions complete only inside a Git working tree. Generate the script
+again after upgrading mergediff, so it knows new commands and settings.
+
+**bash** (3.2 or later; the `bash-completion` package is optional):
+
+```sh
+source <(mergediff completion bash)     # this session; add the line to ~/.bashrc to keep it
+# or, loaded on demand by the bash-completion package:
+mergediff completion bash > ~/.local/share/bash-completion/completions/mergediff
+```
+
+On macOS, `/bin/bash` (3.2) works with the `~/.bashrc` line; the on-demand
+form needs `bash-completion@2` from Homebrew. On Windows, use Git Bash and
+the `~/.bashrc` line.
+
+**zsh**: save the script as `_mergediff` in a directory of `fpath`, then
+rebuild the completion cache:
+
+```sh
+mergediff completion zsh > "${fpath[1]}/_mergediff"
+rm -f ~/.zcompdump; compinit
+```
+
+Or use a directory of your own, added to `fpath` before `compinit` runs in
+`~/.zshrc`; with Oh My Zsh, `~/.oh-my-zsh/completions/_mergediff`. You can
+also load it in `~/.zshrc` with `source <(mergediff completion zsh)`, after
+`compinit`.
 
 ## Development
 
