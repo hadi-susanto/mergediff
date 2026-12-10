@@ -415,12 +415,14 @@ git config --global alias.loggui '!f() { : git log ; cd "${GIT_PREFIX:-.}" && me
 git config --global alias.comparegui '!f() { : git diff ; cd "${GIT_PREFIX:-.}" && mergediff compare "$@"; }; f'
 ```
 
-The `: git log ;` at the start does nothing when the alias runs; it tells
-Git's own shell completion to complete the alias like `git log`, so
+The `: git log ;` at the start does nothing when the alias runs; in bash it
+tells Git's own completion to complete the alias like `git log`, so
 `git loggui ma<Tab>` completes `main` and `git loggui main..fe<Tab>` a range,
 with no mergediff completion script. If you set these aliases before, run
 the lines again. Git's completion then also offers `git log`'s options
-(`--graph`, …), which mergediff does not take.
+(`--graph`, …), which mergediff does not take. zsh's own Git completion
+ignores the hint and offers file names; there, use
+`mergediff log ma<Tab>` with mergediff's [completion](#shell-completion).
 
 [GIT.md](GIT.md) explains each of them, the exit codes Git sees, useful
 options and troubleshooting.

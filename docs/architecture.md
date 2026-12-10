@@ -225,7 +225,9 @@ mergediff/
   by a printer. The shells come from `MERGEDIFF_TEST_BASH` /
   `MERGEDIFF_TEST_ZSH` (a set but missing shell fails) or `PATH` (skipped
   without). CI runs them with Ubuntu's bash 5 and zsh (`check`) and macOS's
-  `/bin/bash` 3.2 and `/bin/zsh` (`completion-macos`, docs/release.md).
+  `/bin/bash` 3.2 and `/bin/zsh` (`completion-macos`) and Git for Windows' bash
+  (`completion-windows`; docs/release.md). `completion_gitalias_test.go`
+  completes the README's Git aliases (D2) through Git's bash completion.
 
 ## Wails v3 setup
 

@@ -201,7 +201,7 @@ A nice addition, not required for the feature: done after Phases 1, 2 and 4 if t
 ## Decisions
 
 - **D1 (self-contained vs Git's helpers):** confirmed 2026-12-08: self-contained scripts with their own ref lister and range splitter. Reusing `__git_complete_revlist` is less code in bash but depends on Git's internal functions, works only when `git-completion.bash` is loaded first, and has no zsh / fish equivalent.
-- **D2 (Git aliases):** confirmed 2026-12-08: the README's aliases gain Git's completion hint, a `: git log ;` no-op at the start of the function (`'!f() { : git log ; cd "${GIT_PREFIX:-.}" && mergediff log "$@"; }; f'`; `git show` for `showgui`, `git diff` for `comparegui`), so `git loggui ma<Tab>` completes through Git's own completion with no mergediff script. Checked 2026-12-08 in bash: without the hint `git loggui ma<Tab>` completes nothing; with it `ma` → `main`, `main..fi` → `main..fix/…`. Git's bash completion (and Git's zsh wrapper of it) honours the hint; zsh's own `_git` is unverified. Caveat: Git's option completion comes with it, so `git loggui --gr<Tab>` offers `--graph`, which mergediff rejects. Users who already set the aliases must run the `git config` lines again.
+- **D2 (Git aliases):** confirmed 2026-12-08: the README's aliases gain Git's completion hint, a `: git log ;` no-op at the start of the function (`'!f() { : git log ; cd "${GIT_PREFIX:-.}" && mergediff log "$@"; }; f'`; `git show` for `showgui`, `git diff` for `comparegui`), so `git loggui ma<Tab>` completes through Git's own completion with no mergediff script. Checked 2026-12-08 in bash: without the hint `git loggui ma<Tab>` completes nothing; with it `ma` → `main`, `main..fi` → `main..fix/…`. Git's bash completion (and Git's zsh wrapper of it) honours the hint; zsh's own `_git` does not (checked in CI 2026-12-10 with zsh 5.9 on Ubuntu and macOS: it offers file names), and the README says so. Caveat: Git's option completion comes with it, so `git loggui --gr<Tab>` offers `--graph`, which mergediff rejects. Users who already set the aliases must run the `git config` lines again.
 - **D3 (resolve paths):** confirmed: `resolve` completes conflicted paths from Git, not every file.
 - **D4 (bash 3.2):** confirmed again 2026-12-09: supported (macOS `/bin/bash`), although macOS's default shell has been zsh since 10.15; the constraints are small and the `completion-macos` CI job tests it (D6).
 - **D5 (shells):** confirmed: bash and zsh are required; fish is a nice addition (Phase 3, optional). PowerShell, Nushell and Elvish are out of scope (below); `completion pwsh` is a usage error.
@@ -247,3 +247,10 @@ PowerShell (Windows users of `cmd` / PowerShell get no completion; Git Bash work
   manual check was needed): 35 cases with the script in `$fpath`, two
   sourced. CI: `check` (Ubuntu, bash 5.2, zsh 5.9) and `completion-macos`
   (macOS `/bin/bash` 3.2.57, `/bin/zsh` 5.9), all green.
+- Added after review (2026-12-10): a `completion-windows` CI job runs the
+  bash tests with Git for Windows' bash (5.3); the script no longer pipes
+  through `sort` (Git Bash may find Windows' `sort.exe`).
+  `TestCompletionGitAliasBash` reads the README's alias lines and completes
+  `git loggui ma`, a range, `git showgui` and `git comparegui` through Git's
+  bash completion (Ubuntu, macOS, Windows). A zsh version showed zsh's own
+  `_git` ignores the hint (D2), so it was dropped and the README says bash.

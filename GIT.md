@@ -333,9 +333,10 @@ git comparegui main...feature/checkout
 ```
 
 The `: git show ;`, `: git log ;` and `: git diff ;` at the start of these
-aliases do nothing when they run; they make Git's shell completion complete
-`git showgui`, `git loggui` and `git comparegui` like the Git command named,
-so `git loggui main..fe<Tab>` completes revisions and ranges. If you set the
+aliases do nothing when they run; in bash they make Git's completion
+complete `git showgui`, `git loggui` and `git comparegui` like the Git
+command named, so `git loggui main..fe<Tab>` completes revisions and ranges.
+zsh's own Git completion ignores them and offers file names. If you set the
 aliases before, run the lines again. For completing `mergediff` itself, see
 [Shell completion](README.md#shell-completion) in the README.
 

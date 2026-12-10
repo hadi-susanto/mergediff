@@ -15,8 +15,10 @@ import (
 
 // The README's Git aliases start with a no-op ": git log ;" so that Git's
 // own shell completion completes them like that Git command (spec 16, D2).
-// These tests take the alias lines from the README itself and complete
-// them through Git's bash completion and zsh's _git.
+// The test takes the alias lines from the README itself and completes them
+// through Git's bash completion. zsh's own _git does not honour the hint (it
+// offers file names; checked in CI with zsh 5.9, 2026-12-10), so there is
+// no zsh test and the README says so.
 
 var readmeAlias = regexp.MustCompile(`(?m)^git config --global alias\.(showgui|loggui|comparegui) '(.*)'$`)
 
@@ -52,24 +54,29 @@ var gitAliasCases = []struct{ line, want string }{
 	{"git comparegui fe", "feature"},
 }
 
-// gitCompletionBash returns Git's bash completion script, or skips the test.
-func gitCompletionBash(t *testing.T) string {
+// gitCompletionBash returns the path, as bash sees it, of Git's bash
+// completion script, or skips the test. bash itself looks, so Git for
+// Windows' /mingw64 paths work in Git Bash.
+func gitCompletionBash(t *testing.T, bash string) string {
 	t.Helper()
 	if p := os.Getenv("MERGEDIFF_TEST_GIT_COMPLETION"); p != "" {
 		return p
 	}
-	for _, p := range []string{
-		"/usr/share/bash-completion/completions/git",                                        // Debian, Ubuntu
-		"/usr/local/share/bash-completion/completions/git",                                  //
-		"/opt/homebrew/etc/bash_completion.d/git-completion.bash",                           // Homebrew git
-		"/usr/local/etc/bash_completion.d/git-completion.bash",                              //
-		"/Library/Developer/CommandLineTools/usr/share/git-core/git-completion.bash",        // Apple's git
-		"/Applications/Xcode.app/Contents/Developer/usr/share/git-core/git-completion.bash", //
-		`C:\Program Files\Git\mingw64\share\git\completion\git-completion.bash`,             // Git for Windows
-	} {
-		if _, err := os.Stat(p); err == nil {
-			return p
-		}
+	const find = `
+for f in /usr/share/bash-completion/completions/git \
+  /usr/local/share/bash-completion/completions/git \
+  /opt/homebrew/etc/bash_completion.d/git-completion.bash \
+  /usr/local/etc/bash_completion.d/git-completion.bash \
+  /Library/Developer/CommandLineTools/usr/share/git-core/git-completion.bash \
+  /Applications/Xcode.app/Contents/Developer/usr/share/git-core/git-completion.bash \
+  /mingw64/share/git/completion/git-completion.bash \
+  /clangarm64/share/git/completion/git-completion.bash \
+  /usr/share/git/completion/git-completion.bash; do
+  [ -f "$f" ] && { echo "$f"; exit 0; }
+done`
+	out, err := exec.Command(bash, "--norc", "--noprofile", "-c", find).Output()
+	if p := strings.TrimSpace(string(out)); err == nil && p != "" {
+		return p
 	}
 	t.Skip("Git's bash completion not found (set MERGEDIFF_TEST_GIT_COMPLETION)")
 	return ""
@@ -90,14 +97,14 @@ printf '%s\n' "${COMPREPLY[@]}"
 
 func TestCompletionGitAliasBash(t *testing.T) {
 	bash := testShell(t, "MERGEDIFF_TEST_BASH", "bash")
-	gitCompletion := gitCompletionBash(t)
+	gitCompletion := gitCompletionBash(t, bash)
 	t.Logf("Git's completion: %s", gitCompletion)
 	dir := gitAliasRepo(t)
 	for _, tt := range gitAliasCases {
 		t.Run(tt.line, func(t *testing.T) {
 			cmd := exec.Command(bash, append([]string{"--norc", "--noprofile", "-c", gitAliasBashDriver, "x"}, strings.Fields(tt.line)...)...)
 			cmd.Dir = dir
-			cmd.Env = append(os.Environ(), "HOME="+t.TempDir(), "LC_ALL=C", "GIT_COMPLETION="+filepath.ToSlash(gitCompletion))
+			cmd.Env = append(os.Environ(), "HOME="+t.TempDir(), "LC_ALL=C", "GIT_COMPLETION="+gitCompletion)
 			var stdout, stderr bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &stdout, &stderr
 			if err := cmd.Run(); err != nil {
@@ -109,23 +116,6 @@ func TestCompletionGitAliasBash(t *testing.T) {
 			}
 			if !slices.Contains(got, tt.want) {
 				t.Errorf("%q = %q, want %q among them (stderr %q)", tt.line, got, tt.want, stderr.String())
-			}
-		})
-	}
-}
-
-func TestCompletionGitAliasZsh(t *testing.T) {
-	zsh := testShell(t, "MERGEDIFF_TEST_ZSH", "zsh")
-	setup := filepath.Join(t.TempDir(), "setup.zsh")
-	if err := os.WriteFile(setup, []byte(zshSetup), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	dir := gitAliasRepo(t)
-	r := zshRun{zsh: zsh, setup: setup, home: t.TempDir()} // zsh's own _git, no mergediff script
-	for _, tt := range gitAliasCases {
-		t.Run(tt.line, func(t *testing.T) {
-			if got := r.complete(t, dir, nil, tt.line); !slices.Contains(got, tt.want) {
-				t.Errorf("%q = %q, want %q among them", tt.line, got, tt.want)
 			}
 		})
 	}

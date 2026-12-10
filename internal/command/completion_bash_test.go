@@ -117,7 +117,11 @@ func TestCompletionBash(t *testing.T) {
 	// A valid branch name the shell would run if inserted unquoted.
 	evil := "evil$(touch${IFS}pwned)"
 	repo.Git("branch", evil)
-	quoted, err := exec.Command(bash, "--norc", "--noprofile", "-c", `printf '%q' "$1"`, "x", evil).Output()
+	// Through the environment: Git Bash brace-expands arguments it gets from
+	// Windows programs.
+	q := exec.Command(bash, "--norc", "--noprofile", "-c", `printf '%q' "$EVIL"`)
+	q.Env = append(os.Environ(), "EVIL="+evil)
+	quoted, err := q.Output()
 	if err != nil {
 		t.Fatal(err)
 	}
