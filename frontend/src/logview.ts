@@ -21,7 +21,7 @@ import { copyControl, copyKeys } from "./copymenu.ts";
 import { showError } from "./dialogs.ts";
 import { el } from "./dom.ts";
 import { installShortcuts } from "./keys.ts";
-import { listClose, statusBar, stepKeys } from "./listwindow.ts";
+import { filterToList, listClose, statusBar, stepKeys } from "./listwindow.ts";
 import {
   CommitPager,
   SELECT_DELAY_MS,
@@ -295,12 +295,7 @@ export function renderLogView(o: LogViewOptions): void {
     filterText = filter.value;
     showList();
   });
-  filter.addEventListener("keydown", (e) => {
-    if ((e.key === "ArrowDown" || e.key === "Enter") && !e.isComposing) {
-      e.preventDefault();
-      commits.focus();
-    }
-  });
+  filterToList(filter, () => commits.focus());
 
   // --- closing and keys -----------------------------------------------------
   const close = listClose({
